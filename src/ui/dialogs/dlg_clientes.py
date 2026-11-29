@@ -10,32 +10,17 @@ import flet as ft
 from ..components.debounce import Debouncer
 from ..design import colores_de, marcar_error
 from ..theme import ROJO
+from .clientes_modales import (
+    abrir_dialogo_editar_cliente,
+    abrir_dialogo_eliminar_cliente,
+    construir_fila_cliente,
+    construir_placeholder_clientes,
+    formatear_subtitulo_cliente,
+)
 
-
-def _formatear_subtitulo_cliente(cli: Any) -> str:
-    fecha_creado = cli.created_at[:10] if cli.created_at else ""
-    sub_partes: list[str] = []
-    if cli.codigo:
-        sub_partes.append(f"Cód: {cli.codigo}")
-    if cli.direccion:
-        sub_partes.append(f"📍 {cli.direccion}")
-    if fecha_creado:
-        sub_partes.append(f"Alta: {fecha_creado}")
-    return " | ".join(sub_partes)
-
-
-def _construir_placeholder_clientes(interfaz: Any, busqueda: str) -> ft.Container:
-    return ft.Container(
-        padding=12,
-        content=ft.Text(
-            "No se encontraron clientes que coincidan con la búsqueda."
-            if busqueda
-            else "No hay clientes registrados aún.",
-            italic=True,
-            color=interfaz.secundario,
-            size=12,
-        ),
-    )
+# Compatibilidad interna
+_formatear_subtitulo_cliente = formatear_subtitulo_cliente
+_construir_placeholder_clientes = construir_placeholder_clientes
 
 
 class _GestionClientesController:
@@ -111,149 +96,14 @@ class _GestionClientesController:
         return clientes
 
     def _abrir_dialogo_editar(self, cli: Any) -> None:
-        campo_edit = ft.TextField(
-            value=cli.nombre,
-            label="Nombre del cliente *",
-            expand=True,
-            autofocus=True,
-        )
-        campo_cod = ft.TextField(
-            value=cli.codigo,
-            label="Código de cliente (opcional)",
-            dense=True,
-        )
-        campo_dir = ft.TextField(
-            value=cli.direccion,
-            label="Dirección (para mapas Google / logística)",
-            dense=True,
-        )
-        err_edit = ft.Text(size=11, color=ft.Colors.RED_400)
-
-        def guardar_edit(_ev: ft.Event) -> None:
-            val_nom = (campo_edit.value or "").strip()
-            val_cod = (campo_cod.value or "").strip()
-            val_dir = (campo_dir.value or "").strip()
-            marcar_error(campo_edit, None)
-            try:
-                self.interfaz.order_store.actualizar_cliente(
-                    cli.id,
-                    val_nom,
-                    usuario=self.usr_nom,
-                    codigo=val_cod,
-                    direccion=val_dir,
-                )
-                self.interfaz.page.pop_dialog()
-                self.interfaz.notificar(f"Cliente '{val_nom}' actualizado.")
-                self.recargar_clientes()
-            except Exception as err:
-                err_msg = str(err)
-                if "ya existe" in err_msg.lower():
-                    marcar_error(campo_edit, "El cliente ya existe en el sistema")
-                err_edit.value = err_msg
-                self.interfaz.page.update()
-
-        campo_edit.on_submit = guardar_edit
-        dlg_edit = ft.AlertDialog(
-            modal=True,
-            title=ft.Row([ft.Icon(ft.Icons.EDIT, color=ROJO), ft.Text("Editar Cliente")]),
-            content=ft.Container(
-                width=440,
-                content=ft.Column(
-                    [campo_edit, campo_cod, campo_dir, err_edit],
-                    tight=True,
-                    spacing=10,
-                ),
-            ),
-            actions=[
-                ft.Button("Guardar", bgcolor=ROJO, color=ft.Colors.WHITE, on_click=guardar_edit),
-                self.interfaz.boton_dialogo("Cancelar", lambda _ev: self.interfaz.page.pop_dialog()),
-            ],
-        )
-        self.interfaz.page.show_dialog(dlg_edit)
+        abrir_dialogo_editar_cliente(self.interfaz, cli, self.usr_nom, self.recargar_clientes)
 
     def _abrir_dialogo_eliminar(self, cli: Any) -> None:
-        def confirmar_borrado(_ev: ft.Event) -> None:
-            try:
-                self.interfaz.order_store.eliminar_cliente(cli.id, usuario=self.usr_nom)
-                self.interfaz.page.pop_dialog()
-                self.interfaz.notificar(f"Cliente '{cli.nombre}' dado de baja.")
-                self.recargar_clientes()
-            except Exception as err:
-                self.interfaz.page.pop_dialog()
-                self.interfaz.notificar(f"Error al eliminar cliente: {err}")
-
-        dlg_del = ft.AlertDialog(
-            modal=True,
-            title=ft.Row(
-                [ft.Icon(ft.Icons.WARNING_AMBER, color=ROJO), ft.Text("Confirmar Baja de Cliente")]
-            ),
-            content=ft.Text(
-                f"¿Deseas dar de baja al cliente '{cli.nombre}'?\n\n"
-                "No se borrará el historial de pedidos anteriores."
-            ),
-            actions=[
-                ft.Button(
-                    "Dar de baja",
-                    bgcolor=ROJO,
-                    color=ft.Colors.WHITE,
-                    on_click=confirmar_borrado,
-                ),
-                self.interfaz.boton_dialogo("Cancelar", lambda _ev: self.interfaz.page.pop_dialog()),
-            ],
-        )
-        self.interfaz.page.show_dialog(dlg_del)
+        abrir_dialogo_eliminar_cliente(self.interfaz, cli, self.usr_nom, self.recargar_clientes)
 
     def _construir_fila_cliente(self, cli: Any) -> ft.Container:
-        subtitulo = _formatear_subtitulo_cliente(cli)
-        return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-            border=ft.Border.all(1, self.interfaz.borde),
-            border_radius=8,
-            bgcolor=self.interfaz.fondo,
-            content=ft.Row(
-                [
-                    ft.Icon(ft.Icons.BUSINESS, color=self.interfaz.secundario, size=18),
-                    ft.Column(
-                        [
-                            ft.Text(
-                                cli.nombre,
-                                weight=ft.FontWeight.W_500,
-                                size=13,
-                                max_lines=2,
-                                overflow=ft.TextOverflow.ELLIPSIS,
-                            ),
-                            (
-                                ft.Text(
-                                    subtitulo,
-                                    size=10,
-                                    color=self.interfaz.secundario,
-                                    max_lines=2,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                )
-                                if subtitulo
-                                else ft.Container()
-                            ),
-                        ],
-                        spacing=2,
-                        expand=True,
-                    ),
-                    ft.IconButton(
-                        ft.Icons.EDIT_OUTLINED,
-                        tooltip="Editar cliente",
-                        icon_size=18,
-                        on_click=lambda _e, c=cli: self._abrir_dialogo_editar(c),
-                    ),
-                    ft.IconButton(
-                        ft.Icons.DELETE_OUTLINE,
-                        tooltip="Dar de baja",
-                        icon_size=18,
-                        icon_color=ft.Colors.RED_400,
-                        on_click=lambda _e, c=cli: self._abrir_dialogo_eliminar(c),
-                    ),
-                ],
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
+        return construir_fila_cliente(
+            self.interfaz, cli, self._abrir_dialogo_editar, self._abrir_dialogo_eliminar
         )
 
     def recargar_clientes(self, recargar_db: bool = True, mantener_limite: bool = False) -> None:
@@ -269,7 +119,7 @@ class _GestionClientesController:
 
         self.total_txt.value = f"Total: {len(clientes)} cliente(s) activo(s)"
         if not clientes:
-            self.lista_col.controls.append(_construir_placeholder_clientes(self.interfaz, busqueda))
+            self.lista_col.controls.append(construir_placeholder_clientes(self.interfaz, busqueda))
         else:
             for cli in clientes[: self.limite_clientes]:
                 self.lista_col.controls.append(self._construir_fila_cliente(cli))
@@ -386,3 +236,11 @@ def mostrar_dialogo_gestion_clientes(interfaz: Any) -> None:
         return
 
     _GestionClientesController(interfaz).mostrar()
+
+
+__all__ = [
+    "_GestionClientesController",
+    "_construir_placeholder_clientes",
+    "_formatear_subtitulo_cliente",
+    "mostrar_dialogo_gestion_clientes",
+]

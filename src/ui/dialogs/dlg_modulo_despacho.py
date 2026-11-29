@@ -22,14 +22,14 @@ from .despacho_componentes import (
     construir_tarjeta_pedido_pendiente,
     es_fecha_hoy,
 )
+from .despacho_feedback import (
+    COLORES_FEEDBACK,
+    actualizar_estilos_tabs,
+    construir_banner_feedback,
+    construir_banner_solo_lectura,
+)
 
-_COLORES_FEEDBACK = {
-    "ok": (ft.Colors.GREEN_500, ft.Icons.CHECK_CIRCLE),
-    "parcial": (ft.Colors.AMBER_500, ft.Icons.QR_CODE_SCANNER),
-    "alerta": (ft.Colors.ORANGE_500, ft.Icons.WARNING_AMBER_ROUNDED),
-    "error": (ft.Colors.RED_400, ft.Icons.ERROR_OUTLINE),
-    "info": (ROJO, ft.Icons.INFO_OUTLINE),
-}
+_COLORES_FEEDBACK = COLORES_FEEDBACK
 
 
 def construir_vista_modulo_despacho(
@@ -83,30 +83,11 @@ def construir_vista_modulo_despacho(
         autofocus=puede_despachar,
         expand=True,
     )
-    txt_feedback = ft.Text(
-        "Listo para escanear. Apunte la pistola lectora al código QR de cada bulto para verificar y pasar a DESPACHADO.",
-        size=12,
-        color=interfaz.secundario,
-    )
-    icono_feedback = ft.Icon(ft.Icons.QR_CODE_SCANNER, size=18, color=ROJO)
-    btn_manual_desde_scan = ft.Button(
-        content="Confirmar bultos manual",
-        icon=ft.Icons.EDIT_NOTE,
-        bgcolor=ft.Colors.AMBER_700,
-        color=ft.Colors.WHITE,
-        visible=False,
-    )
-    banner_feedback = ft.Container(
-        bgcolor=ft.Colors.with_opacity(0.06, interfaz.texto),
-        border=ft.Border.all(1, interfaz.borde),
-        border_radius=8,
-        padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-        content=ft.Row(
-            [icono_feedback, ft.Container(content=txt_feedback, expand=True), btn_manual_desde_scan],
-            spacing=8,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
-        visible=puede_despachar,
+
+    banner_feedback, _fijar_feedback, btn_manual_desde_scan = construir_banner_feedback(
+        interfaz=interfaz,
+        puede_despachar=puede_despachar,
+        estado_ui=estado_ui,
     )
 
     btn_tab_pendientes = ft.Button(
@@ -121,24 +102,6 @@ def construir_vista_modulo_despacho(
         bgcolor=ft.Colors.TRANSPARENT,
         color=interfaz.texto,
     )
-
-    def _fijar_feedback(texto: str, tipo: str = "info", pedido_manual: Pedido | None = None) -> None:
-        col, ico = _COLORES_FEEDBACK.get(tipo, _COLORES_FEEDBACK["info"])
-        txt_feedback.value = texto
-        txt_feedback.color = col if tipo != "info" else interfaz.secundario
-        icono_feedback.icon = ico
-        icono_feedback.color = col
-        banner_feedback.bgcolor = ft.Colors.with_opacity(0.12 if tipo != "info" else 0.06, col)
-        banner_feedback.border = ft.Border.all(1, ft.Colors.with_opacity(0.5 if tipo != "info" else 0.2, col))
-        estado_ui["pedido_requiere_manual"] = pedido_manual
-        btn_manual_desde_scan.visible = bool(puede_despachar and pedido_manual is not None)
-
-    def _actualizar_estilos_tabs() -> None:
-        es_pend = estado_ui["vista"] == "pendientes"
-        btn_tab_pendientes.bgcolor = ROJO if es_pend else ft.Colors.TRANSPARENT
-        btn_tab_pendientes.color = ft.Colors.WHITE if es_pend else interfaz.texto
-        btn_tab_despachados.bgcolor = ROJO if not es_pend else ft.Colors.TRANSPARENT
-        btn_tab_despachados.color = ft.Colors.WHITE if not es_pend else interfaz.texto
 
     def _abrir_manual(pedido: Pedido) -> None:
         if not puede_despachar or not interfaz.exigir_roles("despachador"):
@@ -219,7 +182,7 @@ def construir_vista_modulo_despacho(
                 )
 
         if not solo_lectura:
-            _actualizar_estilos_tabs()
+            actualizar_estilos_tabs(btn_tab_pendientes, btn_tab_despachados, estado_ui["vista"], interfaz)
         if getattr(interfaz, "page", None):
             try:
                 interfaz.page.update()
@@ -250,27 +213,7 @@ def construir_vista_modulo_despacho(
 
     bloques: list[ft.Control] = []
     if solo_lectura:
-        bloques.append(
-            ft.Container(
-                bgcolor=ft.Colors.with_opacity(0.10, ft.Colors.BLUE_500),
-                border=ft.Border.all(1, ft.Colors.with_opacity(0.35, ft.Colors.BLUE_500)),
-                border_radius=8,
-                padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-                content=ft.Row(
-                    [
-                        ft.Icon(ft.Icons.VISIBILITY, color=ft.Colors.BLUE_400, size=18),
-                        ft.Text(
-                            "Vista de solo lectura (Administrador): consulta únicamente de pedidos ya despachados.",
-                            size=12,
-                            weight=ft.FontWeight.W_500,
-                            color=interfaz.texto,
-                            expand=True,
-                        ),
-                    ],
-                    spacing=8,
-                ),
-            )
-        )
+        bloques.append(construir_banner_solo_lectura(interfaz))
     else:
         btn_registrar_qr = ft.Button(
             content="Registrar QR",
