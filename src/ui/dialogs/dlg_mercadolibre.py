@@ -1,19 +1,20 @@
 """Diálogo modal para Sincronización y Configuración de Mercado Libre API."""
 
-import threading
+from __future__ import annotations
+
 from typing import Any
+
 import flet as ft
 
-from ...integrations.mercado_libre_api import (
-    cargar_config_mercadolibre,
-    consultar_ordenes_ml,
-    descontar_orden_ml_api,
-    guardar_config_mercadolibre,
-    mapear_orden_ml_a_items,
-    verificar_credenciales_ml,
-)
+from ...integrations.mercado_libre_api import cargar_config_mercadolibre
 from ..design import campo_secreto_seguro, colores_de, resolver_secreto
 from ..theme import ROJO
+from .mercadolibre_api_actions import (
+    guardar_config_ml,
+    iniciar_tarea_descuento_ml,
+    iniciar_tarea_sincronizar_ml,
+    probar_conexion_ml,
+)
 from .mercadolibre_api_cards import (
     construir_contenido_dialogo_ml,
     construir_tarjeta_orden_ml,
@@ -70,6 +71,15 @@ def mostrar_dialogo_mercadolibre(interfaz: Any, _e: ft.Event | None = None) -> N
     )
     texto_estado_config = ft.Text("", size=12)
 
+    controles_dict = {
+        "app_id": input_app_id,
+        "client_secret": input_client_secret,
+        "seller_id": input_seller_id,
+        "access_token": input_access_token,
+        "refresh_token": input_refresh_token,
+        "switch_activo": switch_activo,
+    }
+
     # Controles de Lista de Órdenes
     lista_ordenes_view = ft.ListView(
         expand=True,
@@ -88,12 +98,6 @@ def mostrar_dialogo_mercadolibre(interfaz: Any, _e: ft.Event | None = None) -> N
 
     def probar_conexion_api(_e: ft.Event | None = None) -> None:
         tok = resolver_secreto(input_access_token, cfg.get("access_token", "") or access_guardado)
-        if not tok:
-            texto_estado_config.value = "⚠️ Debes ingresar un Access Token para probar la conexión."
-            texto_estado_config.color = colores.advertencia
-            interfaz.page.update()
-            return
-
         test_cfg = {
             "app_id": (input_app_id.value or "").strip(),
             "client_secret": resolver_secreto(input_client_secret, cfg.get("client_secret", "") or secret_guardado),
@@ -102,49 +106,13 @@ def mostrar_dialogo_mercadolibre(interfaz: Any, _e: ft.Event | None = None) -> N
             "refresh_token": resolver_secreto(input_refresh_token, cfg.get("refresh_token", "") or refresh_guardado),
             "activo": bool(switch_activo.value),
         }
-        texto_estado_config.value = "Comprobando conexión con Mercado Libre..."
-        texto_estado_config.color = interfaz.secundario
-        interfaz.page.update()
-
-        ok, msg, data = verificar_credenciales_ml(test_cfg)
-        if ok:
-            texto_estado_config.value = f"✅ {msg}"
-            texto_estado_config.color = colores.exito
-            if data.get("id") and not input_seller_id.value:
-                input_seller_id.value = str(data["id"])
-        else:
-            texto_estado_config.value = f"❌ {msg}"
-            texto_estado_config.color = colores.error
-        interfaz.page.update()
+        probar_conexion_ml(interfaz, test_cfg, texto_estado_config, colores, input_seller_id)
 
     def guardar_config_api(_e: ft.Event | None = None) -> None:
         nonlocal secret_guardado, access_guardado, refresh_guardado
-        secret_guardado = resolver_secreto(input_client_secret, cfg.get("client_secret", "") or secret_guardado)
-        access_guardado = resolver_secreto(input_access_token, cfg.get("access_token", "") or access_guardado)
-        refresh_guardado = resolver_secreto(input_refresh_token, cfg.get("refresh_token", "") or refresh_guardado)
-        nueva_cfg = {
-            "app_id": (input_app_id.value or "").strip(),
-            "client_secret": secret_guardado,
-            "seller_id": (input_seller_id.value or "").strip(),
-            "access_token": access_guardado,
-            "refresh_token": refresh_guardado,
-            "activo": bool(switch_activo.value),
-            "filtro_estado": "paid",
-            "horas_atras": 48,
-            "auto_descontar": False,
-            "ultima_sincronizacion": cfg.get("ultima_sincronizacion", ""),
-        }
-        guardar_config_mercadolibre(nueva_cfg)
-        cfg.update(nueva_cfg)
-        order_store = getattr(interfaz, "order_store", None)
-        if order_store and hasattr(order_store, "registrar_auditoria"):
-            usr_nom = getattr(getattr(interfaz, "usuario_actual", None), "username", "Master")
-            order_store.registrar_auditoria(
-                usr_nom,
-                "CONFIG_MERCADOLIBRE_ACTUALIZADA",
-                f"App ID: {nueva_cfg['app_id'] or 'N/A'} (activo={nueva_cfg['activo']})",
-            )
-        interfaz.notificar("Configuración de Mercado Libre API guardada correctamente.")
+        secret_guardado, access_guardado, refresh_guardado = guardar_config_ml(
+            interfaz, cfg, controles_dict, secret_guardado, access_guardado, refresh_guardado
+        )
 
     def renderizar_lista_ordenes() -> None:
         lista_ordenes_view.controls.clear()
@@ -174,7 +142,7 @@ def mostrar_dialogo_mercadolibre(interfaz: Any, _e: ft.Event | None = None) -> N
 
             seleccionada = seleccionados.get(ref, not ya_procesado and ord_info["stock_suficiente"])
 
-            def on_check_change(e: ft.Event, r=ref):
+            def on_check_change(e: ft.Event, r: str = ref) -> None:
                 seleccionados[r] = bool(e.control.value)
 
             tarjeta = construir_tarjeta_orden_ml(
@@ -191,43 +159,14 @@ def mostrar_dialogo_mercadolibre(interfaz: Any, _e: ft.Event | None = None) -> N
     chk_solo_pendientes.on_change = lambda _e: renderizar_lista_ordenes()
 
     def ejecutar_sincronizacion_api(_e: ft.Event | None = None) -> None:
-        texto_resumen_sincronizacion.value = "Consultando órdenes recientes en la API de Mercado Libre..."
-        texto_resumen_sincronizacion.color = interfaz.secundario
-        interfaz.page.update()
-
-        def tarea_sincronizar() -> None:
-            ok, msg, ordenes_raw = consultar_ordenes_ml(cfg)
-            if not ok:
-                texto_resumen_sincronizacion.value = f"❌ {msg}"
-                texto_resumen_sincronizacion.color = ft.Colors.RED_400
-                interfaz.page.update()
-                return
-
-            from ...inventory import StockManager
-            sm = StockManager(interfaz.menu.ruta_excel_base)
-
-            ordenes_cargadas.clear()
-            seleccionados.clear()
-
-            nuevas_pendientes = 0
-            for ord_data in ordenes_raw:
-                mapeada = mapear_orden_ml_a_items(ord_data, sm.catalogo)
-                ordenes_cargadas.append(mapeada)
-                ref = mapeada["ref_pedido"]
-                ya_descontado = interfaz.order_store.existe_nota_pedido(ref)
-                if not ya_descontado:
-                    nuevas_pendientes += 1
-                    seleccionados[ref] = mapeada["stock_suficiente"]
-                else:
-                    seleccionados[ref] = False
-
-            texto_resumen_sincronizacion.value = (
-                f"✅ Se sincronizaron {len(ordenes_cargadas)} órdenes ({nuevas_pendientes} listas para descontar)."
-            )
-            texto_resumen_sincronizacion.color = ft.Colors.GREEN_400
-            renderizar_lista_ordenes()
-
-        threading.Thread(target=tarea_sincronizar, daemon=True).start()
+        iniciar_tarea_sincronizar_ml(
+            interfaz=interfaz,
+            cfg=cfg,
+            ordenes_cargadas=ordenes_cargadas,
+            seleccionados=seleccionados,
+            texto_resumen=texto_resumen_sincronizacion,
+            on_renderizar=renderizar_lista_ordenes,
+        )
 
     def confirmar_descuento_seleccionadas(_e: ft.Event | None = None) -> None:
         ordenes_a_descontar = [
@@ -240,35 +179,11 @@ def mostrar_dialogo_mercadolibre(interfaz: Any, _e: ft.Event | None = None) -> N
             interfaz.notificar("No has seleccionado ninguna orden nueva con stock para descontar.")
             return
 
-        armador = interfaz.usuario_actual.nombre_identificador if interfaz.usuario_actual else "Operario"
-
-        def tarea_descuento_masivo() -> None:
-            from ...inventory import StockManager
-            sm = StockManager(interfaz.menu.ruta_excel_base)
-
-            exitos = 0
-            errores = []
-            total_unidades = 0
-
-            for ord_info in ordenes_a_descontar:
-                ok, msg = descontar_orden_ml_api(ord_info, sm, interfaz.order_store, armador=armador)
-                if ok:
-                    exitos += 1
-                    total_unidades += ord_info["total_unidades"]
-                else:
-                    errores.append(f"{ord_info['ref_pedido']}: {msg}")
-
-            interfaz.actualizar_listas()
-            if hasattr(interfaz, "actualizar_estado"):
-                interfaz.actualizar_estado()
-
-            renderizar_lista_ordenes()
-            resumen_msg = f"Se descontaron con éxito {exitos} órdenes de Mercado Libre ({total_unidades} un.)."
-            if errores:
-                resumen_msg += f" Hubo {len(errores)} con advertencias."
-            interfaz.notificar(resumen_msg)
-
-        threading.Thread(target=tarea_descuento_masivo, daemon=True).start()
+        iniciar_tarea_descuento_ml(
+            interfaz=interfaz,
+            ordenes_a_descontar=ordenes_a_descontar,
+            on_terminado=renderizar_lista_ordenes,
+        )
 
     es_master = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "master")
     contenido_dialogo = construir_contenido_dialogo_ml(
@@ -320,6 +235,5 @@ def mostrar_dialogo_mercadolibre(interfaz: Any, _e: ft.Event | None = None) -> N
     )
 
     interfaz.page.show_dialog(dialogo)
-    # Si ya tiene token, disparar sincronización inicial automática
     if cfg.get("access_token") and cfg.get("activo"):
         ejecutar_sincronizacion_api()

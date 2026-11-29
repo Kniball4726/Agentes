@@ -13,6 +13,12 @@ from .cierre_mercado_cards import (
     renderizar_lista_pedidos_mercado,
 )
 from .cierre_mercado_exec import ejecutar_tarea_cierre_mercado
+from .cierre_mercado_views import (
+    construir_tabs_cierre,
+    construir_vista_canal,
+    construir_vista_historial,
+    sincronizar_estado_boton_cierre,
+)
 
 logger = logging.getLogger("stockagent.ui.cierre_mercado")
 
@@ -56,6 +62,19 @@ def mostrar_dialogo_cierre_mercado(interfaz: Any, tab_inicial: int = 0) -> None:
         disabled=True,
     )
 
+    def _sync_estado_boton() -> None:
+        sincronizar_estado_boton_cierre(
+            btn_confirmar=btn_confirmar,
+            tab_activa=tab_activa[0],
+            pedidos_ml=pedidos_ml,
+            seleccionados_ml=seleccionados_ml,
+            resumen_ml=resumen_ml,
+            pedidos_full=pedidos_full,
+            seleccionados_full=seleccionados_full,
+            resumen_full=resumen_full,
+            interfaz=interfaz,
+        )
+
     def _recargar_ml() -> None:
         nonlocal pedidos_ml
         try:
@@ -97,47 +116,6 @@ def mostrar_dialogo_cierre_mercado(interfaz: Any, tab_inicial: int = 0) -> None:
             es_full=True,
             on_cambio_seleccion=_sync_estado_boton,
         )
-
-    def _sync_estado_boton() -> None:
-        idx = tab_activa[0]
-        if idx == 0:
-            # Mercado Libre
-            activos = [p for p in pedidos_ml if seleccionados_ml.get(p.id, False)]
-            total_u = sum(p.articulos_descontados for p in activos)
-            btn_confirmar.visible = True
-            btn_confirmar.content = "Cerrar Colecta Mercado Libre"
-            btn_confirmar.icon = ft.Icons.STOREFRONT
-            btn_confirmar.bgcolor = ROJO
-            if not activos:
-                resumen_ml.value = "⚠️ Selecciona al menos un paquete de Mercado Libre para cerrar colecta."
-                resumen_ml.color = ft.Colors.AMBER_400
-                btn_confirmar.disabled = True
-            else:
-                resumen_ml.value = f"📦 {len(activos)} paquetes de ML seleccionados ({total_u} unidades a certificar)"
-                resumen_ml.color = interfaz.texto
-                btn_confirmar.disabled = False
-        elif idx == 1:
-            # Mercado Full
-            activos = [p for p in pedidos_full if seleccionados_full.get(p.id, False)]
-            total_u = sum(p.articulos_descontados for p in activos)
-            btn_confirmar.visible = True
-            btn_confirmar.content = "Cerrar Envío Mercado Full (Pallet)"
-            btn_confirmar.icon = ft.Icons.LOCAL_SHIPPING
-            btn_confirmar.bgcolor = ft.Colors.AMBER_800
-            if not activos:
-                resumen_full.value = "⚠️ Selecciona al menos un lote de Full para cerrar el envío."
-                resumen_full.color = ft.Colors.AMBER_400
-                btn_confirmar.disabled = True
-            else:
-                resumen_full.value = f"🚚 {len(activos)} tandas de Full seleccionadas ({total_u} unidades en el pallet)"
-                resumen_full.color = interfaz.texto
-                btn_confirmar.disabled = False
-        else:
-            # Historial
-            btn_confirmar.visible = False
-            btn_confirmar.disabled = True
-
-        interfaz.page.update()
 
     def _recargar_historial() -> None:
         try:
@@ -200,58 +178,24 @@ def mostrar_dialogo_cierre_mercado(interfaz: Any, tab_inicial: int = 0) -> None:
 
     btn_confirmar.on_click = on_confirmar_cierre
 
-    vista_ml = ft.Column(
-        [
-            ft.Text(
-                "📦 Paquetes de Mercado Libre pistoleados o cargados hoy (Colecta Diaria):",
-                size=12,
-                weight=ft.FontWeight.W_500,
-                color=interfaz.texto,
-            ),
-            ft.Container(
-                content=lista_ml,
-                height=260 if not es_movil else 200,
-                border=ft.Border.all(1, interfaz.borde),
-                border_radius=8,
-                padding=6,
-            ),
-            ft.Container(content=resumen_ml, padding=ft.Padding.symmetric(vertical=4)),
-        ],
-        spacing=6,
+    vista_ml = construir_vista_canal(
+        interfaz=interfaz,
+        titulo="📦 Paquetes de Mercado Libre pistoleados o cargados hoy (Colecta Diaria):",
+        lista_ctrl=lista_ml,
+        resumen_ctrl=resumen_ml,
+        es_movil=es_movil,
     )
-
-    vista_full = ft.Column(
-        [
-            ft.Text(
-                "🚚 Tandas y planillas de Mercado Envíos Full acumuladas (Pallet Multidía):",
-                size=12,
-                weight=ft.FontWeight.W_500,
-                color=interfaz.texto,
-            ),
-            ft.Container(
-                content=lista_full,
-                height=260 if not es_movil else 200,
-                border=ft.Border.all(1, interfaz.borde),
-                border_radius=8,
-                padding=6,
-            ),
-            ft.Container(content=resumen_full, padding=ft.Padding.symmetric(vertical=4)),
-        ],
-        spacing=6,
+    vista_full = construir_vista_canal(
+        interfaz=interfaz,
+        titulo="🚚 Tandas y planillas de Mercado Envíos Full acumuladas (Pallet Multidía):",
+        lista_ctrl=lista_full,
+        resumen_ctrl=resumen_full,
+        es_movil=es_movil,
     )
-
-    vista_historial = ft.Column(
-        [
-            ft.Text("Historial de comprobantes de cierre emitidos (ML y Full):", size=11, color=interfaz.secundario),
-            ft.Container(
-                content=lista_historial,
-                height=280 if not es_movil else 220,
-                border=ft.Border.all(1, interfaz.borde),
-                border_radius=8,
-                padding=6,
-            ),
-        ],
-        spacing=6,
+    vista_historial = construir_vista_historial(
+        interfaz=interfaz,
+        lista_ctrl=lista_historial,
+        es_movil=es_movil,
     )
 
     def on_tab_change(e: ft.Event) -> None:
@@ -263,25 +207,13 @@ def mostrar_dialogo_cierre_mercado(interfaz: Any, tab_inicial: int = 0) -> None:
         tab_activa[0] = idx
         _sync_estado_boton()
 
-    tabs = ft.Tabs(
-        length=3,
-        expand=True,
-        selected_index=tab_inicial,
-        content=ft.Column(
-            expand=True,
-            controls=[
-                ft.TabBar(
-                    tabs=[
-                        ft.Tab(label="Mercado Libre (Diario)", icon=ft.Icons.STOREFRONT),
-                        ft.Tab(label="Mercado Full (Multidía)", icon=ft.Icons.LOCAL_SHIPPING),
-                        ft.Tab(label="Historial de Cierres", icon=ft.Icons.HISTORY),
-                    ]
-                ),
-                ft.TabBarView(expand=True, controls=[vista_ml, vista_full, vista_historial]),
-            ],
-        ),
+    tabs = construir_tabs_cierre(
+        vista_ml=vista_ml,
+        vista_full=vista_full,
+        vista_historial=vista_historial,
+        tab_inicial=tab_inicial,
+        on_tab_change=on_tab_change,
     )
-    tabs.on_change = on_tab_change
 
     ancho_dlg = (
         interfaz.ancho_adaptable(650)
@@ -293,7 +225,14 @@ def mostrar_dialogo_cierre_mercado(interfaz: Any, tab_inicial: int = 0) -> None:
         title=ft.Row(
             [
                 ft.Icon(ft.Icons.FACT_CHECK, color=ROJO, size=24),
-                ft.Text("Cierre de Mercado · Descuento Individual", size=16, weight=ft.FontWeight.BOLD, expand=True, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
+                ft.Text(
+                    "Cierre de Mercado · Descuento Individual",
+                    size=16,
+                    weight=ft.FontWeight.BOLD,
+                    expand=True,
+                    max_lines=2,
+                    overflow=ft.TextOverflow.ELLIPSIS,
+                ),
             ],
             spacing=8,
         ),
