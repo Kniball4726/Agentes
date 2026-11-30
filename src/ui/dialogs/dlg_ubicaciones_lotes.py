@@ -7,9 +7,18 @@ from typing import Any, Callable
 import flet as ft
 
 from ...warehouse_slotting import analizar_ubicaciones_sku
-from ..theme import ROJO
+from .ubicaciones_lotes_views import (
+    ZONAS_VALIDAS,
+    construir_formulario_lote,
+    construir_formulario_transferencia,
+    construir_formulario_ubicacion,
+    construir_item_lote,
+    construir_item_ubicacion,
+    construir_tabs_sku,
+    formatear_resumen_stock_sku,
+)
 
-_ZONAS_VALIDAS: tuple[str, ...] = ("picking", "pulmon", "pallet", "recepcion", "cuarentena")
+_ZONAS_VALIDAS: tuple[str, ...] = ZONAS_VALIDAS
 
 
 def _resolver_product_store(interfaz: Any, stock_manager: Any) -> Any | None:
@@ -92,37 +101,19 @@ def mostrar_dialogo_ubicaciones_lotes(
 
     def _refrescar_vista() -> None:
         snap = analizar_ubicaciones_sku(product_store, codigo)
-        resumen_txt.value = (
-            f"Físico: {snap['stock_fisico']} u.  ·  "
-            f"Reservado: {snap['stock_reservado']} u.  ·  "
-            f"Disponible neto: {snap['stock_disponible']} u."
-        )
+        resumen_txt.value = formatear_resumen_stock_sku(snap)
 
         ubics = snap.get("ubicaciones", [])
         lista_ubicaciones.controls.clear()
         opciones_origen: list[ft.dropdown.Option] = []
         for u in ubics:
             opciones_origen.append(ft.dropdown.Option(u["ubicacion"], f"{u['ubicacion']} ({u['stock']} u.)"))
-            princ_tag = " · ⭐ PRINCIPAL" if u.get("es_principal") else ""
-            cap_tag = f" / máx {u['capacidad_max']}" if int(u.get("capacidad_max", 0)) > 0 else ""
             lista_ubicaciones.controls.append(
-                ft.Container(
-                    bgcolor=card_bg,
-                    border=card_border,
-                    border_radius=6,
-                    padding=8,
-                    content=ft.Row(
-                        [
-                            ft.Text(str(u["ubicacion"]), weight=ft.FontWeight.BOLD, size=12),
-                            ft.Text(f"[{u['tipo_zona']}{princ_tag}]", size=11, color=ft.Colors.TEAL_300),
-                            ft.Text(
-                                f"Saldo: {u['stock']} u.{cap_tag}",
-                                size=11,
-                                color=interfaz.texto,
-                            ),
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
+                construir_item_ubicacion(
+                    u,
+                    card_bg=card_bg,
+                    card_border=card_border,
+                    texto_color=interfaz.texto,
                 )
             )
         if not lista_ubicaciones.controls:
@@ -136,24 +127,12 @@ def mostrar_dialogo_ubicaciones_lotes(
         lotes = snap.get("lotes_fefo", [])
         lista_lotes.controls.clear()
         for lt in lotes:
-            fv = str(lt.get("fecha_vencimiento") or "") or "Sin vencimiento"
-            vencido = bool(lt.get("vencido", False))
-            color_v = ft.Colors.RED_400 if vencido else ft.Colors.GREEN_400
             lista_lotes.controls.append(
-                ft.Container(
-                    bgcolor=card_bg,
-                    border=card_border,
-                    border_radius=6,
-                    padding=8,
-                    content=ft.Row(
-                        [
-                            ft.Text(str(lt["lote"]), weight=ft.FontWeight.BOLD, size=12),
-                            ft.Text(f"Ubic: {lt.get('ubicacion') or '-'}", size=11, color=interfaz.secundario),
-                            ft.Text(f"Vto: {fv}", size=11, color=color_v),
-                            ft.Text(f"{lt.get('stock', 0)} u. ({lt.get('estado', '')})", size=11),
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
+                construir_item_lote(
+                    lt,
+                    card_bg=card_bg,
+                    card_border=card_border,
+                    secundario_color=interfaz.secundario,
                 )
             )
         if not lista_lotes.controls:
@@ -218,78 +197,36 @@ def mostrar_dialogo_ubicaciones_lotes(
         except Exception as exc:
             interfaz.notificar(f"No se pudo registrar el lote: {exc}")
 
-    tabs_sku = ft.Tabs(
-        length=2,
-        expand=True,
-        content=ft.Column(
-            expand=True,
-            controls=[
-                ft.TabBar(
-                    tabs=[
-                        ft.Tab(label="Ubicaciones y Traslados", icon=ft.Icons.WAREHOUSE_OUTLINED),
-                        ft.Tab(label="Lotes FEFO", icon=ft.Icons.CALENDAR_MONTH_OUTLINED),
-                    ]
-                ),
-                ft.TabBarView(
-                    expand=True,
-                    controls=[
-                        ft.Column(
-                            [
-                                lista_ubicaciones,
-                                ft.Divider(height=6, color=interfaz.borde),
-                                ft.Text("Asignar / actualizar ubicación", size=11, weight=ft.FontWeight.BOLD),
-                                ft.Row(
-                                    [
-                                        campo_ubic,
-                                        campo_zona,
-                                        campo_ubic_stock,
-                                        campo_ubic_cap,
-                                        chk_principal,
-                                        ft.Button("Guardar Ubic.", on_click=_guardar_ubicacion, bgcolor=ROJO, color=ft.Colors.WHITE),
-                                    ],
-                                    spacing=6,
-                                    wrap=True,
-                                ),
-                                ft.Text("Transferir existencias entre ubicaciones", size=11, weight=ft.FontWeight.BOLD),
-                                ft.Row(
-                                    [
-                                        campo_origen,
-                                        campo_destino,
-                                        campo_dest_zona,
-                                        campo_transf_cant,
-                                        ft.Button("Transferir", on_click=_ejecutar_transferencia),
-                                    ],
-                                    spacing=6,
-                                    wrap=True,
-                                ),
-                            ],
-                            spacing=6,
-                            scroll=ft.ScrollMode.ADAPTIVE,
-                        ),
-                        ft.Column(
-                            [
-                                lista_lotes,
-                                ft.Divider(height=6, color=interfaz.borde),
-                                ft.Text("Alta / actualización de lote FEFO", size=11, weight=ft.FontWeight.BOLD),
-                                ft.Row(
-                                    [
-                                        campo_lote,
-                                        campo_lote_cant,
-                                        campo_lote_fv,
-                                        campo_lote_ubic,
-                                        ft.Button("Registrar Lote", on_click=_guardar_lote, bgcolor=ROJO, color=ft.Colors.WHITE),
-                                    ],
-                                    spacing=6,
-                                    wrap=True,
-                                ),
-                            ],
-                            spacing=6,
-                            scroll=ft.ScrollMode.ADAPTIVE,
-                        ),
-                    ],
-                ),
-            ],
-        ),
+    fila_ubicacion = construir_formulario_ubicacion(
+        campo_ubic,
+        campo_zona,
+        campo_ubic_stock,
+        campo_ubic_cap,
+        chk_principal,
+        _guardar_ubicacion,
+    )
+    fila_transferencia = construir_formulario_transferencia(
+        campo_origen,
+        campo_destino,
+        campo_dest_zona,
+        campo_transf_cant,
+        _ejecutar_transferencia,
+    )
+    fila_lote = construir_formulario_lote(
+        campo_lote,
+        campo_lote_cant,
+        campo_lote_fv,
+        campo_lote_ubic,
+        _guardar_lote,
+    )
+
+    tabs_sku = construir_tabs_sku(
+        lista_ubicaciones=lista_ubicaciones,
+        lista_lotes=lista_lotes,
+        form_ubicacion=fila_ubicacion,
+        form_transferencia=fila_transferencia,
+        form_lote=fila_lote,
+        borde_color=interfaz.borde,
     )
 
     ancho_dlg = interfaz.ancho_adaptable(700) if hasattr(interfaz, "ancho_adaptable") else 700
@@ -308,3 +245,6 @@ def mostrar_dialogo_ubicaciones_lotes(
     )
     interfaz.page.show_dialog(dialogo)
     _refrescar_vista()
+
+
+__all__ = ["mostrar_dialogo_ubicaciones_lotes"]

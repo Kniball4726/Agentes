@@ -13,6 +13,11 @@ from typing import Any
 
 import flet as ft
 
+from .movimientos_rapidos_cards import (
+    construir_boton_confirmar,
+    construir_fila_stepper,
+    construir_tarjeta_producto_movimiento,
+)
 from .movimientos_rapidos_ops import (
     buscar_producto_movimiento,
     ejecutar_transaccion_movimiento_rapido,
@@ -65,8 +70,8 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
     titulo_texto = "Entrada Rápida de Stock" if es_ingreso else "Salida Rápida de Stock"
     enum_motivos = MotivoIngresoRapido if es_ingreso else MotivoSalidaRapida
 
-    producto_seleccionado: dict[str, Any] = {}
     cache_sm: list[Any] = [None]
+    tarjeta = construir_tarjeta_producto_movimiento(interfaz, color_tema)
 
     texto_estado = ft.Text("", size=12, italic=True)
     switch_modo_continuo = ft.Switch(
@@ -109,31 +114,6 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
         text_size=12,
     )
 
-    lbl_prod_nombre = ft.Text("Ningún producto seleccionado", size=13, weight=ft.FontWeight.BOLD, color=interfaz.texto)
-    lbl_prod_codigo = ft.Text("SKU: -", size=12, color=interfaz.secundario)
-    lbl_prod_barras = ft.Text("Código de barras: -", size=12, color=interfaz.secundario)
-    lbl_prod_stock_actual = ft.Text("Stock actual: -", size=13, weight=ft.FontWeight.W_500, color=interfaz.texto)
-    lbl_prod_stock_proyectado = ft.Text("Stock resultante: -", size=13, weight=ft.FontWeight.BOLD, color=color_tema)
-
-    tarjeta_producto = ft.Container(
-        content=ft.Column(
-            [
-                ft.Row([ft.Icon(ft.Icons.INVENTORY_2_OUTLINED, size=20, color=color_tema), lbl_prod_nombre], spacing=8),
-                ft.Row([lbl_prod_codigo, lbl_prod_barras], spacing=20),
-                ft.Row(
-                    [lbl_prod_stock_actual, ft.Icon(ft.Icons.ARROW_FORWARD, size=14, color=interfaz.secundario), lbl_prod_stock_proyectado],
-                    spacing=10,
-                ),
-            ],
-            spacing=4,
-            tight=True,
-        ),
-        padding=10,
-        border_radius=8,
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.3, interfaz.borde)),
-        bgcolor=ft.Colors.with_opacity(0.04, interfaz.texto),
-    )
-
     def _safe_update(ctrl: Any) -> None:
         if getattr(interfaz, "page", None):
             try:
@@ -153,15 +133,12 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
             return 1
 
     def _actualizar_proyeccion() -> None:
-        if not producto_seleccionado:
-            lbl_prod_stock_proyectado.value = "Stock resultante: -"
-            return
-        qty = _obtener_cantidad_int()
-        actual = int(producto_seleccionado.get("stock_actual", 0))
-        resultante = (actual + qty) if es_ingreso else (actual - qty)
-        lbl_prod_stock_proyectado.value = f"Stock resultante: {resultante} u."
-        lbl_prod_stock_proyectado.color = ft.Colors.RED_600 if (not es_ingreso and resultante < 0) else color_tema
-        _safe_update(tarjeta_producto)
+        tarjeta.actualizar_proyeccion(
+            _obtener_cantidad_int(),
+            es_ingreso=es_ingreso,
+            color_tema=color_tema,
+        )
+        _safe_update(tarjeta.container)
 
     def _al_cerrar(_e: Any = None) -> None:
         if interfaz.page and hasattr(interfaz.page, "pop_dialog"):
@@ -170,9 +147,16 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
             except Exception:
                 pass
 
-    def _aplicar_transaccion(codigo: str, nombre: str, qty: int, motivo: str, obs: str, cerrar_al_final: bool) -> bool:
+    def _aplicar_transaccion(
+        codigo: str,
+        nombre: str,
+        qty: int,
+        motivo: str,
+        obs: str,
+        cerrar_al_final: bool,
+    ) -> bool:
         sm = obtener_stock_manager_movimiento(interfaz, cache_sm)
-        stock_previo = int(producto_seleccionado.get("stock_actual", 0))
+        stock_previo = int(tarjeta.producto_seleccionado.get("stock_actual", 0))
         return ejecutar_transaccion_movimiento_rapido(
             interfaz,
             sm,
@@ -192,7 +176,11 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
     def _buscar_producto(_e: Any = None) -> None:
         raw_val = txt_codigo_busqueda.value or ""
         sm = obtener_stock_manager_movimiento(interfaz, cache_sm)
-        store = getattr(sm, "product_store", None) if sm is not None else getattr(interfaz, "product_store", None)
+        store = (
+            getattr(sm, "product_store", None)
+            if sm is not None
+            else getattr(interfaz, "product_store", None)
+        )
         if not sm and not store:
             _mostrar_error("Gestor de stock no disponible.")
             return
@@ -203,21 +191,12 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
 
         if not row:
             _mostrar_error(f"❌ Producto '{query}' no encontrado en el catálogo.")
-            producto_seleccionado.clear()
-            lbl_prod_nombre.value = "Ningún producto seleccionado"
-            lbl_prod_codigo.value = "SKU: -"
-            lbl_prod_barras.value = "Código de barras: -"
-            lbl_prod_stock_actual.value = "Stock actual: -"
-            lbl_prod_stock_proyectado.value = "Stock resultante: -"
+            tarjeta.limpiar()
             if hasattr(interfaz, "reproducir_sonido"):
                 interfaz.reproducir_sonido("error")
         else:
             datos = extraer_datos_fila_producto(sm, row)
-            producto_seleccionado.update(datos)
-            lbl_prod_nombre.value = str(datos["nombre"])
-            lbl_prod_codigo.value = f"SKU: {datos['codigo']}"
-            lbl_prod_barras.value = f"Código de barras: {datos['barcode'] or 'Sin código'}"
-            lbl_prod_stock_actual.value = f"Stock actual: {datos['stock_actual']} u."
+            tarjeta.cargar_datos(datos)
             texto_estado.value = "✅ Producto identificado correctamente."
             texto_estado.color = ft.Colors.GREEN_600
             _actualizar_proyeccion()
@@ -229,10 +208,20 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
                 else:
                     qty = _obtener_cantidad_int()
                     obs = (txt_observaciones.value or "").strip()
-                    if _aplicar_transaccion(datos["codigo"], datos["nombre"], qty, motivo, obs, cerrar_al_final=False):
+                    if _aplicar_transaccion(
+                        datos["codigo"],
+                        datos["nombre"],
+                        qty,
+                        motivo,
+                        obs,
+                        cerrar_al_final=False,
+                    ):
                         if hasattr(interfaz, "reproducir_sonido"):
                             interfaz.reproducir_sonido("exito")
-                        texto_estado.value = f"⚡ {('Entrada' if es_ingreso else 'Salida')} automática: {datos['codigo']} x{qty}. Listo para siguiente disparo."
+                        sentido = "Entrada" if es_ingreso else "Salida"
+                        texto_estado.value = (
+                            f"⚡ {sentido} automática: {datos['codigo']} x{qty}. Listo para siguiente disparo."
+                        )
                         texto_estado.color = color_tema
                         txt_codigo_busqueda.value = ""
                         try:
@@ -242,7 +231,7 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
                         _safe_update(txt_codigo_busqueda)
 
         _safe_update(texto_estado)
-        _safe_update(tarjeta_producto)
+        _safe_update(tarjeta.container)
 
     txt_codigo_busqueda.on_submit = _buscar_producto
 
@@ -254,7 +243,7 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
     txt_cantidad.on_change = lambda _e: _actualizar_proyeccion()
 
     def _confirmar_movimiento(_e: Any = None) -> None:
-        if not producto_seleccionado:
+        if not tarjeta.producto_seleccionado:
             _mostrar_error("⚠️ Primero debes escanear o seleccionar un producto.")
             return
         motivo = dropdown_motivo.value
@@ -266,32 +255,33 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
             _mostrar_error("⚠️ La cantidad debe ser mayor a 0.")
             return
         _aplicar_transaccion(
-            producto_seleccionado["codigo"],
-            producto_seleccionado["nombre"],
+            tarjeta.producto_seleccionado["codigo"],
+            tarjeta.producto_seleccionado["nombre"],
             qty,
             motivo,
             (txt_observaciones.value or "").strip(),
             cerrar_al_final=True,
         )
 
-    fila_stepper = ft.Row(
-        [
-            ft.IconButton(ft.Icons.REMOVE, on_click=lambda _: _fijar_cantidad(_obtener_cantidad_int() - 1), tooltip="Restar 1"),
-            txt_cantidad,
-            ft.IconButton(ft.Icons.ADD, on_click=lambda _: _fijar_cantidad(_obtener_cantidad_int() + 1), tooltip="Sumar 1"),
-            ft.Container(width=10),
-            *[ft.Button(f"+{v}", on_click=lambda _e, inc=v: _fijar_cantidad(_obtener_cantidad_int() + inc), height=32) for v in (1, 5, 10, 50)],
-        ],
-        alignment=ft.MainAxisAlignment.START,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-    )
+    fila_stepper = construir_fila_stepper(txt_cantidad, on_fijar=_fijar_cantidad)
 
     contenido = ft.Column(
         [
             switch_modo_continuo,
-            ft.Row([txt_codigo_busqueda, ft.IconButton(ft.Icons.SEARCH, icon_color=color_tema, tooltip="Buscar producto (o presione Enter)", on_click=_buscar_producto)], spacing=6),
+            ft.Row(
+                [
+                    txt_codigo_busqueda,
+                    ft.IconButton(
+                        ft.Icons.SEARCH,
+                        icon_color=color_tema,
+                        tooltip="Buscar producto (o presione Enter)",
+                        on_click=_buscar_producto,
+                    ),
+                ],
+                spacing=6,
+            ),
             texto_estado,
-            tarjeta_producto,
+            tarjeta.container,
             ft.Divider(height=1, color=ft.Colors.with_opacity(0.2, interfaz.borde)),
             ft.Text("Cantidad a mover:", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
             fila_stepper,
@@ -304,15 +294,22 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
         width=520,
     )
 
-    btn_confirmar = ft.Button(
-        content=ft.Row([ft.Icon(icono_accion, size=18, color=ft.Colors.WHITE), ft.Text("Confirmar " + ("Entrada" if es_ingreso else "Salida"), color=ft.Colors.WHITE, weight=ft.FontWeight.BOLD)], spacing=6, alignment=ft.MainAxisAlignment.CENTER),
-        bgcolor=color_tema,
+    btn_confirmar = construir_boton_confirmar(
+        es_ingreso=es_ingreso,
+        color_tema=color_tema,
+        icono_accion=icono_accion,
         on_click=_confirmar_movimiento,
     )
 
     dialogo = ft.AlertDialog(
         modal=True,
-        title=ft.Row([ft.Icon(icono_accion, color=color_tema, size=24), ft.Text(titulo_texto, weight=ft.FontWeight.BOLD, size=18, color=interfaz.texto)], spacing=10),
+        title=ft.Row(
+            [
+                ft.Icon(icono_accion, color=color_tema, size=24),
+                ft.Text(titulo_texto, weight=ft.FontWeight.BOLD, size=18, color=interfaz.texto),
+            ],
+            spacing=10,
+        ),
         content=contenido,
         actions=[ft.Button("Cerrar / Cancelar", on_click=_al_cerrar), btn_confirmar],
         actions_alignment=ft.MainAxisAlignment.END,
