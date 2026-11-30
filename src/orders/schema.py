@@ -7,7 +7,7 @@ import sqlite3
 
 from ..core.sqlite_migrations import MigrationStep, aplicar_migraciones_sqlite
 
-ORDERS_SCHEMA_VERSION = 3
+ORDERS_SCHEMA_VERSION = 4
 
 _COLUMNAS_PEDIDO_COMPLETO = (
     "id, nota_pedido, numero_pedido, cliente, bultos, logistica, armador, "
@@ -332,10 +332,33 @@ def _crear_tablas_concurrencia_y_bultos(connection: sqlite3.Connection) -> None:
     )
 
 
+def _crear_indices_optimizados_v4(connection: sqlite3.Connection) -> None:
+    """Crea índices compuestos, de expresión y parciales para optimizar consultas frecuentes."""
+    for ddl in (
+        # Optimización de despacho y vistas operativas
+        "CREATE INDEX IF NOT EXISTS idx_pedidos_despacho_compuesto ON pedidos(estado, estado_despacho, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_pedidos_despacho_fecha ON pedidos(estado, estado_despacho, despachado_at DESC, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_pedidos_despacho_expr ON pedidos(estado, LOWER(COALESCE(estado_despacho, 'armado')), id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_pedidos_armador ON pedidos(armador, created_at DESC)",
+        # Índice parcial para cierres de jornada pendientes
+        "CREATE INDEX IF NOT EXISTS idx_pedidos_pendientes_cierre ON pedidos(id ASC) WHERE cierre_id IS NULL AND estado = 'descontado'",
+        # Logs de auditoría forense
+        "CREATE INDEX IF NOT EXISTS idx_logs_auditoria_accion ON logs_auditoria(accion, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_logs_auditoria_usuario ON logs_auditoria(usuario, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_logs_auditoria_created ON logs_auditoria(created_at DESC)",
+        # Historial de cierres de jornada y cierres de mercado
+        "CREATE INDEX IF NOT EXISTS idx_cierres_jornada_created ON cierres_jornada(created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_cierres_jornada_usuario ON cierres_jornada(usuario, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_cierres_mercado_created ON cierres_mercado(created_at DESC)",
+    ):
+        connection.execute(ddl)
+
+
 _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "Tablas e índices base de pedidos, clientes, cierres y planes", _crear_tablas_base_pedidos),
     MigrationStep(2, "Columnas incrementales y CHECK docx de pedidos", _migrar_esquemas_y_columnas_pedidos),
     MigrationStep(3, "Índices extendidos, bloqueos, idempotencia y bultos QR", _crear_tablas_concurrencia_y_bultos),
+    MigrationStep(4, "Índices compuestos y parciales para despacho, auditoría y cierres", _crear_indices_optimizados_v4),
 )
 
 
