@@ -1,12 +1,15 @@
 """Diálogo modal para configuración del servidor de correo SMTP y alertas automáticas."""
+
+from __future__ import annotations
+
 from typing import Any
 import flet as ft
+from ...alertas_programadas import enviar_resumen_ahora
 from ...integrations.email_sender import (
     guardar_config_email,
     obtener_config_email,
     probar_conexion_smtp,
 )
-from ...alertas_programadas import enviar_resumen_ahora
 from ..design import (
     campo_secreto_seguro,
     colores_de,
@@ -16,6 +19,11 @@ from ..design import (
     validar_entero_no_negativo,
 )
 from ..theme import ROJO
+from .smtp_views import (
+    construir_dialogo_configuracion_smtp,
+    construir_seccion_alertas_programadas,
+    construir_seccion_credenciales_smtp,
+)
 
 
 def mostrar_dialogo_configuracion_smtp(interfaz: Any) -> None:
@@ -57,11 +65,17 @@ def mostrar_dialogo_configuracion_smtp(interfaz: Any) -> None:
         prefix_icon=ft.Icons.LOCK,
         dense=True,
     )
-    tls_check = ft.Checkbox(label="Usar STARTTLS (Puerto 587)", value=cfg.get("smtp_usar_tls", True))
-    ssl_check = ft.Checkbox(label="Usar SSL directo (Puerto 465)", value=cfg.get("smtp_usar_ssl", False))
+    tls_check = ft.Checkbox(
+        label="Usar STARTTLS (Puerto 587)", value=cfg.get("smtp_usar_tls", True)
+    )
+    ssl_check = ft.Checkbox(
+        label="Usar SSL directo (Puerto 465)", value=cfg.get("smtp_usar_ssl", False)
+    )
 
     alerta_activo_check = ft.Checkbox(
-        label="Activar envío diario automático de alertas (stock crítico y resumen de despachos)",
+        label=(
+            "Activar envío diario automático de alertas (stock crítico y resumen de despachos)"
+        ),
         value=bool(cfg_alertas.get("activo", False)),
     )
     alerta_hora_input = ft.TextField(
@@ -85,7 +99,9 @@ def mostrar_dialogo_configuracion_smtp(interfaz: Any) -> None:
     btn_guardar = ft.Button("Guardar", icon=ft.Icons.SAVE, bgcolor=ROJO, color=ft.Colors.WHITE)
 
     def probar_conexion(_e: ft.Event) -> None:
-        puerto_val = validar_entero_no_negativo(puerto_input, "El puerto SMTP", minimo=1, maximo=65535)
+        puerto_val = validar_entero_no_negativo(
+            puerto_input, "El puerto SMTP", minimo=1, maximo=65535
+        )
         if puerto_val is None:
             interfaz.page.update()
             return
@@ -123,7 +139,9 @@ def mostrar_dialogo_configuracion_smtp(interfaz: Any) -> None:
         interfaz.page.update()
 
     def guardar(_e: ft.Event) -> None:
-        puerto_val = validar_entero_no_negativo(puerto_input, "El puerto SMTP", minimo=1, maximo=65535)
+        puerto_val = validar_entero_no_negativo(
+            puerto_input, "El puerto SMTP", minimo=1, maximo=65535
+        )
         if puerto_val is None:
             interfaz.page.update()
             return
@@ -158,63 +176,47 @@ def mostrar_dialogo_configuracion_smtp(interfaz: Any) -> None:
                     f"Servidor: {cfg_actualizada['smtp_servidor']}:{puerto_val}",
                 )
             interfaz.page.pop_dialog()
-            interfaz.notificar("Configuración SMTP (con clave cifrada) y alertas programadas guardadas correctamente.")
+            interfaz.notificar(
+                "Configuración SMTP (con clave cifrada) y alertas programadas guardadas"
+                " correctamente."
+            )
         finally:
             fijar_ocupado(btn_guardar, False)
 
     btn_probar.on_click = probar_conexion
     btn_guardar.on_click = guardar
 
+    controles_credenciales = construir_seccion_credenciales_smtp(
+        servidor_input=servidor_input,
+        puerto_input=puerto_input,
+        usuario_input=usuario_input,
+        pass_input=pass_input,
+        tls_check=tls_check,
+        ssl_check=ssl_check,
+        color_secundario=interfaz.secundario,
+    )
+
+    controles_alertas = construir_seccion_alertas_programadas(
+        alerta_activo_check=alerta_activo_check,
+        alerta_hora_input=alerta_hora_input,
+        alerta_dest_input=alerta_dest_input,
+        on_enviar_prueba=enviar_resumen_manual,
+        resultado_txt=resultado_txt,
+        color_texto=interfaz.texto,
+    )
+
     ancho_dlg = interfaz.ancho_adaptable(540) if hasattr(interfaz, "ancho_adaptable") else 540
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.SETTINGS, color=colores.secundario, size=20),
-                ft.Text("Servidor de Correo (SMTP) y Alertas Programadas", weight=ft.FontWeight.BOLD, size=15),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(
-            width=ancho_dlg,
-            content=ft.Column(
-                [
-                    ft.Text(
-                        "Las credenciales SMTP se almacenan cifradas localmente (Windows DPAPI / Fernet) "
-                        "o mediante la variable de entorno STOCKAGENT_SMTP_PASSWORD.",
-                        size=11,
-                        color=interfaz.secundario,
-                    ),
-                    ft.Divider(height=8),
-                    ft.Row([servidor_input, puerto_input], spacing=8),
-                    usuario_input,
-                    pass_input,
-                    ft.Row([tls_check, ssl_check], spacing=8),
-                    ft.Divider(height=10),
-                    ft.Text("Alertas Automáticas por Correo:", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
-                    alerta_activo_check,
-                    ft.Row([alerta_hora_input, alerta_dest_input], spacing=8),
-                    ft.Row(
-                        [
-                            ft.TextButton(
-                                "Enviar resumen de prueba ahora",
-                                icon=ft.Icons.SEND_TIME_EXTENSION,
-                                on_click=enviar_resumen_manual,
-                            ),
-                        ],
-                        alignment=ft.MainAxisAlignment.END,
-                    ),
-                    resultado_txt,
-                ],
-                tight=True,
-                spacing=8,
-                scroll=ft.ScrollMode.AUTO,
-            ),
-        ),
-        actions=[
-            btn_probar,
-            btn_guardar,
-            interfaz.boton_dialogo("Cancelar", lambda _e: interfaz.page.pop_dialog()),
-        ],
+    dialogo = construir_dialogo_configuracion_smtp(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        controles_credenciales=controles_credenciales,
+        controles_alertas=controles_alertas,
+        btn_probar=btn_probar,
+        btn_guardar=btn_guardar,
+        on_cancelar=lambda _e: interfaz.page.pop_dialog(),
+        color_secundario=colores.secundario,
     )
     interfaz.page.show_dialog(dialogo)
+
+
+__all__ = ["mostrar_dialogo_configuracion_smtp"]
