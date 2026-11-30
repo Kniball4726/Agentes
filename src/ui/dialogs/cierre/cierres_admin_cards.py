@@ -6,10 +6,111 @@ from typing import Any, Callable
 
 import flet as ft
 
-from ...design import fila_cabecera_responsiva
+from ...design import fila_cabecera_responsiva, grilla_tarjetas_responsiva
 from ...theme import ROJO
 from .cierre_reportes_helper import generar_reporte_admin_para_cierre
 from .hoja_ruta import gestionar_hoja_ruta_cierre, resolver_archivos_cierre
+
+
+def filtrar_cierres_admin(cierres: list[Any], filtro: str) -> list[Any]:
+    """Filtra cierres por número, operario, fecha o resumen de pedidos."""
+    q = (filtro or "").strip().lower()
+    if not q:
+        return cierres
+    return [
+        c
+        for c in cierres
+        if (
+            q in str(getattr(c, "id", "")).lower()
+            or q in f"#{getattr(c, 'id', '')}".lower()
+            or q in (getattr(c, "usuario", "") or "").lower()
+            or q in (getattr(c, "created_at", "") or "").lower()
+            or q in (getattr(c, "resumen_pedidos", "") or "").lower()
+        )
+    ]
+
+
+def construir_barra_metricas_cierres(
+    interfaz: Any,
+    total_cierres_lbl: ft.Text,
+    total_pedidos_lbl: ft.Text,
+    total_unidades_lbl: ft.Text,
+) -> ft.Control:
+    """Construye la barra de KPIs responsiva para auditoría de cierres."""
+    return grilla_tarjetas_responsiva(
+        [
+            construir_chip_metrica_cierre(interfaz, "Total Cierres", total_cierres_lbl, ft.Icons.FACT_CHECK),
+            construir_chip_metrica_cierre(interfaz, "Pedidos Consolidados", total_pedidos_lbl, ft.Icons.INVENTORY_2),
+            construir_chip_metrica_cierre(interfaz, "Unidades Descontadas", total_unidades_lbl, ft.Icons.CHECK_CIRCLE),
+            ft.Container(
+                bgcolor=interfaz.superficie,
+                border=ft.Border.all(1, interfaz.borde),
+                border_radius=8,
+                padding=ft.Padding.symmetric(horizontal=10, vertical=6),
+                content=ft.Row(
+                    [
+                        ft.Icon(ft.Icons.ARROW_DOWNWARD, size=16, color=ft.Colors.GREEN_400),
+                        ft.Text(
+                            "Orden: Descendente",
+                            size=11,
+                            weight=ft.FontWeight.W_500,
+                            color=interfaz.secundario,
+                            expand=True,
+                            max_lines=1,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                    ],
+                    spacing=4,
+                ),
+            ),
+        ],
+        interfaz=interfaz,
+        compacto=True,
+        spacing=8,
+        run_spacing=8,
+        vertical_alignment=ft.CrossAxisAlignment.START,
+    )
+
+
+def construir_dialogo_cierres_operarios(
+    interfaz: Any,
+    *,
+    ancho_modal: int,
+    alto_modal: int,
+    cuerpo: ft.Column,
+    on_cerrar: Callable[[Any], None],
+) -> ft.AlertDialog:
+    """Construye el diálogo modal de auditoría de cierres para administradores."""
+    return ft.AlertDialog(
+        title=ft.Row(
+            [
+                ft.Icon(ft.Icons.FACT_CHECK, color=ROJO, size=24),
+                ft.Column(
+                    [
+                        ft.Text(
+                            "Cierres de Operarios (Descendente)",
+                            weight=ft.FontWeight.BOLD,
+                            size=16,
+                            max_lines=2,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        ft.Text(
+                            "Control y auditoría de jornadas finalizadas por los operarios",
+                            size=11,
+                            color=interfaz.secundario,
+                            max_lines=2,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                    ],
+                    spacing=2,
+                    expand=True,
+                ),
+            ],
+            spacing=10,
+        ),
+        content=ft.Container(width=ancho_modal, height=alto_modal, content=cuerpo),
+        actions=[interfaz.boton_dialogo("Cerrar", on_cerrar)],
+    )
 
 
 def construir_chip_metrica_cierre(
@@ -354,3 +455,14 @@ def construir_tarjeta_cierre_admin(
             spacing=6,
         ),
     )
+
+
+__all__ = [
+    "construir_barra_metricas_cierres",
+    "construir_chip_metrica_cierre",
+    "construir_dialogo_cierres_operarios",
+    "construir_estado_vacio_cierres",
+    "construir_tarjeta_cierre_admin",
+    "filtrar_cierres_admin",
+    "mostrar_detalle_pedidos_cierre",
+]

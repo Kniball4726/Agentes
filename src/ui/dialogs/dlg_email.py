@@ -9,12 +9,13 @@ import flet as ft
 
 from ...auth import USER_ROLES
 from ...integrations.email_sender import despachar_correo, guardar_config_email, obtener_config_email
-from ...paths import application_root
 from ..app_config import guardar_correo_cierre, obtener_correo_cierre_guardado
 from .email_cierre import enviar_correo_cierre, mostrar_dialogo_compartir_cierre
 from .email_composer_views import (
+    adjuntar_archivos_desde_pc,
     asunto_por_defecto,
     construir_acciones_correo,
+    construir_campos_formulario_correo,
     construir_dialogo_correo,
     construir_placeholder_sin_adjuntos,
     construir_selector_informes,
@@ -64,30 +65,13 @@ def mostrar_dialogo_enviar_correo(
         or cfg_email.get("destinatarios_guardados", "")
     )
 
-    destinatarios_input = ft.TextField(
-        label="Destinatarios (separar con comas)",
-        value=correo_guardado,
-        hint_text="ej: gerencia@empresa.com, compras@empresa.com",
-        prefix_icon=ft.Icons.EMAIL,
-        expand=True,
-        dense=True,
+    destinatarios_input, asunto_input, cuerpo_input, msg_error = (
+        construir_campos_formulario_correo(
+            destinatario_inicial=correo_guardado,
+            asunto_inicial=asunto_inicial or asunto_por_defecto(adjuntos_lista),
+            cuerpo_inicial=cuerpo_inicial or cuerpo_por_defecto(interfaz),
+        )
     )
-    asunto_input = ft.TextField(
-        label="Asunto",
-        value=asunto_inicial or asunto_por_defecto(adjuntos_lista),
-        prefix_icon=ft.Icons.SUBJECT,
-        expand=True,
-        dense=True,
-    )
-    cuerpo_input = ft.TextField(
-        label="Mensaje",
-        value=cuerpo_inicial or cuerpo_por_defecto(interfaz),
-        multiline=True,
-        min_lines=3,
-        max_lines=6,
-        dense=True,
-    )
-    msg_error = ft.Text("", size=11, color=ft.Colors.RED_400)
     contenedor_adjuntos = ft.Column(spacing=4)
 
     try:
@@ -126,22 +110,12 @@ def mostrar_dialogo_enviar_correo(
             interfaz.page.update()
 
     async def examinar_pc(_e: ft.Event) -> None:
-        try:
-            carpeta_adjuntos = application_root() / "data" / "adjuntos_correo"
-            subidos = await interfaz.subir_archivos_desde_pc(
-                carpeta_destino=carpeta_adjuntos,
-                extensiones=["pdf", "xlsx", "xls", "docx", "doc", "zip", "txt", "png", "jpg"],
-                titulo="Seleccionar archivo(s) para adjuntar al correo",
-            )
-            if subidos:
-                for subido in subidos:
-                    if subido not in adjuntos_lista:
-                        adjuntos_lista.append(subido)
-                render_adjuntos()
-                interfaz.page.update()
-        except Exception as err:
-            msg_error.value = f"Error al seleccionar archivo: {err}"
-            interfaz.page.update()
+        await adjuntar_archivos_desde_pc(
+            interfaz,
+            adjuntos_lista,
+            on_render=render_adjuntos,
+            msg_error=msg_error,
+        )
 
     def enviar(_e: ft.Event) -> None:
         dest_raw = (destinatarios_input.value or "").strip()
@@ -194,6 +168,16 @@ def mostrar_dialogo_enviar_correo(
         acciones=acciones_correo,
     )
     interfaz.page.show_dialog(dialogo)
+
+
+__all__ = [
+    "compartir_correo",
+    "compartir_whatsapp",
+    "compartir_whatsapp_pedido",
+    "enviar_correo_cierre",
+    "mostrar_dialogo_compartir_cierre",
+    "mostrar_dialogo_enviar_correo",
+]
 
 
 __all__ = [

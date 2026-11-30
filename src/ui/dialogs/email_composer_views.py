@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 import flet as ft
 
+from ...paths import application_root
 from ..theme import ROJO
 
 
@@ -260,13 +261,75 @@ def construir_dialogo_correo(
     )
 
 
+def construir_campos_formulario_correo(
+    destinatario_inicial: str,
+    asunto_inicial: str,
+    cuerpo_inicial: str,
+) -> tuple[ft.TextField, ft.TextField, ft.TextField, ft.Text]:
+    """Construye los campos de formulario para destinatarios, asunto, cuerpo y mensaje de error."""
+    destinatarios_input = ft.TextField(
+        label="Destinatarios (separar con comas)",
+        value=destinatario_inicial,
+        hint_text="ej: gerencia@empresa.com, compras@empresa.com",
+        prefix_icon=ft.Icons.EMAIL,
+        expand=True,
+        dense=True,
+    )
+    asunto_input = ft.TextField(
+        label="Asunto",
+        value=asunto_inicial,
+        prefix_icon=ft.Icons.SUBJECT,
+        expand=True,
+        dense=True,
+    )
+    cuerpo_input = ft.TextField(
+        label="Mensaje",
+        value=cuerpo_inicial,
+        multiline=True,
+        min_lines=3,
+        max_lines=6,
+        dense=True,
+    )
+    msg_error = ft.Text("", size=11, color=ft.Colors.RED_400)
+    return destinatarios_input, asunto_input, cuerpo_input, msg_error
+
+
+async def adjuntar_archivos_desde_pc(
+    interfaz: Any,
+    adjuntos_lista: list[Path],
+    on_render: Callable[[], None],
+    msg_error: ft.Text,
+) -> None:
+    """Invoca la carga de archivos locales desde la PC y los incorpora a la lista de adjuntos."""
+    try:
+        carpeta_adjuntos = application_root() / "data" / "adjuntos_correo"
+        subidos = await interfaz.subir_archivos_desde_pc(
+            carpeta_destino=carpeta_adjuntos,
+            extensiones=["pdf", "xlsx", "xls", "docx", "doc", "zip", "txt", "png", "jpg"],
+            titulo="Seleccionar archivo(s) para adjuntar al correo",
+        )
+        if subidos:
+            for subido in subidos:
+                if subido not in adjuntos_lista:
+                    adjuntos_lista.append(subido)
+            on_render()
+            if getattr(interfaz, "page", None):
+                interfaz.page.update()
+    except Exception as err:
+        msg_error.value = f"Error al seleccionar archivo: {err}"
+        if getattr(interfaz, "page", None):
+            interfaz.page.update()
+
+
 __all__ = [
-    "recopilar_adjuntos_iniciales",
+    "adjuntar_archivos_desde_pc",
     "asunto_por_defecto",
-    "cuerpo_por_defecto",
-    "construir_tarjeta_adjunto",
+    "construir_acciones_correo",
+    "construir_campos_formulario_correo",
+    "construir_dialogo_correo",
     "construir_placeholder_sin_adjuntos",
     "construir_selector_informes",
-    "construir_acciones_correo",
-    "construir_dialogo_correo",
+    "construir_tarjeta_adjunto",
+    "cuerpo_por_defecto",
+    "recopilar_adjuntos_iniciales",
 ]

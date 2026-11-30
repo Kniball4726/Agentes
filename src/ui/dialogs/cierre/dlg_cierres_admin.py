@@ -6,32 +6,17 @@ from typing import Any
 
 import flet as ft
 
-from ...design import grilla_tarjetas_responsiva
-from ...theme import ROJO
 from .cierres_admin_cards import (
-    construir_chip_metrica_cierre,
+    construir_barra_metricas_cierres,
+    construir_dialogo_cierres_operarios,
     construir_estado_vacio_cierres,
     construir_tarjeta_cierre_admin,
+    filtrar_cierres_admin,
     mostrar_detalle_pedidos_cierre,
 )
 
-
-def _filtrar_cierres(cierres: list[Any], filtro: str) -> list[Any]:
-    """Filtra cierres por número, operario, fecha o resumen de pedidos."""
-    q = (filtro or "").strip().lower()
-    if not q:
-        return cierres
-    return [
-        c
-        for c in cierres
-        if (
-            q in str(c.id).lower()
-            or q in f"#{c.id}".lower()
-            or q in (c.usuario or "").lower()
-            or q in (c.created_at or "").lower()
-            or q in (c.resumen_pedidos or "").lower()
-        )
-    ]
+# Alias de compatibilidad interna
+_filtrar_cierres = filtrar_cierres_admin
 
 
 def mostrar_dialogo_cierres_operarios(interfaz: Any) -> None:
@@ -50,7 +35,7 @@ def mostrar_dialogo_cierres_operarios(interfaz: Any) -> None:
 
     def renderizar_lista(filtro: str = "") -> None:
         lista_cierres.controls.clear()
-        filtrados = _filtrar_cierres(todos_los_cierres, filtro)
+        filtrados = filtrar_cierres_admin(todos_los_cierres, filtro)
 
         total_cierres_lbl.value = str(len(filtrados))
         total_pedidos_lbl.value = str(sum(c.cantidad_pedidos for c in filtrados))
@@ -98,38 +83,11 @@ def mostrar_dialogo_cierres_operarios(interfaz: Any) -> None:
 
     renderizar_lista("")
 
-    barra_metricas = grilla_tarjetas_responsiva(
-        [
-            construir_chip_metrica_cierre(interfaz, "Total Cierres", total_cierres_lbl, ft.Icons.FACT_CHECK),
-            construir_chip_metrica_cierre(interfaz, "Pedidos Consolidados", total_pedidos_lbl, ft.Icons.INVENTORY_2),
-            construir_chip_metrica_cierre(interfaz, "Unidades Descontadas", total_unidades_lbl, ft.Icons.CHECK_CIRCLE),
-            ft.Container(
-                bgcolor=interfaz.superficie,
-                border=ft.Border.all(1, interfaz.borde),
-                border_radius=8,
-                padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-                content=ft.Row(
-                    [
-                        ft.Icon(ft.Icons.ARROW_DOWNWARD, size=16, color=ft.Colors.GREEN_400),
-                        ft.Text(
-                            "Orden: Descendente",
-                            size=11,
-                            weight=ft.FontWeight.W_500,
-                            color=interfaz.secundario,
-                            expand=True,
-                            max_lines=1,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                        ),
-                    ],
-                    spacing=4,
-                ),
-            ),
-        ],
-        interfaz=interfaz,
-        compacto=True,
-        spacing=8,
-        run_spacing=8,
-        vertical_alignment=ft.CrossAxisAlignment.START,
+    barra_metricas = construir_barra_metricas_cierres(
+        interfaz,
+        total_cierres_lbl,
+        total_pedidos_lbl,
+        total_unidades_lbl,
     )
 
     cuerpo = ft.Column(
@@ -154,34 +112,14 @@ def mostrar_dialogo_cierres_operarios(interfaz: Any) -> None:
         else (520 if getattr(interfaz, "es_pantalla_movil", False) else 540)
     )
 
-    dialogo = ft.AlertDialog(
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.FACT_CHECK, color=ROJO, size=24),
-                ft.Column(
-                    [
-                        ft.Text(
-                            "Cierres de Operarios (Descendente)",
-                            weight=ft.FontWeight.BOLD,
-                            size=16,
-                            max_lines=2,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                        ),
-                        ft.Text(
-                            "Control y auditoría de jornadas finalizadas por los operarios",
-                            size=11,
-                            color=interfaz.secundario,
-                            max_lines=2,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                        ),
-                    ],
-                    spacing=2,
-                    expand=True,
-                ),
-            ],
-            spacing=10,
-        ),
-        content=ft.Container(width=ancho_modal, height=alto_modal, content=cuerpo),
-        actions=[interfaz.boton_dialogo("Cerrar", lambda _e: interfaz.page.pop_dialog())],
+    dialogo = construir_dialogo_cierres_operarios(
+        interfaz,
+        ancho_modal=ancho_modal,
+        alto_modal=alto_modal,
+        cuerpo=cuerpo,
+        on_cerrar=lambda _e: interfaz.page.pop_dialog(),
     )
     interfaz.page.show_dialog(dialogo)
+
+
+__all__ = ["mostrar_dialogo_cierres_operarios"]
