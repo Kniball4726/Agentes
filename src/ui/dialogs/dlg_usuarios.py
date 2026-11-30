@@ -6,18 +6,22 @@ from typing import Any
 
 import flet as ft
 
-from ...auth import User, UserStoreError
+from ...auth import UserStoreError
 from ..design import colores_de, confirmar_accion_destructiva, fijar_ocupado, marcar_error
-from ..theme import ROJO
 from .usuarios_form_builder import (
     construir_dialogo_gestion_usuarios,
     construir_formulario_nuevo_usuario,
+    construir_inputs_nuevo_usuario,
+    obtener_usuarios_visibles,
 )
 from .usuarios_modales import (
     construir_tarjeta_usuario,
     mostrar_modal_editar_usuario,
     mostrar_modal_reset_clave,
 )
+
+# Compatibilidad interna
+_obtener_usuarios_visibles = obtener_usuarios_visibles
 
 
 def _registrar_auditoria_usuario(interfaz: Any, accion: str, detalle: str) -> None:
@@ -30,76 +34,38 @@ def _registrar_auditoria_usuario(interfaz: Any, accion: str, detalle: str) -> No
         pass
 
 
-def _obtener_usuarios_visibles(
-    interfaz: Any, actual_es_master: bool, actual_es_admin: bool, actual: User | None
-) -> list[User]:
-    """Consulta el listado de usuarios con retrocompatibilidad entre versiones de UserStore."""
-    try:
-        return interfaz.user_store.list_users(
-            include_master=actual_es_master,
-            exclude_other_admins=actual_es_admin,
-            current_user_id=actual.id if actual else None,
-        )
-    except TypeError:
-        try:
-            return interfaz.user_store.list_users(include_master=actual_es_master)
-        except TypeError:
-            return interfaz.user_store.list_users()
-    except Exception:
-        return interfaz.user_store.list_users()
-
-
 def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
     """Abre la ventana modal para administrar usuarios, roles y contraseñas."""
     if not interfaz.exigir_roles("administrador", "master"):
         return
 
     colores = colores_de(interfaz)
-    nuevo_usuario = ft.TextField(label="Nombre de usuario *", expand=True)
-    nuevo_nombre = ft.TextField(
-        label="Nombre y apellido (identificador en documentos)",
-        hint_text="Ej: Juan Pérez",
-        expand=True,
-    )
-    nuevo_email = ft.TextField(
-        label="Correo electrónico (opcional)",
-        hint_text="Ej: juan@ultratech.com",
-        expand=True,
-    )
-    nueva_clave = ft.TextField(
-        label="Contraseña (mínimo 10 caracteres) *",
-        password=True,
-        can_reveal_password=True,
-        expand=True,
-    )
-
     actual = interfaz.usuario_actual
     actual_es_master = bool(actual and actual.role == "master")
     actual_es_admin = bool(actual and actual.role == "administrador")
-    roles_creables = (
-        ["administrador", "operador", "picker", "despachador", "consulta"]
-        if actual_es_master
-        else ["operador", "picker", "despachador", "consulta"]
+
+    def _ejecutar_crear_usuario(e: Any) -> None:
+        crear_usuario(e)
+
+    (
+        nuevo_usuario,
+        nuevo_nombre,
+        nuevo_email,
+        nueva_clave,
+        nuevo_rol,
+        mensaje,
+        crear_boton,
+    ) = construir_inputs_nuevo_usuario(
+        colores=colores,
+        actual_es_master=actual_es_master,
+        on_crear=_ejecutar_crear_usuario,
     )
-    nuevo_rol = ft.Dropdown(
-        label="Rol",
-        value="consulta",
-        options=[ft.DropdownOption(key=role, text=role.capitalize()) for role in roles_creables],
-        width=180,
-    )
-    mensaje = ft.Text(color=colores.error, size=12)
 
     def _set_feedback(texto: str, es_error: bool = True) -> None:
         mensaje.value = texto
         mensaje.color = colores.error if es_error else colores.exito
 
     usuarios = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, height=260)
-    crear_boton = ft.Button(
-        "Crear usuario",
-        icon=ft.Icons.PERSON_ADD,
-        bgcolor=ROJO,
-        color=ft.Colors.WHITE,
-    )
 
     controles_formulario = construir_formulario_nuevo_usuario(
         interfaz,

@@ -26,6 +26,8 @@ from .despacho_feedback import (
     construir_banner_solo_lectura,
 )
 from .despacho_vista_builder import (
+    construir_botones_tabs_despacho,
+    construir_controles_despacho_inputs,
     construir_dialogo_modulo_despacho,
     construir_lista_pedidos_render,
 )
@@ -72,19 +74,9 @@ def construir_vista_modulo_despacho(
         height=340 if (modo_dialogo or es_movil) else None,
         spacing=8,
     )
-    campo_filtro = ft.TextField(
-        label="Buscar por N° de remito, cliente, transporte o despachador",
-        prefix_icon=ft.Icons.SEARCH,
-        dense=True,
-        expand=True,
-    )
-    chk_solo_hoy = ft.Checkbox(label="Solo despachados hoy", value=False, visible=solo_lectura)
-    campo_qr = ft.TextField(
-        label="Pistola lectora QR / Código de remito",
-        hint_text="Escanee el rótulo QR de cada bulto (ej: REMITO:0001-00012345|...|BULTO:1/3) y presione Enter",
-        prefix_icon=ft.Icons.QR_CODE_SCANNER,
-        autofocus=puede_despachar,
-        expand=True,
+    campo_filtro, chk_solo_hoy, campo_qr = construir_controles_despacho_inputs(
+        puede_despachar=puede_despachar,
+        solo_lectura=solo_lectura,
     )
 
     banner_feedback, _fijar_feedback, btn_manual_desde_scan = construir_banner_feedback(
@@ -93,17 +85,16 @@ def construir_vista_modulo_despacho(
         estado_ui=estado_ui,
     )
 
-    btn_tab_pendientes = ft.Button(
-        content="Pendientes de Despacho",
-        icon=ft.Icons.PENDING_ACTIONS,
-        bgcolor=ROJO,
-        color=ft.Colors.WHITE,
-    )
-    btn_tab_despachados = ft.Button(
-        content="Despachados",
-        icon=ft.Icons.CHECK_CIRCLE_OUTLINE,
-        bgcolor=ft.Colors.TRANSPARENT,
-        color=interfaz.texto,
+    def _cambiar_vista_tab(nueva_vista: str) -> None:
+        if estado_ui.get("vista") == nueva_vista:
+            return
+        estado_ui["vista"] = nueva_vista
+        refrescar()
+
+    btn_tab_pendientes, btn_tab_despachados = construir_botones_tabs_despacho(
+        solo_lectura=solo_lectura,
+        on_pendientes=lambda: _cambiar_vista_tab("pendientes"),
+        on_despachados=lambda: _cambiar_vista_tab("despachados"),
     )
 
     def _abrir_manual(pedido: Pedido) -> None:
@@ -217,14 +208,6 @@ def construir_vista_modulo_despacho(
     campo_qr.on_submit = _procesar_qr
     campo_filtro.on_change = refrescar
     chk_solo_hoy.on_change = refrescar
-    btn_tab_pendientes.on_click = lambda _e: (
-        estado_ui.__setitem__("vista", "pendientes"),
-        refrescar(),
-    )
-    btn_tab_despachados.on_click = lambda _e: (
-        estado_ui.__setitem__("vista", "despachados"),
-        refrescar(),
-    )
 
     bloques: list[ft.Control] = []
     if solo_lectura:

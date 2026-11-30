@@ -179,8 +179,92 @@ def construir_dialogo_heatmap(
     )
 
 
+def construir_controles_heatmap(
+    interfaz: Any,
+) -> tuple[
+    tuple[ft.Text, ft.Text, ft.Text, ft.Text],
+    tuple[ft.Column, ft.ListView, ft.ListView, ft.ListView],
+    tuple[ft.Dropdown, ft.Dropdown, ft.TextField, ft.Text],
+]:
+    """Construye las etiquetas KPI, contenedores de pestañas y controles de filtro para el mapa de calor."""
+    kpi_eficiencia = ft.Text("0%", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400)
+    kpi_picks = ft.Text("0", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.CYAN_400)
+    kpi_clases = ft.Text("0 / 0 / 0", size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400)
+    kpi_sugerencias = ft.Text("0", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.ORANGE_400)
+
+    layout_heatmap_container = ft.Column(scroll=ft.ScrollMode.ADAPTIVE, expand=True, spacing=12)
+    lista_abc_container = ft.ListView(expand=True, spacing=6, height=340)
+    lista_sugerencias_container = ft.ListView(expand=True, spacing=8, height=340)
+    reposicion_fefo_container = ft.ListView(expand=True, spacing=8, height=310)
+
+    filtro_fefo_nivel = ft.Dropdown(
+        label="Alerta FEFO",
+        value="TODOS",
+        options=[
+            ft.dropdown.Option("TODOS", "Todas las alertas"),
+            ft.dropdown.Option("VENCIDO", "Solo vencidos"),
+            ft.dropdown.Option("CRITICO", "Críticos (<= 7 días)"),
+            ft.dropdown.Option("PROXIMO", "Próximos (<= 30 días)"),
+        ],
+        width=210,
+        dense=True,
+    )
+
+    filtro_abc_categoria = ft.Dropdown(
+        label="Categoría ABC",
+        value="TODAS",
+        options=[
+            ft.dropdown.Option("TODAS", "Todas las categorías"),
+            ft.dropdown.Option("A", "Clase A (Alta Rotación)"),
+            ft.dropdown.Option("B", "Clase B (Rotación Media)"),
+            ft.dropdown.Option("C", "Clase C (Baja / Reposición)"),
+        ],
+        width=200,
+        dense=True,
+    )
+    buscador_abc = ft.TextField(
+        label="Buscar SKU o nombre...",
+        prefix_icon=ft.Icons.SEARCH,
+        dense=True,
+        expand=True,
+    )
+    info_slot_seleccionado = ft.Text(
+        "Haz clic en cualquier ubicación del mapa para ver los productos almacenados.",
+        size=11,
+        italic=True,
+        color=interfaz.secundario,
+    )
+
+    return (
+        (kpi_eficiencia, kpi_picks, kpi_clases, kpi_sugerencias),
+        (layout_heatmap_container, lista_abc_container, lista_sugerencias_container, reposicion_fefo_container),
+        (filtro_fefo_nivel, filtro_abc_categoria, buscador_abc, info_slot_seleccionado),
+    )
+
+
+def actualizar_etiquetas_metricas_heatmap(
+    metrics: Any,
+    kpi_eficiencia: ft.Text,
+    kpi_picks: ft.Text,
+    kpi_clases: ft.Text,
+    kpi_sugerencias: ft.Text,
+) -> None:
+    """Actualiza los textos y colores reactivos de las tarjetas KPI del depósito."""
+    kpi_eficiencia.value = f"{metrics.eficiencia_slotting_pct}%"
+    kpi_eficiencia.color = (
+        ft.Colors.GREEN_400
+        if metrics.eficiencia_slotting_pct >= 85.0
+        else (ft.Colors.AMBER_400 if metrics.eficiencia_slotting_pct >= 70.0 else ft.Colors.RED_400)
+    )
+    kpi_picks.value = str(getattr(metrics, "total_picks", getattr(metrics, "total_picks_historicos", 0)))
+    kpi_clases.value = f"{metrics.skus_clase_a}A · {metrics.skus_clase_b}B · {metrics.skus_clase_c}C"
+    kpi_sugerencias.value = str(getattr(metrics, "reubicaciones_sugeridas", getattr(metrics, "sugerencias_pendientes", 0)))
+
+
 __all__ = [
+    "actualizar_etiquetas_metricas_heatmap",
+    "construir_controles_heatmap",
+    "construir_dialogo_heatmap",
     "construir_kpis_heatmap",
     "construir_tabs_heatmap",
-    "construir_dialogo_heatmap",
 ]

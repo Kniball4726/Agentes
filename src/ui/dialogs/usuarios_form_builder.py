@@ -82,7 +82,84 @@ def construir_dialogo_gestion_usuarios(
     )
 
 
+def obtener_usuarios_visibles(
+    interfaz: Any,
+    actual_es_master: bool,
+    actual_es_admin: bool,
+    actual: Any,
+) -> list[Any]:
+    """Consulta el listado de usuarios con retrocompatibilidad entre versiones de UserStore."""
+    try:
+        return interfaz.user_store.list_users(
+            include_master=actual_es_master,
+            exclude_other_admins=actual_es_admin,
+            current_user_id=actual.id if actual else None,
+        )
+    except TypeError:
+        try:
+            return interfaz.user_store.list_users(include_master=actual_es_master)
+        except TypeError:
+            return interfaz.user_store.list_users()
+    except Exception:
+        return interfaz.user_store.list_users()
+
+
+def construir_inputs_nuevo_usuario(
+    colores: Any,
+    actual_es_master: bool,
+    on_crear: Any,
+) -> tuple[ft.TextField, ft.TextField, ft.TextField, ft.TextField, ft.Dropdown, ft.Text, ft.Button]:
+    """Construye los campos de formulario y botón para dar de alta un nuevo usuario."""
+    nuevo_usuario = ft.TextField(label="Nombre de usuario *", expand=True)
+    nuevo_nombre = ft.TextField(
+        label="Nombre y apellido (identificador en documentos)",
+        hint_text="Ej: Juan Pérez",
+        expand=True,
+    )
+    nuevo_email = ft.TextField(
+        label="Correo electrónico (opcional)",
+        hint_text="Ej: juan@ultratech.com",
+        expand=True,
+    )
+    nueva_clave = ft.TextField(
+        label="Contraseña (mínimo 10 caracteres) *",
+        password=True,
+        can_reveal_password=True,
+        expand=True,
+    )
+    roles_creables = (
+        ["administrador", "operador", "picker", "despachador", "consulta"]
+        if actual_es_master
+        else ["operador", "picker", "despachador", "consulta"]
+    )
+    nuevo_rol = ft.Dropdown(
+        label="Rol",
+        value="consulta",
+        options=[ft.DropdownOption(key=role, text=role.capitalize()) for role in roles_creables],
+        width=180,
+    )
+    mensaje = ft.Text(color=colores.error, size=12)
+    crear_boton = ft.Button(
+        "Crear usuario",
+        icon=ft.Icons.PERSON_ADD,
+        bgcolor=ROJO,
+        color=ft.Colors.WHITE,
+        on_click=on_crear,
+    )
+    return (
+        nuevo_usuario,
+        nuevo_nombre,
+        nuevo_email,
+        nueva_clave,
+        nuevo_rol,
+        mensaje,
+        crear_boton,
+    )
+
+
 __all__ = [
-    "construir_formulario_nuevo_usuario",
     "construir_dialogo_gestion_usuarios",
+    "construir_formulario_nuevo_usuario",
+    "construir_inputs_nuevo_usuario",
+    "obtener_usuarios_visibles",
 ]
