@@ -1,0 +1,44 @@
+# Changelog - StockAgent
+
+Todas las modificaciones notables de este proyecto se documentan en este archivo.
+
+## [2.0.5] - 2026-11-30
+
+### 🎨 Modularización de la Interfaz de Usuario (Meta < 300 líneas)
+- **100% de Diálogos Refactorizados:** Todos los diálogos modales en `src/ui/dialogs/` ahora se encuentran estrictamente por debajo de las 300 líneas de código, desacoplando la lógica de negocio, maquetación de tarjetas y constructores de formularios:
+  - `dlg_cierre_full_plan.py` (288 líneas): Delegado en `cierre_full_views.py` (`resolver_nota_unica_full`, `construir_controles_cierre_full`, `poblar_items_cierre_full`).
+  - `dlg_movimientos_rapidos.py` (296 líneas): Delegado en `movimientos_rapidos_cards.py` (`construir_campos_formulario_movimiento`, `construir_dialogo_movimiento_rapido`).
+  - `dlg_control_ingreso_fabrica.py` (292 líneas): Delegado en `control_ingreso_fabrica_views.py`.
+  - `dlg_modulo_despacho.py` (284 líneas): Delegado en `despacho_vista_builder.py`.
+  - `dlg_inventario_vivo.py` (283 líneas): Componentes auxiliares extraídos.
+  - `dlg_ingreso_fabrica.py` (274 líneas): Delegado en `ingreso_fabrica_views.py`.
+  - `dlg_usuarios.py` (267 líneas): Delegado en `usuarios_form_builder.py`.
+  - `dlg_heatmap.py` (260 líneas): Delegado en `heatmap_tabs_views.py`.
+  - `dlg_email.py` (190 líneas): Delegado en `email_composer_views.py`.
+  - `dlg_cierres_admin.py` (125 líneas): Delegado en `cierres_admin_cards.py`.
+- **Compatibilidad de Interfaces:** Preservación de aliases y contratos `__all__` en cada módulo para retrocompatibilidad total.
+
+### 🗄️ Base de Datos y Optimización de Consultas (SQLite v4)
+- **Migración v4 (`ORDERS_SCHEMA_VERSION = 4`):** Migración idempotente del motor de órdenes en `src/orders/schema.py`.
+- **Índices Compuestos y Parciales:**
+  - `idx_pedidos_despacho_compuesto`: Optimiza búsquedas concurrentes por `estado` y `estado_despacho`.
+  - `idx_pedidos_pendientes_cierre`: Índice parcial (`WHERE cierre_id IS NULL AND estado = 'descontado'`) para acelerar cierres de jornada sin escanear históricos.
+  - `idx_pedidos_despacho_fecha`, `idx_pedidos_armador`, `idx_logs_auditoria_accion`, `idx_cierres_jornada_created`.
+
+### 📱 Sincronización Móvil Flutter (`stockagent_mobile`)
+- **Modelos de Datos:**
+  - Actualización de `OrderDispatch` con campos `numeroGuia`, `canal`, `cierreId`, `cierreMercadoId`, getters booleanos `hasGuia`, `hasCanal`, `isCerrado` y método `copyWith`.
+- **Experiencia de Usuario en Depósito:**
+  - Visualización del canal de venta en tarjetas de pedidos y número de guía logística en la hoja modal de remitos.
+- **Versionado:** Bump a `v2.0.5+8` en `pubspec.yaml` y sincronización de `dist_movil/version.json`.
+
+### ⚡ Red y API REST FastAPI (Optimización LAN)
+- **Compresión GZip al Vuelo:** Activación de `GZipMiddleware(minimum_size=1000)` en el servidor FastAPI para reducir 70% a 85% el tráfico Wi-Fi en depósitos.
+- **Eliminación de Consultas $N+1$:** Método `obtener_items_pedidos_lote` en `OrderStore` para cargar artículos de múltiples pedidos en una única consulta SQL.
+- **Filtros Indexados en Despacho:** Delegación en `listar_pedidos_por_estado_despacho` directamente respaldado por el índice compuesto de SQLite v4.
+- **Consistencia en Inventario:** Estandarización de `POST /api/v1/inventario/comparar-preliminar` retornando `ok: True` y colecciones `items` y `comparativa`.
+
+### 🧪 Suites de Pruebas Unitarias
+- Cobertura completa de vistas modularizadas (`test_cierres_admin_and_email_views.py`, `test_cierre_full_and_movimientos_rapidos_views.py`, `test_fabrica_control_and_ingreso_views.py`, `test_heatmap_usuarios_despacho_views.py`).
+- Verificación de migraciones y planes de consulta (`test_orders_db_indexes_migration.py`).
+- Pruebas de contrato móvil y compresión LAN (`test_etapa_c_despacho_api_and_mobile_contract.py`, `test_api_v1.py`).
