@@ -15,6 +15,8 @@ import flet as ft
 
 from .movimientos_rapidos_cards import (
     construir_boton_confirmar,
+    construir_campos_formulario_movimiento,
+    construir_dialogo_movimiento_rapido,
     construir_fila_stepper,
     construir_tarjeta_producto_movimiento,
 )
@@ -73,46 +75,14 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
     cache_sm: list[Any] = [None]
     tarjeta = construir_tarjeta_producto_movimiento(interfaz, color_tema)
 
-    texto_estado = ft.Text("", size=12, italic=True)
-    switch_modo_continuo = ft.Switch(
-        label="Modo pistoleo continuo (automático)",
-        value=False,
-        active_color=color_tema,
-        tooltip="Aplica el movimiento al disparar el código de barras sin presionar Confirmar",
-    )
-    txt_codigo_busqueda = ft.TextField(
-        label="Escanear Código de Barras o ingresar SKU",
-        hint_text="Enfoque aquí con la lectora o escriba y presione Enter",
-        autofocus=True,
-        dense=True,
-        text_size=13,
-        expand=True,
-    )
-    txt_cantidad = ft.TextField(
-        value="1",
-        label="Cantidad",
-        text_align=ft.TextAlign.CENTER,
-        dense=True,
-        width=100,
-        text_size=14,
-    )
-    dropdown_motivo = ft.Dropdown(
-        label="Motivo obligatorio *",
-        hint_text="Seleccione un motivo justificado...",
-        dense=True,
-        text_size=13,
-        expand=True,
-        options=[ft.dropdown.Option(m.value) for m in enum_motivos],
-    )
-    txt_observaciones = ft.TextField(
-        label="Observaciones / Detalle adicional (opcional)",
-        hint_text="Ej: Remito provisorio, cliente García, caja golpeada...",
-        multiline=True,
-        min_lines=2,
-        max_lines=3,
-        dense=True,
-        text_size=12,
-    )
+    (
+        switch_modo_continuo,
+        txt_codigo_busqueda,
+        txt_cantidad,
+        dropdown_motivo,
+        txt_observaciones,
+        texto_estado,
+    ) = construir_campos_formulario_movimiento(color_tema, enum_motivos)
 
     def _safe_update(ctrl: Any) -> None:
         if getattr(interfaz, "page", None):
@@ -301,18 +271,14 @@ def _mostrar_dialogo_movimiento_rapido(interfaz: Any, tipo: str = "ingreso") -> 
         on_click=_confirmar_movimiento,
     )
 
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(icono_accion, color=color_tema, size=24),
-                ft.Text(titulo_texto, weight=ft.FontWeight.BOLD, size=18, color=interfaz.texto),
-            ],
-            spacing=10,
-        ),
-        content=contenido,
-        actions=[ft.Button("Cerrar / Cancelar", on_click=_al_cerrar), btn_confirmar],
-        actions_alignment=ft.MainAxisAlignment.END,
+    dialogo = construir_dialogo_movimiento_rapido(
+        interfaz,
+        titulo_texto=titulo_texto,
+        color_tema=color_tema,
+        icono_accion=icono_accion,
+        contenido=contenido,
+        on_cerrar=_al_cerrar,
+        btn_confirmar=btn_confirmar,
     )
     try:
         interfaz.page.show_dialog(dialogo)

@@ -113,8 +113,90 @@ def construir_dialogo_cierre_full(
     )
 
 
+def calcular_estado_aviso_cierre_full(
+    plan: dict[str, Any],
+    *,
+    es_final: bool,
+    es_oscuro: bool,
+    cierres_prev_count: int = 0,
+) -> tuple[str, str, Any, bool, str]:
+    """Calcula el resumen de unidades, mensaje de aviso, color, estado de confirmación y texto de botón.
+
+    Retorna: (resumen_txt, aviso_txt, aviso_color, btn_disabled, btn_content)
+    """
+    pid = plan.get("id")
+    tot = int(plan.get("articulos_totales", 0))
+    pick = int(plan.get("articulos_pickeados", 0))
+    desc = int(plan.get("articulos_descontados", 0))
+    porc = float(plan.get("porcentaje", 0.0))
+    pendiente = max(0, pick - desc)
+
+    resumen_txt = (
+        f"Envío #{pid}: {pick} / {tot} un. pickeadas ({porc:.1f}%)  •  "
+        f"Ya descontadas: {desc} un.  •  Pendientes de descontar: {pendiente} un."
+    )
+
+    if es_final:
+        if porc < 100.0:
+            aviso_txt = (
+                f"⚠ Cierre con avance del {porc:.1f}% (incompleto). Se descontarán {pendiente} un. "
+                "nuevas y el envío quedará marcado como CERRADO para su despacho final."
+            )
+            aviso_color = ft.Colors.AMBER_400 if es_oscuro else ft.Colors.ORANGE_800
+        else:
+            aviso_txt = (
+                f"Se descontarán {pendiente} un. pendientes y el envío pasará a estado completado "
+                "(listo para Cierre de Mercado)."
+            )
+            aviso_color = ft.Colors.GREEN_400 if es_oscuro else ft.Colors.GREEN_800
+        btn_disabled = (pick <= 0 and desc <= 0)
+        btn_content = (
+            f"✔ Confirmar Cierre Final ({pendiente} un. nuevas)"
+            if pendiente > 0
+            else "✔ Confirmar Cierre Final"
+        )
+    else:
+        aviso_txt = (
+            f"Se descontarán solo las {pendiente} un. nuevas respecto a cierres anteriores "
+            f"(cierres parciales previos: {cierres_prev_count}). El envío seguirá en proceso."
+        )
+        aviso_color = ft.Colors.BLUE_300 if es_oscuro else ft.Colors.BLUE_800
+        btn_disabled = pendiente <= 0
+        btn_content = (
+            f"📅 Confirmar Cierre Parcial ({pendiente} un.)"
+            if pendiente > 0
+            else "📅 Sin unidades nuevas para descontar"
+        )
+
+    return resumen_txt, aviso_txt, aviso_color, btn_disabled, btn_content
+
+
+def construir_selector_planes_full(
+    planes: list[dict[str, Any]],
+    preseleccionado: int | None,
+    on_select: Callable[[Any], None] | None = None,
+) -> ft.Dropdown:
+    """Construye el dropdown de selección de envíos de Mercado Full."""
+    return ft.Dropdown(
+        label="Envío Mercado Full Activo",
+        dense=True,
+        expand=True,
+        value=str(preseleccionado) if preseleccionado else None,
+        options=[
+            ft.DropdownOption(
+                key=str(p["id"]),
+                text=f"#{p['id']} - {p['nombre_envio']} ({float(p.get('porcentaje', 0.0)):.1f}%)",
+            )
+            for p in planes
+        ],
+        on_select=on_select,
+    )
+
+
 __all__ = [
-    "construir_fila_item_cierre_full",
-    "construir_tarjeta_resumen_cierre_full",
+    "calcular_estado_aviso_cierre_full",
     "construir_dialogo_cierre_full",
+    "construir_fila_item_cierre_full",
+    "construir_selector_planes_full",
+    "construir_tarjeta_resumen_cierre_full",
 ]

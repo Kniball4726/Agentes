@@ -177,9 +177,92 @@ def construir_boton_confirmar(
     )
 
 
+def construir_campos_formulario_movimiento(
+    color_tema: str,
+    enum_motivos: Any,
+) -> tuple[ft.Switch, ft.TextField, ft.TextField, ft.Dropdown, ft.TextField, ft.Text]:
+    """Construye los controles interactivos para captura de SKU, cantidad, motivo y observaciones."""
+    switch_modo_continuo = ft.Switch(
+        label="Modo pistoleo continuo (automático)",
+        value=False,
+        active_color=color_tema,
+        tooltip="Aplica el movimiento al disparar el código de barras sin presionar Confirmar",
+    )
+    txt_codigo_busqueda = ft.TextField(
+        label="Escanear Código de Barras o ingresar SKU",
+        hint_text="Enfoque aquí con la lectora o escriba y presione Enter",
+        autofocus=True,
+        dense=True,
+        text_size=13,
+        expand=True,
+    )
+    txt_cantidad = ft.TextField(
+        value="1",
+        label="Cantidad",
+        text_align=ft.TextAlign.CENTER,
+        dense=True,
+        width=100,
+        text_size=14,
+    )
+    dropdown_motivo = ft.Dropdown(
+        label="Motivo obligatorio *",
+        hint_text="Seleccione un motivo justificado...",
+        dense=True,
+        text_size=13,
+        expand=True,
+        options=[ft.dropdown.Option(m.value) for m in enum_motivos],
+    )
+    txt_observaciones = ft.TextField(
+        label="Observaciones / Detalle adicional (opcional)",
+        hint_text="Ej: Remito provisorio, cliente García, caja golpeada...",
+        multiline=True,
+        min_lines=2,
+        max_lines=3,
+        dense=True,
+        text_size=12,
+    )
+    texto_estado = ft.Text("", size=12, italic=True)
+    return (
+        switch_modo_continuo,
+        txt_codigo_busqueda,
+        txt_cantidad,
+        dropdown_motivo,
+        txt_observaciones,
+        texto_estado,
+    )
+
+
+def construir_dialogo_movimiento_rapido(
+    interfaz: Any,
+    *,
+    titulo_texto: str,
+    color_tema: str,
+    icono_accion: Any,
+    contenido: ft.Column,
+    on_cerrar: Callable[[Any], None],
+    btn_confirmar: ft.Button,
+) -> ft.AlertDialog:
+    """Construye el diálogo modal principal para el movimiento rápido de stock."""
+    return ft.AlertDialog(
+        modal=True,
+        title=ft.Row(
+            [
+                ft.Icon(icono_accion, color=color_tema, size=24),
+                ft.Text(titulo_texto, weight=ft.FontWeight.BOLD, size=18, color=interfaz.texto),
+            ],
+            spacing=10,
+        ),
+        content=contenido,
+        actions=[ft.Button("Cerrar / Cancelar", on_click=on_cerrar), btn_confirmar],
+        actions_alignment=ft.MainAxisAlignment.END,
+    )
+
+
 __all__ = [
     "TarjetaProductoMovimiento",
-    "construir_tarjeta_producto_movimiento",
-    "construir_fila_stepper",
     "construir_boton_confirmar",
+    "construir_campos_formulario_movimiento",
+    "construir_dialogo_movimiento_rapido",
+    "construir_fila_stepper",
+    "construir_tarjeta_producto_movimiento",
 ]

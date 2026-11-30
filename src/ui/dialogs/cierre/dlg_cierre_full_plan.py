@@ -9,8 +9,10 @@ import flet as ft
 
 from ...theme import ROJO, SECUNDARIO_CLARO, SECUNDARIO_OSCURO
 from .cierre_full_views import (
+    calcular_estado_aviso_cierre_full,
     construir_dialogo_cierre_full,
     construir_fila_item_cierre_full,
+    construir_selector_planes_full,
     construir_tarjeta_resumen_cierre_full,
 )
 from .hoja_ruta import _get_stock_manager_cls
@@ -195,18 +197,15 @@ def _mostrar_dialogo_cierre_plan_full(interfaz: Any, *, es_final: bool) -> None:
         disabled=True,
     )
 
-    selector_plan = ft.Dropdown(
-        label="Envío Mercado Full Activo",
-        dense=True,
-        expand=True,
-        value=str(plan_actual_id[0]) if plan_actual_id[0] else None,
-        options=[
-            ft.DropdownOption(
-                key=str(p["id"]),
-                text=f"#{p['id']} - {p['nombre_envio']} ({float(p.get('porcentaje', 0.0)):.1f}%)",
-            )
-            for p in planes
-        ],
+    def al_seleccionar_plan(e: Any) -> None:
+        val = e.control.value
+        plan_actual_id[0] = int(val) if val else None
+        actualizar_vista()
+
+    selector_plan = construir_selector_planes_full(
+        planes,
+        plan_actual_id[0],
+        on_select=al_seleccionar_plan,
     )
 
     def actualizar_vista() -> None:
@@ -226,49 +225,18 @@ def _mostrar_dialogo_cierre_plan_full(interfaz: Any, *, es_final: bool) -> None:
             interfaz.page.update()
             return
 
-        tot = int(plan.get("articulos_totales", 0))
-        pick = int(plan.get("articulos_pickeados", 0))
-        desc = int(plan.get("articulos_descontados", 0))
-        porc = float(plan.get("porcentaje", 0.0))
-        pendiente = max(0, pick - desc)
         cierres_prev = interfaz.order_store.listar_cierres_parciales_full(pid)
-
-        lbl_resumen.value = (
-            f"Envío #{pid}: {pick} / {tot} un. pickeadas ({porc:.1f}%)  •  "
-            f"Ya descontadas: {desc} un.  •  Pendientes de descontar: {pendiente} un."
+        resumen_txt, aviso_txt, aviso_color, btn_disabled, btn_content = calcular_estado_aviso_cierre_full(
+            plan,
+            es_final=es_final,
+            es_oscuro=es_oscuro,
+            cierres_prev_count=len(cierres_prev),
         )
-
-        if es_final:
-            if porc < 100.0:
-                lbl_aviso.value = (
-                    f"⚠ Cierre con avance del {porc:.1f}% (incompleto). Se descontarán {pendiente} un. "
-                    "nuevas y el envío quedará marcado como CERRADO para su despacho final."
-                )
-                lbl_aviso.color = ft.Colors.AMBER_400 if es_oscuro else ft.Colors.ORANGE_800
-            else:
-                lbl_aviso.value = (
-                    f"Se descontarán {pendiente} un. pendientes y el envío pasará a estado completado "
-                    "(listo para Cierre de Mercado)."
-                )
-                lbl_aviso.color = ft.Colors.GREEN_400 if es_oscuro else ft.Colors.GREEN_800
-            btn_confirmar.disabled = (pick <= 0 and desc <= 0)
-            btn_confirmar.content = (
-                f"✔ Confirmar Cierre Final ({pendiente} un. nuevas)"
-                if pendiente > 0
-                else "✔ Confirmar Cierre Final"
-            )
-        else:
-            lbl_aviso.value = (
-                f"Se descontarán solo las {pendiente} un. nuevas respecto a cierres anteriores "
-                f"(cierres parciales previos: {len(cierres_prev)}). El envío seguirá en proceso."
-            )
-            lbl_aviso.color = ft.Colors.BLUE_300 if es_oscuro else ft.Colors.BLUE_800
-            btn_confirmar.disabled = pendiente <= 0
-            btn_confirmar.content = (
-                f"📅 Confirmar Cierre Parcial ({pendiente} un.)"
-                if pendiente > 0
-                else "📅 Sin unidades nuevas para descontar"
-            )
+        lbl_resumen.value = resumen_txt
+        lbl_aviso.value = aviso_txt
+        lbl_aviso.color = aviso_color
+        btn_confirmar.disabled = btn_disabled
+        btn_confirmar.content = btn_content
 
         items = interfaz.order_store.obtener_items_plan_full(pid)
         for it in items:
@@ -289,13 +257,6 @@ def _mostrar_dialogo_cierre_plan_full(interfaz: Any, *, es_final: bool) -> None:
                 )
             )
         interfaz.page.update()
-
-    def al_seleccionar_plan(e: Any) -> None:
-        val = e.control.value
-        plan_actual_id[0] = int(val) if val else None
-        actualizar_vista()
-
-    selector_plan.on_select = al_seleccionar_plan
 
     async def al_confirmar(_e: ft.Event) -> None:
         pid = plan_actual_id[0]
