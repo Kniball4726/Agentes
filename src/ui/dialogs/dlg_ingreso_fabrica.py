@@ -15,10 +15,14 @@ from .ingreso_fabrica_archivo import (
 )
 from .ingreso_fabrica_scanner import (
     buscar_sku_fabrica,
-    construir_fila_multiplos,
     construir_fila_sku_escaneado,
     construir_placeholder_escaner,
     resolver_info_sku,
+)
+from .ingreso_fabrica_views import (
+    construir_dialogo_admin,
+    construir_dialogo_operador,
+    construir_vista_escaner,
 )
 
 # Compatibilidad interna
@@ -115,61 +119,16 @@ class _IngresoFabricaController:
         self.interfaz.page.update()
 
     def _construir_vista_escaner(self) -> ft.Container:
-        return ft.Container(
-            padding=10,
-            visible=True,
-            content=ft.Column(
-                [
-                    construir_fila_multiplos(self.interfaz, self._fijar_cant_input),
-                    ft.Row(
-                        [
-                            ft.Text("Cantidad por lectura:", size=11, weight=ft.FontWeight.BOLD),
-                            ft.IconButton(
-                                icon=ft.Icons.REMOVE_CIRCLE_OUTLINE,
-                                icon_size=20,
-                                tooltip="Restar 1 unidad (-1)",
-                                on_click=lambda _e: self._ajustar_cant_input(-1),
-                            ),
-                            self.input_cant,
-                            ft.IconButton(
-                                icon=ft.Icons.ADD_CIRCLE_OUTLINE,
-                                icon_size=20,
-                                tooltip="Sumar 1 unidad (+1)",
-                                on_click=lambda _e: self._ajustar_cant_input(1),
-                            ),
-                            ft.Text("unidades", size=11, color=self.interfaz.secundario),
-                        ],
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=4,
-                    ),
-                    ft.Row(
-                        [
-                            self.input_codigo,
-                            ft.Button(
-                                "Ingresar",
-                                icon=ft.Icons.ADD,
-                                bgcolor=ROJO,
-                                color=ft.Colors.WHITE,
-                                on_click=lambda _e: self.procesar_lectura_codigo(),
-                            ),
-                        ],
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=8,
-                    ),
-                    self.texto_feedback,
-                    ft.Divider(height=10),
-                    ft.Text(
-                        "Productos escaneados para ingresar a stock:",
-                        weight=ft.FontWeight.BOLD,
-                        size=12,
-                    ),
-                    self.lista_escaneo_view,
-                    ft.Divider(height=6),
-                    self.resumen_escaneo_texto,
-                ],
-                tight=True,
-                spacing=6,
-            ),
+        return construir_vista_escaner(
+            self.interfaz,
+            input_cant=self.input_cant,
+            input_codigo=self.input_codigo,
+            texto_feedback=self.texto_feedback,
+            lista_escaneo_view=self.lista_escaneo_view,
+            resumen_escaneo_texto=self.resumen_escaneo_texto,
+            on_fijar_cant=self._fijar_cant_input,
+            on_ajustar_cant=self._ajustar_cant_input,
+            on_procesar_codigo=self.procesar_lectura_codigo,
         )
 
     def refrescar_vista_escaner(self) -> None:
@@ -260,21 +219,11 @@ class _IngresoFabricaController:
         registrar_ingreso_escaner(self.interfaz, self.items_escaneados, sobrescribir)
 
     def _construir_dialogo_operador(self) -> ft.AlertDialog:
-        return ft.AlertDialog(
-            modal=True,
-            title=ft.Row(
-                [
-                    ft.Icon(ft.Icons.INVENTORY_2, color=ROJO, size=24),
-                    ft.Text("Ingreso de Fábrica (Escáner de Recepción)", weight=ft.FontWeight.BOLD),
-                ],
-                spacing=8,
-            ),
-            content=ft.Container(content=self.vista_escaner, width=580),
-            actions=[
-                self.interfaz.boton_dialogo("Cancelar", lambda _e: self.interfaz.page.pop_dialog()),
-                self.interfaz.boton_dialogo("Limpiar", self.limpiar_escaner),
-                self.btn_confirmar_escaner,
-            ],
+        return construir_dialogo_operador(
+            self.interfaz,
+            vista_escaner=self.vista_escaner,
+            btn_confirmar_escaner=self.btn_confirmar_escaner,
+            on_limpiar=self.limpiar_escaner,
         )
 
     def _construir_dialogo_admin(self) -> ft.AlertDialog:
@@ -316,31 +265,15 @@ class _IngresoFabricaController:
             else:
                 procesar_archivos_fabrica(e)
 
-        return ft.AlertDialog(
-            modal=True,
-            title=ft.Row(
-                [
-                    ft.Icon(ft.Icons.INVENTORY_2, color=ROJO, size=24),
-                    ft.Text("Ingreso de Fábrica / Ajustar Stock", weight=ft.FontWeight.BOLD),
-                ],
-                spacing=8,
-            ),
-            content=ft.Column(
-                [
-                    self.modo_sobrescribir,
-                    ft.Row([btn_tab_escaner, btn_tab_archivo], spacing=10),
-                    ft.Divider(height=1),
-                    self.vista_escaner,
-                    vista_archivo,
-                ],
-                tight=True,
-                width=580,
-            ),
-            actions=[
-                self.interfaz.boton_dialogo("Cancelar", lambda _e: self.interfaz.page.pop_dialog()),
-                self.interfaz.boton_dialogo("Limpiar", self.limpiar_escaner),
-                self.interfaz.boton_dialogo("Aplicar a stock", aplicar_segun_modo),
-            ],
+        return construir_dialogo_admin(
+            self.interfaz,
+            modo_sobrescribir=self.modo_sobrescribir,
+            vista_escaner=self.vista_escaner,
+            vista_archivo=vista_archivo,
+            btn_tab_escaner=btn_tab_escaner,
+            btn_tab_archivo=btn_tab_archivo,
+            on_limpiar=self.limpiar_escaner,
+            on_aplicar=aplicar_segun_modo,
         )
 
     def mostrar(self) -> None:
