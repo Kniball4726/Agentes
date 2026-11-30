@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 import flet as ft
 
-from ..design import confirmar_accion_destructiva, tono_legible
+from ..design import confirmar_accion_destructiva
 from ..theme import ROJO
 from ...core.environment import (
     get_environment,
@@ -13,6 +13,11 @@ from ...core.environment import (
     set_environment,
 )
 from ...qa.seeder import inicializar_ambiente_qa
+from .gestion_ambientes_views import (
+    construir_banner_ambiente,
+    construir_dialogo_gestion_ambientes,
+    construir_selector_ambientes,
+)
 
 
 def mostrar_gestion_ambientes(interfaz: Any, _evento: ft.Event | None = None) -> None:
@@ -26,87 +31,24 @@ def mostrar_gestion_ambientes(interfaz: Any, _evento: ft.Event | None = None) ->
 
     # Indicador de estado actual
     es_qa = is_qa_environment()
-    color_banner = tono_legible("AMBER" if es_qa else "GREEN", es_oscuro)
-    texto_banner = "AMBIENTE QA / PRUEBAS ACTIVO" if es_qa else "AMBIENTE DE PRODUCCIÓN ACTIVO"
-    desc_banner = (
-        "Trabajando en modo aislado con base de datos 'data_qa/' y planillas 'Descuentos_QA/'. Las operaciones no afectan stock real."
-        if es_qa
-        else "Trabajando sobre la base de datos central 'data/' y planillas 'Descuentos/'. Operación comercial real."
-    )
+    color_texto = getattr(interfaz, "texto", ft.Colors.WHITE)
+    color_sec = getattr(interfaz, "secundario", ft.Colors.GREY_400)
 
-    banner_estado = ft.Container(
-        content=ft.Row(
-            [
-                ft.Icon(ft.Icons.BUG_REPORT if es_qa else ft.Icons.VERIFIED, color=color_banner, size=24),
-                ft.Column(
-                    [
-                        ft.Text(texto_banner, size=13, weight=ft.FontWeight.BOLD, color=color_banner),
-                        ft.Text(desc_banner, size=11, color=interfaz.texto, expand=True),
-                    ],
-                    spacing=2,
-                    expand=True,
-                ),
-            ],
-            spacing=10,
-        ),
-        bgcolor=ft.Colors.with_opacity(0.12, color_banner),
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.4, color_banner)),
-        border_radius=8,
-        padding=12,
-    )
-
-    # Selector de ambiente
-    radio_group = ft.RadioGroup(
-        value=env_actual,
-        content=ft.Column(
-            [
-                ft.Container(
-                    padding=10,
-                    border_radius=8,
-                    bgcolor=ft.Colors.WHITE_10 if es_oscuro else ft.Colors.GREY_100,
-                    content=ft.Row(
-                        [
-                            ft.Radio(value="production", label=""),
-                            ft.Column(
-                                [
-                                    ft.Text("🟢 Producción (Datos Reales de Empresa)", size=12, weight=ft.FontWeight.BOLD),
-                                    ft.Text("Bases: data/ | Planillas: Descuentos/ | Operación regular", size=10, color=interfaz.secundario, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
-                                ],
-                                spacing=2,
-                                expand=True,
-                            ),
-                        ],
-                        spacing=8,
-                    ),
-                ),
-                ft.Container(
-                    padding=10,
-                    border_radius=8,
-                    bgcolor=ft.Colors.WHITE_10 if es_oscuro else ft.Colors.GREY_100,
-                    content=ft.Row(
-                        [
-                            ft.Radio(value="qa", label=""),
-                            ft.Column(
-                                [
-                                    ft.Text("🟡 Ambiente de Pruebas / QA (Aislado)", size=12, weight=ft.FontWeight.BOLD),
-                                    ft.Text("Bases: data_qa/ | Planillas: Descuentos_QA/ | Seguro para capacitación y test", size=10, color=interfaz.secundario, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
-                                ],
-                                spacing=2,
-                                expand=True,
-                            ),
-                        ],
-                        spacing=8,
-                    ),
-                ),
-            ],
-            spacing=8,
-        ),
+    banner_estado = construir_banner_ambiente(
+        es_qa=es_qa,
+        es_oscuro=es_oscuro,
+        color_texto=color_texto,
     )
 
     def al_cambiar_radio(e: ft.Event) -> None:
         seleccion[0] = radio_group.value
 
-    radio_group.on_change = al_cambiar_radio
+    radio_group = construir_selector_ambientes(
+        env_actual,
+        es_oscuro=es_oscuro,
+        color_secundario=color_sec,
+        on_change=al_cambiar_radio,
+    )
 
     btn_aplicar = ft.Button(
         "Aplicar y Cambiar Ambiente",
@@ -139,7 +81,9 @@ def mostrar_gestion_ambientes(interfaz: Any, _evento: ft.Event | None = None) ->
                 order_store = getattr(interfaz, "order_store", None)
                 if order_store and hasattr(order_store, "registrar_auditoria"):
                     usr = getattr(getattr(interfaz, "usuario_actual", None), "username", "Master")
-                    order_store.registrar_auditoria(usr, "CAMBIO_AMBIENTE", f"Cambio de ambiente: {env_actual} -> {nuevo_env}")
+                    order_store.registrar_auditoria(
+                        usr, "CAMBIO_AMBIENTE", f"Cambio de ambiente: {env_actual} -> {nuevo_env}"
+                    )
             except Exception:
                 pass
 
@@ -190,7 +134,9 @@ def mostrar_gestion_ambientes(interfaz: Any, _evento: ft.Event | None = None) ->
                 order_store = getattr(interfaz, "order_store", None)
                 if order_store and hasattr(order_store, "registrar_auditoria"):
                     usr = getattr(getattr(interfaz, "usuario_actual", None), "username", "Master")
-                    order_store.registrar_auditoria(usr, "RESEED_QA", "Reinicialización completa de bases y planillas QA")
+                    order_store.registrar_auditoria(
+                        usr, "RESEED_QA", "Reinicialización completa de bases y planillas QA"
+                    )
             except Exception:
                 pass
             interfaz.sincronizar_sesiones(
@@ -221,47 +167,19 @@ def mostrar_gestion_ambientes(interfaz: Any, _evento: ft.Event | None = None) ->
 
     btn_reseed.on_click = al_reseed_qa
 
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.TUNE, color=ROJO, size=24),
-                ft.Text("Gestión de Ambientes de Ejecución", size=16, weight=ft.FontWeight.BOLD),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(
-            width=interfaz.ancho_adaptable(580) if hasattr(interfaz, "ancho_adaptable") else 580,
-            content=ft.Column(
-                [
-                    banner_estado,
-                    ft.Text(
-                        "Selecciona el ambiente en el cual operará el sistema. Los cambios aplican de forma inmediata y persisten entre reinicios.",
-                        size=11,
-                        color=interfaz.secundario,
-                    ),
-                    radio_group,
-                    ft.Divider(height=1),
-                    ft.Row(
-                        [
-                            ft.Text("Mantenimiento de QA:", size=11, weight=ft.FontWeight.BOLD),
-                            btn_reseed,
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        wrap=True,
-                        run_spacing=6,
-                    ),
-                ],
-                spacing=10,
-                tight=True,
-            ),
-        ),
-        actions=[
-            ft.TextButton("Cancelar", on_click=lambda _: interfaz.page.pop_dialog()),
-            btn_aplicar,
-        ],
-        actions_alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+    ancho_dlg = interfaz.ancho_adaptable(580) if hasattr(interfaz, "ancho_adaptable") else 580
+    dialogo = construir_dialogo_gestion_ambientes(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        banner_estado=banner_estado,
+        radio_group=radio_group,
+        btn_reseed=btn_reseed,
+        btn_aplicar=btn_aplicar,
+        on_cancelar=lambda _: interfaz.page.pop_dialog(),
     )
 
     interfaz.page.show_dialog(dialogo)
     interfaz.page.update()
+
+
+__all__ = ["mostrar_gestion_ambientes"]

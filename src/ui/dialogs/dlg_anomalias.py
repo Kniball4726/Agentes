@@ -1,5 +1,7 @@
 """Diálogo modal para el Radar de Consumo Anómalo y Detección de Desvíos de Demanda."""
 
+from __future__ import annotations
+
 from typing import Any
 import flet as ft
 
@@ -9,13 +11,21 @@ from ...anomaly_detector import (
     notificar_anomalias_detectadas,
 )
 from ..design import grilla_tarjetas_responsiva
-from ..theme import ROJO
+from .anomalias_views import (
+    construir_dialogo_anomalias,
+    crear_caja_kpi,
+    crear_estado_vacio_anomalias,
+    crear_tarjeta_alerta,
+)
 
 
 def mostrar_dialogo_anomalias(interfaz: Any, _e: ft.Event | None = None) -> None:
     """Ventana analítica para visualizar desvíos de demanda, picos inusuales y velocidad de agotamiento."""
     if not interfaz.exigir_roles("administrador", "master"):
         return
+
+    modo_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
+    color_sec = getattr(interfaz, "secundario", ft.Colors.GREY_400)
 
     # Contenedores de las 3 categorías
     lista_picos = ft.ListView(expand=True, spacing=6, height=330)
@@ -27,69 +37,16 @@ def mostrar_dialogo_anomalias(interfaz: Any, _e: ft.Event | None = None) -> None
     kpi_masivos = ft.Text("0", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.RED_400)
     kpi_agotamiento = ft.Text("0", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.ORANGE_400)
 
-    alertas_actuales: dict[str, list[AlertaConsumoAnomalo]] = {"picos": [], "descuentos_masivos": [], "agotamiento": []}
-
-    def crear_tarjeta_alerta(alerta: AlertaConsumoAnomalo) -> ft.Container:
-        color_sev = ft.Colors.RED_400 if alerta.severidad == "CRITICA" else (
-            ft.Colors.AMBER_400 if alerta.severidad == "ALTA" else ft.Colors.BLUE_400
-        )
-        bg_sev = ft.Colors.RED_900 if alerta.severidad == "CRITICA" else (
-            ft.Colors.AMBER_900 if alerta.severidad == "ALTA" else ft.Colors.BLUE_900
-        )
-
-        return ft.Container(
-            bgcolor=ft.Colors.WHITE_10 if interfaz.modo_oscuro else ft.Colors.GREY_100,
-            border=ft.Border.all(1, ft.Colors.WHITE_24 if interfaz.modo_oscuro else ft.Colors.GREY_300),
-            border_radius=8,
-            padding=10,
-            content=ft.Column(
-                [
-                    ft.Row(
-                        [
-                            ft.Row(
-                                [
-                                    ft.Text(f"[{alerta.codigo}]", weight=ft.FontWeight.BOLD, size=12),
-                                    ft.Text(alerta.nombre, weight=ft.FontWeight.W_500, size=12, expand=True, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
-                                ],
-                                expand=True,
-                                spacing=6,
-                            ),
-                            ft.Container(
-                                content=ft.Text(alerta.severidad, size=10, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
-                                bgcolor=bg_sev,
-                                padding=ft.Padding(6, 2, 6, 2),
-                                border_radius=4,
-                            ),
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
-                    ft.Text(alerta.mensaje, size=11, color=interfaz.secundario),
-                    ft.Row(
-                        [
-                            ft.Text(
-                                f"Consumo: {alerta.consumo_detectado} un. | Stock actual: {alerta.stock_actual} un.",
-                                size=11,
-                                weight=ft.FontWeight.BOLD,
-                                color=color_sev,
-                            ),
-                            ft.Text(
-                                f"Cobertura: {alerta.dias_cobertura} días" if alerta.dias_cobertura is not None else "",
-                                size=11,
-                                color=interfaz.secundario,
-                            ),
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        wrap=True,
-                        run_spacing=4,
-                    ),
-                ],
-                spacing=4,
-            ),
-        )
+    alertas_actuales: dict[str, list[AlertaConsumoAnomalo]] = {
+        "picos": [],
+        "descuentos_masivos": [],
+        "agotamiento": [],
+    }
 
     def actualizar_datos() -> None:
         try:
             from ...inventory import StockManager
+
             sm = StockManager(interfaz.menu.ruta_excel_base)
             diag = ejecutar_diagnostico_integral_anomalias(sm.product_store)
         except Exception as e:
@@ -109,86 +66,92 @@ def mostrar_dialogo_anomalias(interfaz: Any, _e: ft.Event | None = None) -> None
         lista_picos.controls.clear()
         if not alertas_actuales["picos"]:
             lista_picos.controls.append(
-                ft.Container(
-                    padding=20,
-                    alignment=ft.Alignment.CENTER,
-                    content=ft.Text("✅ No se detectaron picos anómalos de demanda hoy.", color=interfaz.secundario),
+                crear_estado_vacio_anomalias(
+                    "✅ No se detectaron picos anómalos de demanda hoy.", color_sec
                 )
             )
         else:
             for a in alertas_actuales["picos"]:
-                lista_picos.controls.append(crear_tarjeta_alerta(a))
+                lista_picos.controls.append(
+                    crear_tarjeta_alerta(a, modo_oscuro=modo_oscuro, color_secundario=color_sec)
+                )
 
         # Renderizar Descuentos Masivos
         lista_masivos.controls.clear()
         if not alertas_actuales["descuentos_masivos"]:
             lista_masivos.controls.append(
-                ft.Container(
-                    padding=20,
-                    alignment=ft.Alignment.CENTER,
-                    content=ft.Text("✅ No hay comprobantes con salidas individuales superiores al 50% de stock.", color=interfaz.secundario),
+                crear_estado_vacio_anomalias(
+                    "✅ No hay comprobantes con salidas individuales superiores al 50% de stock.",
+                    color_sec,
                 )
             )
         else:
             for a in alertas_actuales["descuentos_masivos"]:
-                lista_masivos.controls.append(crear_tarjeta_alerta(a))
+                lista_masivos.controls.append(
+                    crear_tarjeta_alerta(a, modo_oscuro=modo_oscuro, color_secundario=color_sec)
+                )
 
         # Renderizar Agotamiento Acelerado
         lista_agotamiento.controls.clear()
         if not alertas_actuales["agotamiento"]:
             lista_agotamiento.controls.append(
-                ft.Container(
-                    padding=20,
-                    alignment=ft.Alignment.CENTER,
-                    content=ft.Text("✅ Ningún artículo presenta proyección crítica de agotamiento (< 3 días).", color=interfaz.secundario),
+                crear_estado_vacio_anomalias(
+                    "✅ Ningún artículo presenta proyección crítica de agotamiento (< 3 días).",
+                    color_sec,
                 )
             )
         else:
             for a in alertas_actuales["agotamiento"]:
-                lista_agotamiento.controls.append(crear_tarjeta_alerta(a))
+                lista_agotamiento.controls.append(
+                    crear_tarjeta_alerta(a, modo_oscuro=modo_oscuro, color_secundario=color_sec)
+                )
 
         interfaz.page.update()
 
     def enviar_alertas_telegram(_e: ft.Event | None = None) -> None:
-        todas = alertas_actuales["picos"] + alertas_actuales["descuentos_masivos"] + alertas_actuales["agotamiento"]
+        todas = (
+            alertas_actuales["picos"]
+            + alertas_actuales["descuentos_masivos"]
+            + alertas_actuales["agotamiento"]
+        )
         if not todas:
             interfaz.notificar("No hay anomalías detectadas para notificar.")
             return
 
         from ...inventory import StockManager
+
         sm = StockManager(interfaz.menu.ruta_excel_base)
         enviadas = notificar_anomalias_detectadas(todas, sm.product_store, notificar_telegram=True)
-        interfaz.notificar(f"Se registraron y despacharon {enviadas} alertas analíticas correctamente.")
-
-    # Cabecera KPI
-    def crear_caja_kpi(titulo: str, control_val: ft.Text, icon_name: str, color_ico: str) -> ft.Container:
-        return ft.Container(
-            bgcolor=ft.Colors.WHITE_10 if interfaz.modo_oscuro else ft.Colors.GREY_100,
-            border=ft.Border.all(1, ft.Colors.WHITE_24 if interfaz.modo_oscuro else ft.Colors.GREY_300),
-            border_radius=8,
-            padding=8,
-            expand=True,
-            content=ft.Row(
-                [
-                    ft.Icon(icon_name, color=color_ico, size=24),
-                    ft.Column(
-                        [
-                            ft.Text(titulo, size=11, color=interfaz.secundario, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
-                            control_val,
-                        ],
-                        spacing=1,
-                        expand=True,
-                    ),
-                ],
-                spacing=8,
-            ),
+        interfaz.notificar(
+            f"Se registraron y despacharon {enviadas} alertas analíticas correctamente."
         )
 
     fila_kpis = grilla_tarjetas_responsiva(
         [
-            crear_caja_kpi("Picos de Demanda", kpi_picos, ft.Icons.BOLT, ft.Colors.AMBER_400),
-            crear_caja_kpi("Descuentos > 50%", kpi_masivos, ft.Icons.WARNING_ROUNDED, ft.Colors.RED_400),
-            crear_caja_kpi("Agotamiento < 3d", kpi_agotamiento, ft.Icons.HOURGLASS_BOTTOM, ft.Colors.ORANGE_400),
+            crear_caja_kpi(
+                "Picos de Demanda",
+                kpi_picos,
+                ft.Icons.BOLT,
+                ft.Colors.AMBER_400,
+                modo_oscuro=modo_oscuro,
+                color_secundario=color_sec,
+            ),
+            crear_caja_kpi(
+                "Descuentos > 50%",
+                kpi_masivos,
+                ft.Icons.WARNING_ROUNDED,
+                ft.Colors.RED_400,
+                modo_oscuro=modo_oscuro,
+                color_secundario=color_sec,
+            ),
+            crear_caja_kpi(
+                "Agotamiento < 3d",
+                kpi_agotamiento,
+                ft.Icons.HOURGLASS_BOTTOM,
+                ft.Colors.ORANGE_400,
+                modo_oscuro=modo_oscuro,
+                color_secundario=color_sec,
+            ),
         ],
         interfaz=interfaz,
         compacto=True,
@@ -220,45 +183,19 @@ def mostrar_dialogo_anomalias(interfaz: Any, _e: ft.Event | None = None) -> None
 
     ancho_dlg = interfaz.ancho_adaptable(680) if hasattr(interfaz, "ancho_adaptable") else 680
     alto_dlg = interfaz.alto_adaptable(480) if hasattr(interfaz, "alto_adaptable") else 480
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.AUTO_GRAPH, color=ROJO),
-                ft.Text("Radar de Consumo Anómalo y Desvíos de Demanda", size=16, weight=ft.FontWeight.BOLD, expand=True, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(
-            content=ft.Column(
-                [
-                    fila_kpis,
-                    ft.Divider(height=10, color=interfaz.borde),
-                    tabs,
-                ],
-                spacing=6,
-                expand=True,
-            ),
-            width=ancho_dlg,
-            height=alto_dlg,
-        ),
-        actions=[
-            ft.OutlinedButton(
-                "Notificar por Telegram",
-                icon=ft.Icons.SEND,
-                on_click=enviar_alertas_telegram,
-            ),
-            ft.Button(
-                "Actualizar",
-                icon=ft.Icons.REFRESH,
-                bgcolor=ROJO,
-                color=ft.Colors.WHITE,
-                on_click=lambda _e: actualizar_datos(),
-            ),
-            ft.TextButton("Cerrar", on_click=lambda _e: interfaz.page.pop_dialog()),
-        ],
-        actions_alignment=ft.MainAxisAlignment.END,
+    dialogo = construir_dialogo_anomalias(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        alto_dlg=alto_dlg,
+        fila_kpis=fila_kpis,
+        tabs=tabs,
+        on_telegram=enviar_alertas_telegram,
+        on_actualizar=lambda _e: actualizar_datos(),
+        on_cerrar=lambda _e: interfaz.page.pop_dialog(),
     )
 
     interfaz.page.show_dialog(dialogo)
     actualizar_datos()
+
+
+__all__ = ["mostrar_dialogo_anomalias"]
