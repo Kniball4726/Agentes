@@ -186,3 +186,101 @@ def mostrar_comparativa_stock_fisico_admin(interfaz: Any, _evento: ft.Event | No
         ],
     )
     interfaz.page.show_dialog(dialogo)
+
+
+def construir_fila_seleccion_archivo_sf(
+    selector_archivo: ft.Dropdown,
+    on_subir_pc: Any,
+    on_abrir_carpeta: Any,
+) -> ft.Row:
+    """Construye la barra de selección y subida de planilla Excel de stock físico."""
+    return ft.Row(
+        [
+            selector_archivo,
+            ft.Button(
+                "Subir desde mi PC",
+                icon=ft.Icons.UPLOAD_FILE,
+                bgcolor=ROJO,
+                color=ft.Colors.WHITE,
+                on_click=on_subir_pc,
+            ),
+            ft.TextButton(
+                "Abrir carpeta",
+                icon=ft.Icons.FOLDER_OPEN,
+                on_click=on_abrir_carpeta,
+            ),
+        ],
+        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+    )
+
+
+def construir_dialogo_stock_fisico_operario(
+    interfaz: Any,
+    *,
+    ancho_dlg: int,
+    fila_seleccion: ft.Row,
+    resumen_texto: ft.Text,
+    lista_comparativa: ft.ListView,
+    on_relevar_vivo: Any,
+    on_cancelar: Any,
+    on_confirmar: Any,
+) -> ft.AlertDialog:
+    """Construye el diálogo modal para que el operario revise y confirme el stock físico."""
+    return ft.AlertDialog(
+        modal=True,
+        title=ft.Row(
+            [
+                ft.Icon(ft.Icons.ASSIGNMENT_TURNED_IN, color=ROJO),
+                ft.Text(
+                    "Hacer Stock Físico y Comparar con Digital",
+                    size=16,
+                    weight=ft.FontWeight.BOLD,
+                ),
+            ],
+            spacing=8,
+        ),
+        content=ft.Container(
+            width=ancho_dlg,
+            content=ft.Column(
+                [
+                    ft.Text(
+                        "Lee la planilla Excel desde Descuentos/StockFisico, actualiza el stock físico, "
+                        "compara con el stock digital mostrando diferencias y genera el documento unificado para el administrador.",
+                        size=12,
+                        color=interfaz.secundario,
+                    ),
+                    ft.Divider(height=10),
+                    fila_seleccion,
+                    resumen_texto,
+                    ft.Divider(height=10),
+                    ft.Text(
+                        "Comparativa Stock Digital vs. Stock Físico:",
+                        size=12,
+                        weight=ft.FontWeight.BOLD,
+                    ),
+                    lista_comparativa,
+                ],
+                tight=True,
+                spacing=6,
+            ),
+        ),
+        actions=[
+            ft.TextButton(
+                "Relevar en Vivo (Cámara / Escáner)",
+                icon=ft.Icons.DOCUMENT_SCANNER,
+                on_click=on_relevar_vivo,
+            ),
+            interfaz.boton_dialogo("Cancelar", on_cancelar),
+            interfaz.boton_dialogo("Confirmar y Notificar Admin", on_confirmar),
+        ],
+    )
+
+
+__all__ = [
+    "resolver_stock_manager_sf",
+    "construir_fila_comparativa_sf",
+    "mostrar_comparativa_stock_fisico_admin",
+    "construir_fila_seleccion_archivo_sf",
+    "construir_dialogo_stock_fisico_operario",
+]
+

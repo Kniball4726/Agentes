@@ -9,10 +9,11 @@ from typing import Any
 import flet as ft
 
 from ...parsers.physical_stock_parser import parsear_excel_stock_fisico
-from ..theme import ROJO
 from ._shared import resolve_stock_manager
 from .stock_fisico_views import (
+    construir_dialogo_stock_fisico_operario,
     construir_fila_comparativa_sf,
+    construir_fila_seleccion_archivo_sf,
     mostrar_comparativa_stock_fisico_admin,
 )
 
@@ -174,46 +175,25 @@ def mostrar_stock_fisico_operario(interfaz: Any, _evento: ft.Event | None = None
         doc_msg = f" Se generó el documento unificado '{ruta_generada[0].name}' y se notificó al administrador." if ruta_generada[0] else ""
         interfaz.notificar(f"Stock físico actualizado y comparado exitosamente.{doc_msg}")
 
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row([ft.Icon(ft.Icons.ASSIGNMENT_TURNED_IN, color=ROJO), ft.Text("Hacer Stock Físico y Comparar con Digital", size=16, weight=ft.FontWeight.BOLD)], spacing=8),
-        content=ft.Container(
-            width=680,
-            content=ft.Column(
-                [
-                    ft.Text(
-                        "Lee la planilla Excel desde Descuentos/StockFisico, actualiza el stock físico, "
-                        "compara con el stock digital mostrando diferencias y genera el documento unificado para el administrador.",
-                        size=12,
-                        color=interfaz.secundario,
-                    ),
-                    ft.Divider(height=10),
-                    ft.Row(
-                        [
-                            selector_archivo,
-                            ft.Button("Subir desde mi PC", icon=ft.Icons.UPLOAD_FILE, bgcolor=ROJO, color=ft.Colors.WHITE, on_click=subir_sf_desde_pc),
-                            ft.TextButton("Abrir carpeta", icon=ft.Icons.FOLDER_OPEN, on_click=lambda _e: interfaz.abrir_carpeta_informe(carpeta_sf)),
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
-                    resumen_texto,
-                    ft.Divider(height=10),
-                    ft.Text("Comparativa Stock Digital vs. Stock Físico:", size=12, weight=ft.FontWeight.BOLD),
-                    lista_comparativa,
-                ],
-                tight=True,
-                spacing=6,
-            ),
+    fila_seleccion = construir_fila_seleccion_archivo_sf(
+        selector_archivo,
+        subir_sf_desde_pc,
+        lambda _e: interfaz.abrir_carpeta_informe(carpeta_sf),
+    )
+
+    ancho_dlg = interfaz.ancho_adaptable(680) if hasattr(interfaz, "ancho_adaptable") else 680
+    dialogo = construir_dialogo_stock_fisico_operario(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        fila_seleccion=fila_seleccion,
+        resumen_texto=resumen_texto,
+        lista_comparativa=lista_comparativa,
+        on_relevar_vivo=lambda _e: (
+            interfaz.page.pop_dialog(),
+            interfaz.mostrar_dialogo_inventario_vivo(),
         ),
-        actions=[
-            ft.TextButton(
-                "Relevar en Vivo (Cámara / Escáner)",
-                icon=ft.Icons.DOCUMENT_SCANNER,
-                on_click=lambda _e: (interfaz.page.pop_dialog(), interfaz.mostrar_dialogo_inventario_vivo()),
-            ),
-            interfaz.boton_dialogo("Cancelar", lambda _e: interfaz.page.pop_dialog()),
-            interfaz.boton_dialogo("Confirmar y Notificar Admin", confirmar_stock_fisico),
-        ],
+        on_cancelar=lambda _e: interfaz.page.pop_dialog(),
+        on_confirmar=confirmar_stock_fisico,
     )
     interfaz.page.show_dialog(dialogo)
 
