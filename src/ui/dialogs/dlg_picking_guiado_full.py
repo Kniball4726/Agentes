@@ -6,6 +6,11 @@ from typing import Any
 import flet as ft
 
 from ..theme import ROJO
+from .picking_guiado_views import (
+    construir_dialogo_picking_full,
+    construir_fila_lector_full,
+    formatear_progreso_plan_full,
+)
 from .picking_plan_shared import (
     actualizar_banner_resultado_escaneo,
     construir_banner_escaneo_inicial,
@@ -107,8 +112,9 @@ def mostrar_picking_guiado_full(interfaz: Any, _evento: ft.Event | None = None) 
         desc = int(plan.get("articulos_descontados", 0))
 
         lbl_plan_titulo.value = f"📦 #{plan['id']} - {plan['nombre_envio']}"
-        lbl_progreso_txt.value = f"{porc:.1f}% ({pick} / {tot} un.)"
-        barra_progreso.value = min(1.0, max(0.0, porc / 100.0))
+        txt_prog, val_prog = formatear_progreso_plan_full(porc, pick, tot)
+        lbl_progreso_txt.value = txt_prog
+        barra_progreso.value = val_prog
 
         # Habilitar cierre parcial si hay delta nuevo y finalizar si el plan tiene artículos
         delta_pendiente = max(0, pick - desc)
@@ -223,47 +229,21 @@ def mostrar_picking_guiado_full(interfaz: Any, _evento: ft.Event | None = None) 
 
     actualizar_vista_plan()
 
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.LOCAL_SHIPPING, color=ROJO, size=24),
-                ft.Text("Preparación Guiada - Mercado Envíos Full", size=16, weight=ft.FontWeight.BOLD),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(
-            width=interfaz.ancho_adaptable(650) if hasattr(interfaz, "ancho_adaptable") else 650,
-            content=ft.Column(
-                [
-                    ft.Row([selector_planes_picker], spacing=8),
-                    ft.Row([lbl_plan_titulo, lbl_progreso_txt], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    barra_progreso,
-                    banner_feedback,
-                    ft.Row(
-                        [
-                            txt_lector,
-                            txt_cantidad,
-                            ft.IconButton(
-                                ft.Icons.QR_CODE_SCANNER,
-                                tooltip="Registrar escaneo",
-                                on_click=procesar_escaneo,
-                            ),
-                        ],
-                        spacing=6,
-                    ),
-                    ft.Text("Artículos del Envío:", size=12, weight=ft.FontWeight.BOLD),
-                    lista_items,
-                ],
-                spacing=8,
-                tight=True,
-            ),
-        ),
-        actions=[
-            ft.TextButton("Pausar (Guardar progreso)", on_click=lambda _: interfaz.page.pop_dialog()),
-            ft.Row([btn_cierre_parcial, btn_finalizar], spacing=6),
-        ],
-        actions_alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+    fila_lector = construir_fila_lector_full(txt_lector, txt_cantidad, procesar_escaneo)
+    ancho_dlg = interfaz.ancho_adaptable(650) if hasattr(interfaz, "ancho_adaptable") else 650
+    dialogo = construir_dialogo_picking_full(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        selector_planes=selector_planes_picker,
+        lbl_plan_titulo=lbl_plan_titulo,
+        lbl_progreso_txt=lbl_progreso_txt,
+        barra_progreso=barra_progreso,
+        banner_feedback=banner_feedback,
+        fila_lector=fila_lector,
+        lista_items=lista_items,
+        btn_cierre_parcial=btn_cierre_parcial,
+        btn_finalizar=btn_finalizar,
+        on_pausar=lambda _: interfaz.page.pop_dialog(),
     )
 
     interfaz.page.show_dialog(dialogo)

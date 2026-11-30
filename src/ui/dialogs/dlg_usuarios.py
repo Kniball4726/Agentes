@@ -7,8 +7,12 @@ from typing import Any
 import flet as ft
 
 from ...auth import User, UserStoreError
-from ..design import colores_de, confirmar_accion_destructiva, fijar_ocupado, grilla_tarjetas_responsiva, marcar_error
+from ..design import colores_de, confirmar_accion_destructiva, fijar_ocupado, marcar_error
 from ..theme import ROJO
+from .usuarios_form_builder import (
+    construir_dialogo_gestion_usuarios,
+    construir_formulario_nuevo_usuario,
+)
 from .usuarios_modales import (
     construir_tarjeta_usuario,
     mostrar_modal_editar_usuario,
@@ -26,7 +30,9 @@ def _registrar_auditoria_usuario(interfaz: Any, accion: str, detalle: str) -> No
         pass
 
 
-def _obtener_usuarios_visibles(interfaz: Any, actual_es_master: bool, actual_es_admin: bool, actual: User | None) -> list[User]:
+def _obtener_usuarios_visibles(
+    interfaz: Any, actual_es_master: bool, actual_es_admin: bool, actual: User | None
+) -> list[User]:
     """Consulta el listado de usuarios con retrocompatibilidad entre versiones de UserStore."""
     try:
         return interfaz.user_store.list_users(
@@ -94,28 +100,24 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
         bgcolor=ROJO,
         color=ft.Colors.WHITE,
     )
+
+    controles_formulario = construir_formulario_nuevo_usuario(
+        interfaz,
+        nuevo_usuario=nuevo_usuario,
+        nuevo_nombre=nuevo_nombre,
+        nuevo_email=nuevo_email,
+        nueva_clave=nueva_clave,
+        nuevo_rol=nuevo_rol,
+        crear_boton=crear_boton,
+        mensaje=mensaje,
+    )
+
     ancho_dlg = interfaz.ancho_adaptable(620) if hasattr(interfaz, "ancho_adaptable") else 620
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row([ft.Icon(ft.Icons.MANAGE_ACCOUNTS, color=ROJO), ft.Text("Gestión de usuarios", weight=ft.FontWeight.BOLD)]),
-        content=ft.Container(
-            width=ancho_dlg,
-            content=ft.Column(
-                [
-                    ft.Text("Registrar nuevo usuario", weight=ft.FontWeight.BOLD, size=13),
-                    grilla_tarjetas_responsiva([nuevo_usuario, nuevo_nombre], interfaz=interfaz, compacto=False, spacing=8, run_spacing=8),
-                    grilla_tarjetas_responsiva([nuevo_email, nueva_clave], interfaz=interfaz, compacto=False, spacing=8, run_spacing=8),
-                    ft.Row([nuevo_rol, crear_boton], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, wrap=True, run_spacing=6),
-                    mensaje,
-                    ft.Divider(),
-                    ft.Text("Usuarios existentes", weight=ft.FontWeight.BOLD, size=13),
-                    usuarios,
-                ],
-                tight=True,
-                spacing=8,
-            ),
-        ),
-        actions=[interfaz.boton_dialogo("Cerrar", lambda _e: interfaz.page.pop_dialog())],
+    dialogo = construir_dialogo_gestion_usuarios(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        controles_formulario=controles_formulario,
+        lista_usuarios=usuarios,
     )
 
     def desbloquear_cuenta(uname: str) -> None:
@@ -127,7 +129,9 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
             interfaz.page.update()
             return
         interfaz.user_store.unlock_user(uname)
-        _registrar_auditoria_usuario(interfaz, "DESBLOQUEO_USUARIO", f"Cuenta '{uname}' desbloqueada manualmente")
+        _registrar_auditoria_usuario(
+            interfaz, "DESBLOQUEO_USUARIO", f"Cuenta '{uname}' desbloqueada manualmente"
+        )
         _set_feedback(f"Cuenta '{uname}' desbloqueada.", es_error=False)
         actualizar_lista()
         interfaz.page.update()
@@ -142,7 +146,9 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
             return
         target = interfaz.user_store.get_user(user_id)
         if target and not actual_es_master and target.role in ("master", "administrador"):
-            _set_feedback("Solo el usuario master puede modificar el rol de un administrador.", es_error=True)
+            _set_feedback(
+                "Solo el usuario master puede modificar el rol de un administrador.", es_error=True
+            )
             actualizar_lista()
             interfaz.page.update()
             return
@@ -153,7 +159,9 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
                 updater_role=interfaz.usuario_actual.role if interfaz.usuario_actual else None,
             )
             nom_t = target.username if target else str(user_id)
-            _registrar_auditoria_usuario(interfaz, "CAMBIO_ROL_USUARIO", f"Usuario '{nom_t}' -> rol '{role}'")
+            _registrar_auditoria_usuario(
+                interfaz, "CAMBIO_ROL_USUARIO", f"Usuario '{nom_t}' -> rol '{role}'"
+            )
             _set_feedback("", es_error=False)
         except (ValueError, UserStoreError) as error:
             _set_feedback(str(error), es_error=True)
@@ -165,7 +173,9 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
             return
         target = interfaz.user_store.get_user(user_id)
         if target and not actual_es_master and target.role in ("master", "administrador"):
-            _set_feedback("Solo el usuario master puede modificar el estado de un administrador.", es_error=True)
+            _set_feedback(
+                "Solo el usuario master puede modificar el estado de un administrador.", es_error=True
+            )
             actualizar_lista()
             interfaz.page.update()
             return
@@ -180,8 +190,12 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
                     updater_role=interfaz.usuario_actual.role if interfaz.usuario_actual else None,
                 )
                 acc = "ACTIVAR_USUARIO" if active else "DESACTIVAR_USUARIO"
-                _registrar_auditoria_usuario(interfaz, acc, f"Usuario '{nom_t}' -> activo={active}")
-                _set_feedback(f"Usuario '{nom_t}' {'activado' if active else 'desactivado'}.", es_error=False)
+                _registrar_auditoria_usuario(
+                    interfaz, acc, f"Usuario '{nom_t}' -> activo={active}"
+                )
+                _set_feedback(
+                    f"Usuario '{nom_t}' {'activado' if active else 'desactivado'}.", es_error=False
+                )
             except UserStoreError as error:
                 _set_feedback(str(error), es_error=True)
             actualizar_lista()
@@ -215,7 +229,9 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
             if actual_es_master
             else ["operador", "picker", "despachador", "consulta"]
         )
-        lista_usuarios = _obtener_usuarios_visibles(interfaz, actual_es_master, actual_es_admin, actual)
+        lista_usuarios = _obtener_usuarios_visibles(
+            interfaz, actual_es_master, actual_es_admin, actual
+        )
         for usuario in lista_usuarios:
             if not actual_es_master and usuario.role == "master":
                 continue
@@ -264,7 +280,9 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
                 marcar_error(nuevo_usuario, "El usuario ya existe en el sistema")
             _set_feedback(err_msg, es_error=True)
         else:
-            _registrar_auditoria_usuario(interfaz, "CREAR_USUARIO", f"Alta de usuario '{uname_creado}' (rol={rol_creado})")
+            _registrar_auditoria_usuario(
+                interfaz, "CREAR_USUARIO", f"Alta de usuario '{uname_creado}' (rol={rol_creado})"
+            )
             nuevo_usuario.value = ""
             nuevo_nombre.value = ""
             nuevo_email.value = ""
@@ -278,3 +296,6 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
     crear_boton.on_click = crear_usuario
     actualizar_lista()
     interfaz.page.show_dialog(dialogo)
+
+
+__all__ = ["mostrar_dialogo_gestion_usuarios"]
