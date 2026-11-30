@@ -42,6 +42,10 @@ class OrderDispatch {
   final String despachadoPor;
   final String entregadoAt;
   final String entregadoPor;
+  final String numeroGuia;
+  final String canal;
+  final int? cierreId;
+  final int? cierreMercadoId;
   final List<OrderItem> items;
 
   const OrderDispatch({
@@ -58,12 +62,19 @@ class OrderDispatch {
     this.despachadoPor = '',
     this.entregadoAt = '',
     this.entregadoPor = '',
+    this.numeroGuia = '',
+    this.canal = '',
+    this.cierreId,
+    this.cierreMercadoId,
     this.items = const [],
   });
 
   bool get isArmado => estadoDespacho.toLowerCase() == 'armado';
   bool get isDespachado => estadoDespacho.toLowerCase() == 'despachado';
   bool get isEntregado => estadoDespacho.toLowerCase() == 'entregado';
+  bool get hasGuia => numeroGuia.trim().isNotEmpty;
+  bool get hasCanal => canal.trim().isNotEmpty;
+  bool get isCerrado => cierreId != null || cierreMercadoId != null;
 
   factory OrderDispatch.fromJson(Map<String, dynamic> json) {
     final rawItems = json['items'] as List<dynamic>? ?? [];
@@ -81,6 +92,10 @@ class OrderDispatch {
       despachadoPor: json['despachado_por']?.toString() ?? '',
       entregadoAt: json['entregado_at']?.toString() ?? '',
       entregadoPor: json['entregado_por']?.toString() ?? '',
+      numeroGuia: json['numero_guia']?.toString() ?? '',
+      canal: json['canal']?.toString() ?? '',
+      cierreId: (json['cierre_id'] as num?)?.toInt(),
+      cierreMercadoId: (json['cierre_mercado_id'] as num?)?.toInt(),
       items: rawItems
           .whereType<Map<String, dynamic>>()
           .map((i) => OrderItem.fromJson(i))
@@ -103,7 +118,53 @@ class OrderDispatch {
       'despachado_por': despachadoPor,
       'entregado_at': entregadoAt,
       'entregado_por': entregadoPor,
+      'numero_guia': numeroGuia,
+      'canal': canal,
+      if (cierreId != null) 'cierre_id': cierreId,
+      if (cierreMercadoId != null) 'cierre_mercado_id': cierreMercadoId,
       'items': items.map((i) => i.toJson()).toList(),
     };
+  }
+
+  OrderDispatch copyWith({
+    int? id,
+    String? notaPedido,
+    String? numeroPedido,
+    String? cliente,
+    int? bultos,
+    String? logistica,
+    String? armador,
+    String? estadoDespacho,
+    String? createdAt,
+    String? despachadoAt,
+    String? despachadoPor,
+    String? entregadoAt,
+    String? entregadoPor,
+    String? numeroGuia,
+    String? canal,
+    int? cierreId,
+    int? cierreMercadoId,
+    List<OrderItem>? items,
+  }) {
+    return OrderDispatch(
+      id: id ?? this.id,
+      notaPedido: notaPedido ?? this.notaPedido,
+      numeroPedido: numeroPedido ?? this.numeroPedido,
+      cliente: cliente ?? this.cliente,
+      bultos: bultos ?? this.bultos,
+      logistica: logistica ?? this.logistica,
+      armador: armador ?? this.armador,
+      estadoDespacho: estadoDespacho ?? this.estadoDespacho,
+      createdAt: createdAt ?? this.createdAt,
+      despachadoAt: despachadoAt ?? this.despachadoAt,
+      despachadoPor: despachadoPor ?? this.despachadoPor,
+      entregadoAt: entregadoAt ?? this.entregadoAt,
+      entregadoPor: entregadoPor ?? this.entregadoPor,
+      numeroGuia: numeroGuia ?? this.numeroGuia,
+      canal: canal ?? this.canal,
+      cierreId: cierreId ?? this.cierreId,
+      cierreMercadoId: cierreMercadoId ?? this.cierreMercadoId,
+      items: items ?? this.items,
+    );
   }
 }

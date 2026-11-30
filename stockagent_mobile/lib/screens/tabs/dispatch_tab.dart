@@ -139,7 +139,7 @@ class _DispatchTabState extends State<DispatchTab> {
                 style: TextStyle(fontSize: 14, color: textPrimary),
               ),
               Text(
-                'Bultos: ${pedido.bultos} · Transporte: ${pedido.logistica.isEmpty ? "No especificado" : pedido.logistica}',
+                'Bultos: ${pedido.bultos} · Transporte: ${pedido.logistica.isEmpty ? "No especificado" : pedido.logistica}${pedido.hasGuia ? " · Guía: ${pedido.numeroGuia}" : ""}${pedido.hasCanal ? " · Canal: ${pedido.canal}" : ""}',
                 style: TextStyle(fontSize: 12, color: textSecondary),
               ),
               const Divider(height: 20),
@@ -411,7 +411,7 @@ class _DispatchTabState extends State<DispatchTab> {
                                                           ),
                                                         ),
                                                         Text(
-                                                          '${p.bultos} bultos · ${p.logistica}',
+                                                          '${p.bultos} bultos · ${p.logistica}${p.hasCanal ? " · ${p.canal}" : ""}',
                                                           style: const TextStyle(
                                                             fontSize: 11,
                                                             color: AppTheme.textSecondary,

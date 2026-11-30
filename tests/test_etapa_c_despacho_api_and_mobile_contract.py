@@ -220,6 +220,56 @@ class TestEtapaCDespachoYContratosMoviles(unittest.TestCase):
         for k in ("id", "referencia_tipo", "referencia_id", "product_code", "product_name", "cantidad", "estado", "ubicacion", "usuario", "nota"):
             self.assertIn(k, res_json["reservas"][0])
 
+    def test_04_contrato_json_flutter_order_dispatch_campos_completos(self) -> None:
+        op = self.user_store.create_user(
+            username="desp_contrato", password="Password123!", role="despachador", nombre="Despachador Contrato"
+        )
+        headers = {"Authorization": f"Bearer {crear_sesion(op)}"}
+        app = FastAPI()
+        app.include_router(api_v1_router)
+        app.dependency_overrides[get_user_store] = lambda: self.user_store
+        app.dependency_overrides[get_order_store] = lambda: self.order_store
+        app.dependency_overrides[get_product_store] = lambda: self.product_store
+        client = TestClient(app)
+
+        self._crear_pedido_reservado("0001-00050099", bultos=2, cantidad=3)
+
+        # 1. Detalle por remito
+        res_det = client.get("/api/v1/despacho/pedidos/0001-00050099", headers=headers)
+        self.assertEqual(res_det.status_code, 200)
+        pedido_json = res_det.json()
+
+        campos_esperados = (
+            "id",
+            "nota_pedido",
+            "numero_pedido",
+            "cliente",
+            "bultos",
+            "logistica",
+            "armador",
+            "estado_despacho",
+            "created_at",
+            "despachado_at",
+            "despachado_por",
+            "entregado_at",
+            "entregado_por",
+            "numero_guia",
+            "canal",
+            "cierre_id",
+            "cierre_mercado_id",
+            "items",
+        )
+        for campo in campos_esperados:
+            self.assertIn(campo, pedido_json, f"Campo faltante en contrato JSON: {campo}")
+
+        # 2. Listado de pedidos
+        res_list = client.get("/api/v1/despacho/pedidos", headers=headers)
+        self.assertEqual(res_list.status_code, 200)
+        pedidos = res_list.json()["pedidos"]
+        self.assertGreaterEqual(len(pedidos), 1)
+        for campo in campos_esperados:
+            self.assertIn(campo, pedidos[0], f"Campo faltante en listado JSON: {campo}")
+
 
 if __name__ == "__main__":
     unittest.main()

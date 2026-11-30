@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stockagent_mobile/models/auth_user.dart';
+import 'package:stockagent_mobile/models/order_dispatch.dart';
 import 'package:stockagent_mobile/models/product_item.dart';
 import 'package:stockagent_mobile/models/warehouse_fefo.dart';
 
@@ -140,6 +141,66 @@ void main() {
       expect(consulta.isConsulta, isTrue);
       expect(consulta.isPicker, isFalse);
       expect(consulta.canEditCatalog, isFalse);
+    });
+  });
+
+  group('OrderDispatch sincronizacion con SQLite v4 y FastAPI', () {
+    test('mapea numero_guia, canal, cierre_id y cierre_mercado_id', () {
+      final order = OrderDispatch.fromJson({
+        'id': 101,
+        'nota_pedido': '0001-00050010',
+        'numero_pedido': 'PED-99',
+        'cliente': 'Distribuidora Central',
+        'bultos': 3,
+        'logistica': 'Transporte',
+        'armador': 'Carlos',
+        'estado_despacho': 'armado',
+        'created_at': '2026-11-30 10:00:00',
+        'numero_guia': 'GUIA-AR-8833',
+        'canal': 'MercadoLibre',
+        'cierre_id': 15,
+        'cierre_mercado_id': 3,
+        'items': [
+          {'codigo': 'SKU-1', 'descripcion': 'Prod 1', 'cantidad': 10},
+        ],
+      });
+
+      expect(order.numeroGuia, 'GUIA-AR-8833');
+      expect(order.canal, 'MercadoLibre');
+      expect(order.cierreId, 15);
+      expect(order.cierreMercadoId, 3);
+      expect(order.hasGuia, isTrue);
+      expect(order.hasCanal, isTrue);
+      expect(order.isCerrado, isTrue);
+
+      final json = order.toJson();
+      expect(json['numero_guia'], 'GUIA-AR-8833');
+      expect(json['canal'], 'MercadoLibre');
+      expect(json['cierre_id'], 15);
+      expect(json['cierre_mercado_id'], 3);
+
+      final updated = order.copyWith(estadoDespacho: 'despachado');
+      expect(updated.estadoDespacho, 'despachado');
+      expect(updated.numeroGuia, 'GUIA-AR-8833');
+    });
+
+    test('mantiene retrocompatibilidad ante payloads legados sin campos nuevos', () {
+      final legacy = OrderDispatch.fromJson({
+        'id': 102,
+        'nota_pedido': '0001-00050011',
+        'cliente': 'Cliente Legacy',
+        'bultos': 1,
+        'estado_despacho': 'armado',
+        'created_at': '2026-11-30 10:00:00',
+      });
+
+      expect(legacy.numeroGuia, '');
+      expect(legacy.canal, '');
+      expect(legacy.cierreId, isNull);
+      expect(legacy.cierreMercadoId, isNull);
+      expect(legacy.hasGuia, isFalse);
+      expect(legacy.hasCanal, isFalse);
+      expect(legacy.isCerrado, isFalse);
     });
   });
 }

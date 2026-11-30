@@ -43,6 +43,10 @@ def _pedido_a_detalle(pedido: Pedido, order_store: OrderStore) -> PedidoDetalleR
         despachado_por=pedido.despachado_por or "",
         entregado_at=pedido.entregado_at or "",
         entregado_por=pedido.entregado_por or "",
+        numero_guia=getattr(pedido, "numero_guia", "") or "",
+        canal=getattr(pedido, "canal", "") or "",
+        cierre_id=getattr(pedido, "cierre_id", None),
+        cierre_mercado_id=getattr(pedido, "cierre_mercado_id", None),
         items=items,
     )
 

@@ -119,6 +119,10 @@ class PedidoDetalleResponse(BaseModel):
     despachado_por: Optional[str] = ""
     entregado_at: Optional[str] = ""
     entregado_por: Optional[str] = ""
+    numero_guia: Optional[str] = ""
+    canal: Optional[str] = ""
+    cierre_id: Optional[int] = None
+    cierre_mercado_id: Optional[int] = None
     items: List[ItemPedidoResponse] = []
 
 
