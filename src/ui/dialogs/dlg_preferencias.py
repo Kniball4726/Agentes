@@ -11,21 +11,14 @@ from ..user_preferences import (
     guardar_preferencia_usuario,
     obtener_preferencias_usuario,
 )
+from .preferencias_views import (
+    construir_dialogo_preferencias,
+    construir_etiqueta_seccion,
+    construir_opciones_impresoras,
+)
 
 _POSICIONES_VALIDAS = ("izquierda", "derecha", "arriba", "abajo", "oculto")
-
-
-def _construir_opciones_impresoras(
-    impresoras: list[str],
-    impresora_actual: str,
-) -> tuple[list[ft.dropdown.Option], str]:
-    """Genera opciones deduplicadas de impresoras y el valor seleccionado válido."""
-    unicas = list(dict.fromkeys(impresoras))
-    opciones = [ft.dropdown.Option("", "Abrir en visor PDF del sistema")]
-    for imp in unicas:
-        opciones.append(ft.dropdown.Option(imp, f"🖨️ {imp}"))
-    valor = impresora_actual if impresora_actual in unicas else ""
-    return opciones, valor
+_construir_opciones_impresoras = construir_opciones_impresoras
 
 
 def mostrar_dialogo_preferencias(interfaz: Any, _evento: ft.Event | None = None) -> None:
@@ -36,7 +29,10 @@ def mostrar_dialogo_preferencias(interfaz: Any, _evento: ft.Event | None = None)
     username = interfaz.usuario_actual.username
     prefs = obtener_preferencias_usuario(username)
 
-    pos_actual = getattr(interfaz, "posicion_sidebar", "") or prefs.get("posicion_sidebar", "izquierda")
+    pos_actual = (
+        getattr(interfaz, "posicion_sidebar", "")
+        or prefs.get("posicion_sidebar", "izquierda")
+    )
     if pos_actual not in _POSICIONES_VALIDAS:
         pos_actual = "izquierda"
 
@@ -58,15 +54,10 @@ def mostrar_dialogo_preferencias(interfaz: Any, _evento: ft.Event | None = None)
         color=interfaz.secundario,
     )
     divisor_cabecera = ft.Divider(height=12, color=interfaz.borde)
-    lbl_tema = ft.Text("TEMA VISUAL", size=11, weight=ft.FontWeight.BOLD, color=interfaz.secundario)
-    lbl_navegacion = ft.Text("DISPOSICIÓN DE NAVEGACIÓN", size=11, weight=ft.FontWeight.BOLD, color=interfaz.secundario)
-    lbl_impresion = ft.Text("IMPRESIÓN Y DISPOSITIVOS", size=11, weight=ft.FontWeight.BOLD, color=interfaz.secundario)
-    lbl_notificaciones = ft.Text(
-        "CHATBOT Y NOTIFICACIONES",
-        size=11,
-        weight=ft.FontWeight.BOLD,
-        color=interfaz.secundario,
-    )
+    lbl_tema = construir_etiqueta_seccion("TEMA VISUAL", interfaz.secundario)
+    lbl_navegacion = construir_etiqueta_seccion("DISPOSICIÓN DE NAVEGACIÓN", interfaz.secundario)
+    lbl_impresion = construir_etiqueta_seccion("IMPRESIÓN Y DISPOSITIVOS", interfaz.secundario)
+    lbl_notificaciones = construir_etiqueta_seccion("CHATBOT Y NOTIFICACIONES", interfaz.secundario)
     nota_pie = ft.Text(
         "Tus elecciones se guardan automáticamente para tus próximas sesiones.",
         size=11,
@@ -144,7 +135,9 @@ def mostrar_dialogo_preferencias(interfaz: Any, _evento: ft.Event | None = None)
     )
 
     impresoras = listar_impresoras_sistema()
-    opciones_impresora, valor_impresora = _construir_opciones_impresoras(impresoras, impresora_actual)
+    opciones_impresora, valor_impresora = construir_opciones_impresoras(
+        impresoras, impresora_actual
+    )
 
     dropdown_impresora = ft.Dropdown(
         label="Impresora de rótulos térmicos",
@@ -194,20 +187,11 @@ def mostrar_dialogo_preferencias(interfaz: Any, _evento: ft.Event | None = None)
         width=420,
     )
 
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.TUNE, color=ROJO, size=24),
-                titulo_texto,
-            ],
-            spacing=10,
-        ),
-        content=contenido,
-        actions=[
-            ft.Button("Cerrar", on_click=al_cerrar, bgcolor=ROJO, color=ft.Colors.WHITE),
-        ],
-        actions_alignment=ft.MainAxisAlignment.END,
+    dialogo = construir_dialogo_preferencias(
+        interfaz,
+        titulo_texto=titulo_texto,
+        contenido=contenido,
+        on_cerrar=al_cerrar,
     )
 
     try:
@@ -216,3 +200,9 @@ def mostrar_dialogo_preferencias(interfaz: Any, _evento: ft.Event | None = None)
     except Exception as error:
         if hasattr(interfaz, "notificar"):
             interfaz.notificar(f"No se pudo abrir Preferencias de Interfaz: {error}")
+
+
+__all__ = [
+    "mostrar_dialogo_preferencias",
+    "_construir_opciones_impresoras",
+]

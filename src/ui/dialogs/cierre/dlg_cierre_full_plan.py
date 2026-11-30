@@ -8,6 +8,11 @@ from typing import Any
 import flet as ft
 
 from ...theme import ROJO, SECUNDARIO_CLARO, SECUNDARIO_OSCURO
+from .cierre_full_views import (
+    construir_dialogo_cierre_full,
+    construir_fila_item_cierre_full,
+    construir_tarjeta_resumen_cierre_full,
+)
 from .hoja_ruta import _get_stock_manager_cls
 
 
@@ -272,33 +277,15 @@ def _mostrar_dialogo_cierre_plan_full(interfaz: Any, *, es_final: bool) -> None:
             sol = int(it["cantidad_solicitada"])
             pck = int(it["cantidad_pickeada"])
             des_it = int(it.get("cantidad_descontada", 0))
-            delta_it = max(0, pck - des_it)
-            detalle_txt = f"{pck}/{sol} pick."
-            if des_it > 0:
-                detalle_txt += f" • {des_it} desc."
-            if delta_it > 0:
-                detalle_txt += f" • +{delta_it} hoy"
             lista_items.controls.append(
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-                    border_radius=6,
-                    bgcolor=ft.Colors.WHITE_10 if es_oscuro else ft.Colors.GREY_100,
-                    content=ft.Row(
-                        [
-                            ft.Text(f"[{cod}]", weight=ft.FontWeight.BOLD, size=11, width=80),
-                            ft.Text(descr, size=11, expand=True, no_wrap=True),
-                            ft.Text(
-                                detalle_txt,
-                                size=11,
-                                weight=ft.FontWeight.W_600,
-                                color=(
-                                    ft.Colors.BLUE_300 if delta_it > 0 and es_oscuro
-                                    else (ft.Colors.BLUE_700 if delta_it > 0 else color_sec)
-                                ),
-                            ),
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
+                construir_fila_item_cierre_full(
+                    cod,
+                    descr,
+                    sol,
+                    pck,
+                    des_it,
+                    es_oscuro=es_oscuro,
+                    color_sec=color_sec,
                 )
             )
         interfaz.page.update()
@@ -325,42 +312,21 @@ def _mostrar_dialogo_cierre_plan_full(interfaz: Any, *, es_final: bool) -> None:
     btn_confirmar.on_click = al_confirmar
     actualizar_vista()
 
-    titulo_texto = "Cierre Final Mercado Full" if es_final else "Cierre Parcial Mercado Full"
-    icono_titulo = ft.Icons.FACT_CHECK if es_final else ft.Icons.SAVE
-    color_icono = ROJO if es_final else ft.Colors.BLUE_700
-
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(icono_titulo, color=color_icono, size=24),
-                ft.Text(titulo_texto, size=16, weight=ft.FontWeight.BOLD),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(
-            width=interfaz.ancho_adaptable(620) if hasattr(interfaz, "ancho_adaptable") else 620,
-            content=ft.Column(
-                [
-                    ft.Row([selector_plan]),
-                    ft.Container(
-                        padding=ft.Padding.all(10),
-                        border_radius=8,
-                        bgcolor=ft.Colors.WHITE_10 if es_oscuro else ft.Colors.GREY_100,
-                        content=ft.Column([lbl_resumen, lbl_aviso], spacing=4, tight=True),
-                    ),
-                    ft.Text("Detalle por Artículo:", size=12, weight=ft.FontWeight.BOLD),
-                    lista_items,
-                ],
-                spacing=10,
-                tight=True,
-            ),
-        ),
-        actions=[
-            ft.TextButton("Cancelar", on_click=lambda _: interfaz.page.pop_dialog()),
-            btn_confirmar,
-        ],
-        actions_alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+    tarjeta_resumen = construir_tarjeta_resumen_cierre_full(
+        lbl_resumen,
+        lbl_aviso,
+        es_oscuro=es_oscuro,
+    )
+    ancho_dlg = interfaz.ancho_adaptable(620) if hasattr(interfaz, "ancho_adaptable") else 620
+    dialogo = construir_dialogo_cierre_full(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        es_final=es_final,
+        selector_plan=selector_plan,
+        tarjeta_resumen=tarjeta_resumen,
+        lista_items=lista_items,
+        btn_confirmar=btn_confirmar,
+        on_cancelar=lambda _: interfaz.page.pop_dialog(),
     )
 
     interfaz.page.show_dialog(dialogo)
@@ -375,3 +341,12 @@ def mostrar_cierre_parcial_mercado_full(interfaz: Any) -> None:
 def mostrar_cierre_final_mercado_full(interfaz: Any) -> None:
     """Abre el diálogo de Cierre Final de Mercado Full para completar y cerrar el envío."""
     _mostrar_dialogo_cierre_plan_full(interfaz, es_final=True)
+
+
+__all__ = [
+    "procesar_cierre_plan_full_sync",
+    "ejecutar_cierre_plan_full_async",
+    "mostrar_cierre_parcial_mercado_full",
+    "mostrar_cierre_final_mercado_full",
+]
+
