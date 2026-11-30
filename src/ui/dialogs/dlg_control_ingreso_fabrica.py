@@ -7,6 +7,12 @@ from typing import Any
 
 import flet as ft
 
+from .control_ingreso_fabrica_views import (
+    construir_dialogo_control_fabrica,
+    construir_fila_lector,
+    formatear_etiqueta_cierre_parcial,
+    formatear_progreso_remito,
+)
 from .ingreso_fabrica_archivo import resolver_stock_manager_fabrica
 from .picking_plan_shared import (
     actualizar_banner_resultado_escaneo,
@@ -140,18 +146,17 @@ class _ControlIngresoFabricaController:
         pend_ingreso = max(0, ctrl - ingr)
 
         self.lbl_plan_titulo.value = f"📥 #{plan['id']} - {plan['nombre_remito']}"
-        txt_progreso = f"{porc:.1f}% ({ctrl} / {tot} un. verificadas)"
-        if ingr > 0:
-            txt_progreso += f" • {ingr} un. ya en stock"
+        txt_progreso, valor_barra = formatear_progreso_remito(
+            porcentaje=porc,
+            articulos_controlados=ctrl,
+            articulos_esperados=tot,
+            articulos_ingresados=ingr,
+        )
         self.lbl_progreso_txt.value = txt_progreso
-        self.barra_progreso.value = min(1.0, max(0.0, porc / 100.0))
+        self.barra_progreso.value = valor_barra
 
         self.btn_cierre_parcial.disabled = pend_ingreso <= 0
-        self.btn_cierre_parcial.content = (
-            f"📅 Cierre Parcial ({pend_ingreso} un.)"
-            if pend_ingreso > 0
-            else "📅 Cierre Parcial del Día"
-        )
+        self.btn_cierre_parcial.content = formatear_etiqueta_cierre_parcial(pend_ingreso)
         self.btn_confirmar_stock.disabled = ctrl <= 0
 
         self.lista_items.controls.clear()
@@ -280,53 +285,24 @@ class _ControlIngresoFabricaController:
             if hasattr(self.interfaz, "ancho_adaptable")
             else 680
         )
-        return ft.AlertDialog(
-            modal=True,
-            title=ft.Row(
-                [
-                    ft.Icon(ft.Icons.INVENTORY_2, color=ft.Colors.GREEN_500, size=24),
-                    ft.Text("Control de Ingreso - Fábrica", size=16, weight=ft.FontWeight.BOLD),
-                ],
-                spacing=8,
-            ),
-            content=ft.Container(
-                width=ancho,
-                content=ft.Column(
-                    [
-                        ft.Row([self.selector_planes_fabrica], spacing=8),
-                        ft.Row(
-                            [self.lbl_plan_titulo, self.lbl_progreso_txt],
-                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        ),
-                        self.barra_progreso,
-                        self.banner_feedback,
-                        ft.Row(
-                            [
-                                self.txt_lector,
-                                self.txt_cantidad,
-                                ft.IconButton(
-                                    ft.Icons.QR_CODE_SCANNER,
-                                    tooltip="Registrar escaneo",
-                                    on_click=self.procesar_escaneo,
-                                ),
-                            ],
-                            spacing=6,
-                        ),
-                        ft.Text("Artículos del Remito:", size=12, weight=ft.FontWeight.BOLD),
-                        self.lista_items,
-                    ],
-                    spacing=8,
-                    tight=True,
-                ),
-            ),
-            actions=[
-                ft.TextButton(
-                    "Pausar (Guardar avance)",
-                    on_click=lambda _: self.interfaz.page.pop_dialog(),
-                ),
-                ft.Row([self.btn_cierre_parcial, self.btn_confirmar_stock], spacing=8),
-            ],
-            actions_alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        fila_lector = construir_fila_lector(
+            txt_lector=self.txt_lector,
+            txt_cantidad=self.txt_cantidad,
+            on_escanear=self.procesar_escaneo,
+        )
+        return construir_dialogo_control_fabrica(
+            self.interfaz,
+            ancho=ancho,
+            selector_planes=self.selector_planes_fabrica,
+            lbl_plan_titulo=self.lbl_plan_titulo,
+            lbl_progreso_txt=self.lbl_progreso_txt,
+            barra_progreso=self.barra_progreso,
+            banner_feedback=self.banner_feedback,
+            fila_lector=fila_lector,
+            lista_items=self.lista_items,
+            btn_cierre_parcial=self.btn_cierre_parcial,
+            btn_confirmar_stock=self.btn_confirmar_stock,
+            on_pausar=lambda _: self.interfaz.page.pop_dialog(),
         )
 
     def mostrar(self) -> None:
@@ -341,3 +317,6 @@ def mostrar_control_ingreso_fabrica(interfaz: Any, _evento: ft.Event | None = No
         return
 
     _ControlIngresoFabricaController(interfaz).mostrar()
+
+
+__all__ = ["mostrar_control_ingreso_fabrica"]

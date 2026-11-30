@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import flet as ft
 
@@ -12,9 +11,25 @@ from ...auth import USER_ROLES
 from ...integrations.email_sender import despachar_correo, guardar_config_email, obtener_config_email
 from ...paths import application_root
 from ..app_config import guardar_correo_cierre, obtener_correo_cierre_guardado
-from ..theme import ROJO
 from .email_cierre import enviar_correo_cierre, mostrar_dialogo_compartir_cierre
+from .email_composer_views import (
+    asunto_por_defecto,
+    construir_acciones_correo,
+    construir_dialogo_correo,
+    construir_placeholder_sin_adjuntos,
+    construir_selector_informes,
+    construir_tarjeta_adjunto,
+    cuerpo_por_defecto,
+    recopilar_adjuntos_iniciales,
+)
 from .whatsapp_share import compartir_whatsapp, compartir_whatsapp_pedido
+
+# Compatibilidad interna
+_recopilar_adjuntos_iniciales = recopilar_adjuntos_iniciales
+_asunto_por_defecto = asunto_por_defecto
+_cuerpo_por_defecto = cuerpo_por_defecto
+_construir_tarjeta_adjunto = construir_tarjeta_adjunto
+_construir_placeholder_sin_adjuntos = construir_placeholder_sin_adjuntos
 
 
 def compartir_correo(
@@ -29,113 +44,6 @@ def compartir_correo(
     mostrar_dialogo_enviar_correo(interfaz, archivos_iniciales=archivos_init)
 
 
-def _recopilar_adjuntos_iniciales(interfaz: Any, archivos_iniciales: list[Path] | None) -> list[Path]:
-    adjuntos: list[Path] = []
-    if archivos_iniciales:
-        for p in archivos_iniciales:
-            if p and p.exists() and p not in adjuntos:
-                adjuntos.append(p)
-    elif interfaz.informe_seleccionado and interfaz.informe_seleccionado.exists():
-        adjuntos.append(interfaz.informe_seleccionado)
-    elif interfaz.informes:
-        adjuntos.append(interfaz.informes[0])
-    return adjuntos
-
-
-def _asunto_por_defecto(adjuntos: list[Path]) -> str:
-    if adjuntos:
-        primero = adjuntos[0].name
-        return (
-            f"Pedido a Fábrica: {primero}"
-            if primero.startswith("Pedido_Fabrica")
-            else f"Informe de Depósito: {primero}"
-        )
-    return f"Informe de Depósito - {datetime.now().strftime('%d/%m/%Y')}"
-
-
-def _cuerpo_por_defecto(interfaz: Any) -> str:
-    usuario_str = interfaz.usuario_actual.username if interfaz.usuario_actual else "Operador"
-    return "\n".join(
-        [
-            "Estimados,",
-            "",
-            "Adjunto los documentos e informes solicitados del sistema de depósito.",
-            "",
-            f"Saludos cordiales,\n{usuario_str}",
-        ]
-    )
-
-
-def _construir_tarjeta_adjunto(
-    interfaz: Any,
-    archivo: Path,
-    on_quitar: Callable[[Path], None],
-) -> ft.Container:
-    ext = archivo.suffix.lower()
-    icono = (
-        ft.Icons.PICTURE_AS_PDF
-        if ext == ".pdf"
-        else (ft.Icons.TABLE_CHART if ext in (".xlsx", ".xls") else ft.Icons.ATTACH_FILE)
-    )
-    color_ico = (
-        ft.Colors.RED_600
-        if ext == ".pdf"
-        else (ft.Colors.GREEN_700 if ext in (".xlsx", ".xls") else ft.Colors.BLUE_GREY_600)
-    )
-    try:
-        tamano_txt = f"{round(archivo.stat().st_size / 1024, 1)} KB"
-    except Exception:
-        tamano_txt = ""
-
-    return ft.Container(
-        content=ft.Row(
-            [
-                ft.Icon(icono, color=color_ico, size=18),
-                ft.Text(
-                    archivo.name,
-                    size=12,
-                    weight=ft.FontWeight.BOLD,
-                    color=interfaz.texto,
-                    expand=True,
-                    no_wrap=True,
-                ),
-                ft.Text(tamano_txt, size=11, color=interfaz.secundario),
-                ft.IconButton(
-                    icon=ft.Icons.CLOSE,
-                    icon_size=16,
-                    icon_color=ft.Colors.RED_400,
-                    tooltip="Quitar archivo adjunto",
-                    on_click=lambda _e, arch=archivo: on_quitar(arch),
-                ),
-            ],
-            spacing=6,
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-        ),
-        bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE) if interfaz.modo_oscuro else ft.Colors.GREY_100,
-        padding=ft.Padding.symmetric(horizontal=8, vertical=2),
-        border_radius=6,
-    )
-
-
-def _construir_placeholder_sin_adjuntos(interfaz: Any) -> ft.Container:
-    return ft.Container(
-        content=ft.Row(
-            [
-                ft.Icon(ft.Icons.ATTACH_FILE, color=ft.Colors.AMBER_700, size=18),
-                ft.Text(
-                    "No hay archivos adjuntos. Selecciona uno abajo o examina tu PC.",
-                    size=12,
-                    color=ft.Colors.AMBER_300 if interfaz.modo_oscuro else ft.Colors.AMBER_900,
-                ),
-            ],
-            spacing=6,
-        ),
-        bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.AMBER_500) if interfaz.modo_oscuro else ft.Colors.AMBER_50,
-        padding=ft.Padding.symmetric(vertical=6, horizontal=8),
-        border_radius=6,
-    )
-
-
 def mostrar_dialogo_enviar_correo(
     interfaz: Any,
     archivos_iniciales: list[Path] | None = None,
@@ -148,7 +56,7 @@ def mostrar_dialogo_enviar_correo(
     if not interfaz.exigir_roles(*USER_ROLES):
         return
 
-    adjuntos_lista = _recopilar_adjuntos_iniciales(interfaz, archivos_iniciales)
+    adjuntos_lista = recopilar_adjuntos_iniciales(interfaz, archivos_iniciales)
     cfg_email = obtener_config_email()
     correo_guardado = (
         destinatarios_iniciales
@@ -166,14 +74,14 @@ def mostrar_dialogo_enviar_correo(
     )
     asunto_input = ft.TextField(
         label="Asunto",
-        value=asunto_inicial or _asunto_por_defecto(adjuntos_lista),
+        value=asunto_inicial or asunto_por_defecto(adjuntos_lista),
         prefix_icon=ft.Icons.SUBJECT,
         expand=True,
         dense=True,
     )
     cuerpo_input = ft.TextField(
         label="Mensaje",
-        value=cuerpo_inicial or _cuerpo_por_defecto(interfaz),
+        value=cuerpo_inicial or cuerpo_por_defecto(interfaz),
         multiline=True,
         min_lines=3,
         max_lines=6,
@@ -186,18 +94,9 @@ def mostrar_dialogo_enviar_correo(
         interfaz.actualizar_listas()
     except Exception:
         pass
-    opciones_inf = [
-        ft.dropdown.Option(key=str(inf), text=inf.name)
-        for inf in interfaz.informes[:25]
-        if inf.exists()
-    ]
-    dropdown_informes = ft.Dropdown(
-        label="Informes recientes del sistema",
-        options=opciones_inf,
-        value=opciones_inf[0].key if opciones_inf else None,
-        expand=True,
-        dense=True,
-    )
+
+    informes_recientes = getattr(interfaz, "informes", [])
+    dropdown_informes = construir_selector_informes(informes_recientes)
 
     def _quitar_adjunto(arch_quitar: Path) -> None:
         if arch_quitar in adjuntos_lista:
@@ -208,10 +107,12 @@ def mostrar_dialogo_enviar_correo(
     def render_adjuntos() -> None:
         contenedor_adjuntos.controls.clear()
         if not adjuntos_lista:
-            contenedor_adjuntos.controls.append(_construir_placeholder_sin_adjuntos(interfaz))
+            contenedor_adjuntos.controls.append(construir_placeholder_sin_adjuntos(interfaz))
             return
         for arch in adjuntos_lista:
-            contenedor_adjuntos.controls.append(_construir_tarjeta_adjunto(interfaz, arch, _quitar_adjunto))
+            contenedor_adjuntos.controls.append(
+                construir_tarjeta_adjunto(interfaz, arch, _quitar_adjunto)
+            )
 
     render_adjuntos()
 
@@ -269,59 +170,28 @@ def mostrar_dialogo_enviar_correo(
         )
         interfaz.notificar(f"✅ {mensaje}" if ok else f"⚠️ {mensaje}")
 
-    acciones_correo: list[ft.Control] = []
-    if getattr(getattr(interfaz, "usuario_actual", None), "role", "") == "master":
-        acciones_correo.append(
-            ft.IconButton(
-                icon=ft.Icons.SETTINGS,
-                tooltip="Configurar servidor SMTP (Gmail / Outlook / Servidor propio)",
-                on_click=lambda _e: interfaz.mostrar_configuracion_smtp(),
-            )
-        )
-    acciones_correo.extend(
-        [
-            ft.Button("Enviar Correo", icon=ft.Icons.SEND, bgcolor=ROJO, color=ft.Colors.WHITE, on_click=enviar),
-            interfaz.boton_dialogo("Cancelar", lambda _e: interfaz.page.pop_dialog()),
-        ]
+    acciones_correo = construir_acciones_correo(
+        interfaz,
+        on_enviar=enviar,
+        on_cancelar=lambda _e: interfaz.page.pop_dialog(),
     )
 
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.EMAIL, color=ft.Colors.BLUE_400, size=22),
-                ft.Text(titulo_dialogo, weight=ft.FontWeight.BOLD, size=16),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(
-            width=interfaz.ancho_adaptable(550) if hasattr(interfaz, "ancho_adaptable") else 550,
-            content=ft.Column(
-                [
-                    ft.Text("Archivos Adjuntos:", size=12, weight=ft.FontWeight.BOLD, color=interfaz.secundario),
-                    contenedor_adjuntos,
-                    ft.Divider(height=10),
-                    ft.Text("Agregar más archivos:", size=11, weight=ft.FontWeight.BOLD, color=interfaz.secundario),
-                    ft.Row(
-                        [dropdown_informes, ft.Button("Adjuntar", icon=ft.Icons.ADD, on_click=agregar_desde_dropdown)],
-                        spacing=6,
-                    ),
-                    ft.Row(
-                        [ft.Button("Examinar en mi PC...", icon=ft.Icons.FOLDER_OPEN, on_click=examinar_pc)],
-                        alignment=ft.MainAxisAlignment.END,
-                    ),
-                    ft.Divider(height=10),
-                    destinatarios_input,
-                    asunto_input,
-                    cuerpo_input,
-                    msg_error,
-                ],
-                tight=True,
-                spacing=8,
-                scroll=ft.ScrollMode.AUTO,
-            ),
-        ),
-        actions=acciones_correo,
+    ancho_modal = (
+        interfaz.ancho_adaptable(550) if hasattr(interfaz, "ancho_adaptable") else 550
+    )
+    dialogo = construir_dialogo_correo(
+        interfaz,
+        titulo=titulo_dialogo,
+        ancho=ancho_modal,
+        contenedor_adjuntos=contenedor_adjuntos,
+        dropdown_informes=dropdown_informes,
+        on_agregar_dropdown=agregar_desde_dropdown,
+        on_examinar_pc=examinar_pc,
+        destinatarios_input=destinatarios_input,
+        asunto_input=asunto_input,
+        cuerpo_input=cuerpo_input,
+        msg_error=msg_error,
+        acciones=acciones_correo,
     )
     interfaz.page.show_dialog(dialogo)
 
