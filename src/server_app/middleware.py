@@ -234,6 +234,13 @@ def configurar_middlewares_http(
         logger.warning("No se pudo activar el middleware de trazabilidad: %s", exc_mw)
 
     try:
+        from starlette.middleware.gzip import GZipMiddleware
+
+        app.add_middleware(GZipMiddleware, minimum_size=1000)
+    except Exception as exc_gzip:
+        logger.warning("No se pudo activar compresión GZip en la API: %s", exc_gzip)
+
+    try:
         from starlette.middleware.cors import CORSMiddleware
 
         app.add_middleware(
@@ -241,7 +248,16 @@ def configurar_middlewares_http(
             allow_origin_regex=_CORS_ORIGIN_REGEX_LAN_TAILSCALE,
             allow_credentials=True,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Requested-With", "X-Request-ID", "Accept"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "X-API-Key",
+                "X-Requested-With",
+                "X-Request-ID",
+                "Accept",
+                "Accept-Encoding",
+            ],
+            expose_headers=["X-Request-ID", "Content-Encoding", "Content-Length"],
         )
 
         @app.middleware("http")

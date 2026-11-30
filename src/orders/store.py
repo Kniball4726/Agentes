@@ -252,4 +252,5 @@ class OrderStore:
         "order_core_repo", OrderCoreRepository
     )
     obtener_items_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)
+    obtener_items_pedidos_lote = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     actualizar_datos_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)

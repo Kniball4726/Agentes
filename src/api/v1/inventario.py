@@ -63,11 +63,14 @@ async def comparar_preliminar(
         )
 
     return {
+        "ok": True,
+        "mensaje": "Comparativa preliminar calculada con éxito.",
         "total_items": len(items),
         "coinciden": coinciden,
         "faltantes": faltantes,
         "sobrantes": sobrantes,
         "items": items,
+        "comparativa": items,
     }
 
 

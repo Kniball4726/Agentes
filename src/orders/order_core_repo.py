@@ -333,6 +333,29 @@ class OrderCoreRepository:
             ).fetchall()
         return [(r["codigo"], r["descripcion"], int(r["cantidad"])) for r in rows]
 
+    def obtener_items_pedidos_lote(
+        self, pedido_ids: list[int] | tuple[int, ...]
+    ) -> dict[int, list[tuple[str, str, int]]]:
+        """Retorna un mapeo {pedido_id: [(codigo, descripcion, cantidad), ...]} para múltiples pedidos en una consulta."""
+        ids_validos = [int(pid) for pid in pedido_ids if pid is not None and int(pid) > 0]
+        if not ids_validos:
+            return {}
+        placeholders = ", ".join("?" for _ in ids_validos)
+        resultado: dict[int, list[tuple[str, str, int]]] = {pid: [] for pid in ids_validos}
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT pedido_id, codigo, descripcion, cantidad
+                FROM pedido_items
+                WHERE pedido_id IN ({placeholders})
+                ORDER BY pedido_id ASC, id ASC
+                """,
+                ids_validos,
+            ).fetchall()
+        for r in rows:
+            resultado[r["pedido_id"]].append((r["codigo"], r["descripcion"], int(r["cantidad"])))
+        return resultado
+
     def actualizar_datos_pedido(
         self,
         pedido_id: int,

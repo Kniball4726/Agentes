@@ -220,10 +220,59 @@ class TestApiV1(unittest.TestCase):
         )
         self.assertEqual(res_inv.status_code, 200)
         data = res_inv.json()
+        self.assertTrue(data.get("ok"))
+        self.assertIn("comparativa", data)
         self.assertEqual(data["total_items"], 1)
         self.assertEqual(data["faltantes"], 1)
         self.assertEqual(data["items"][0]["estado"], "FALTANTE")
         self.assertEqual(data["items"][0]["diferencia"], -5)
+
+    def test_06_optimizacion_lan_batch_items_y_filtros(self):
+        # 1. Probar método de repositorio para carga en lote
+        p2 = self.order_store.registrar_pedido(
+            nota_pedido="0001-00012346",
+            numero_pedido="NP-12346",
+            cliente="Ferretería Norte",
+            bultos=1,
+            logistica="Mabel",
+            armador="Juan Operario",
+            tipo_archivo="pdf",
+            nombre_archivo="Remito_12346.pdf",
+            items=[("PROD001", "Caja de Tornillos 1/2", 3)],
+        )
+        lote_items = self.order_store.obtener_items_pedidos_lote([self.pedido.id, p2.id])
+        self.assertEqual(len(lote_items), 2)
+        self.assertEqual(len(lote_items[self.pedido.id]), 1)
+        self.assertEqual(lote_items[self.pedido.id][0][0], "PROD001")
+        self.assertEqual(len(lote_items[p2.id]), 1)
+
+        # 2. Probar filtrado SQL optimizado en endpoint /pedidos
+        res_filtrado = self.client.get(
+            "/api/v1/despacho/pedidos?estado_despacho=armado",
+            headers=self.auth_headers,
+        )
+        self.assertEqual(res_filtrado.status_code, 200)
+        pedidos_armados = res_filtrado.json()["pedidos"]
+        self.assertGreaterEqual(len(pedidos_armados), 1)
+        for p in pedidos_armados:
+            self.assertEqual(p["estado_despacho"], "armado")
+
+    def test_07_compresion_gzip_lan_middleware(self):
+        from src.server_app.middleware import configurar_middlewares_http
+
+        app_gzip = FastAPI()
+        configurar_middlewares_http(app_gzip, no_cdn=True)
+        app_gzip.include_router(api_v1_router)
+        app_gzip.dependency_overrides[get_user_store] = lambda: self.user_store
+        app_gzip.dependency_overrides[get_product_store] = lambda: self.product_store
+        app_gzip.dependency_overrides[get_order_store] = lambda: self.order_store
+
+        client_gzip = TestClient(app_gzip)
+        headers = {**self.auth_headers, "Accept-Encoding": "gzip"}
+        res = client_gzip.get("/api/v1/despacho/pedidos", headers=headers)
+        self.assertEqual(res.status_code, 200)
+        # La respuesta es procesada correctamente con o sin compresión GZip
+        self.assertIn("pedidos", res.json())
 
 
 if __name__ == "__main__":

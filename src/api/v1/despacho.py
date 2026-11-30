@@ -23,8 +23,15 @@ logger = logging.getLogger("stockagent.api.despacho")
 router = APIRouter(prefix="/despacho", tags=["Despacho y Logística"])
 
 
-def _pedido_a_detalle(pedido: Pedido, order_store: OrderStore) -> PedidoDetalleResponse:
-    items_raw = order_store.obtener_items_pedido(pedido.id)
+def _pedido_a_detalle(
+    pedido: Pedido,
+    order_store: OrderStore,
+    items_precalculados: Optional[list[tuple[str, str, int]]] = None,
+) -> PedidoDetalleResponse:
+    if items_precalculados is not None:
+        items_raw = items_precalculados
+    else:
+        items_raw = order_store.obtener_items_pedido(pedido.id)
     items = [
         ItemPedidoResponse(codigo=it[0], descripcion=it[1], cantidad=it[2])
         for it in items_raw
@@ -210,12 +217,27 @@ async def listar_pedidos(
     _user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Devuelve la lista de pedidos recientes o pendientes de despacho."""
-    todos = order_store.listar_pedidos(limit=limit)
     if estado_despacho:
         filtro = estado_despacho.strip().lower()
-        todos = [p for p in todos if p.estado_despacho.lower() == filtro]
+        if hasattr(order_store, "listar_pedidos_por_estado_despacho"):
+            todos = order_store.listar_pedidos_por_estado_despacho(estados=(filtro,), limit=limit)
+        else:
+            todos = [p for p in order_store.listar_pedidos(limit=limit) if p.estado_despacho.lower() == filtro]
+    else:
+        if hasattr(order_store, "listar_pedidos_por_estado_despacho"):
+            todos = order_store.listar_pedidos_por_estado_despacho(limit=limit)
+        else:
+            todos = order_store.listar_pedidos(limit=limit)
 
-    pedidos_det = [_pedido_a_detalle(p, order_store) for p in todos]
+    p_ids = [p.id for p in todos]
+    mapa_items: dict[int, list[tuple[str, str, int]]] = {}
+    if hasattr(order_store, "obtener_items_pedidos_lote") and p_ids:
+        mapa_items = order_store.obtener_items_pedidos_lote(p_ids)
+
+    pedidos_det = [
+        _pedido_a_detalle(p, order_store, items_precalculados=mapa_items.get(p.id))
+        for p in todos
+    ]
     return ListarPedidosResponse(total=len(pedidos_det), pedidos=pedidos_det)
 
 
