@@ -7,6 +7,12 @@ from typing import Any
 import flet as ft
 
 from ..design import colores_de, confirmar_accion_destructiva, tono_legible
+from .sincronizar_excel_views import (
+    construir_banner_advertencia_excel,
+    construir_dialogo_sincronizar_excel,
+    construir_header_entorno,
+    construir_tarjeta_accion_sincronizacion,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -20,8 +26,6 @@ def mostrar_dialogo_sincronizar_excel(interfaz: Any) -> None:
     es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
     ruta_excel = interfaz.menu.ruta_excel_base
     es_qa = "qa" in str(ruta_excel).lower()
-    env_label = "QA (Pruebas)" if es_qa else "PRODUCCIÓN"
-    env_color = ft.Colors.AMBER_400 if es_qa else ft.Colors.GREEN_400
 
     lbl_estado = ft.Text("", size=12, weight=ft.FontWeight.W_500)
     prg_barra = ft.ProgressBar(visible=False, color=colores.info)
@@ -49,7 +53,9 @@ def mostrar_dialogo_sincronizar_excel(interfaz: Any) -> None:
                 order_store = getattr(interfaz, "order_store", None)
                 if order_store and hasattr(order_store, "registrar_auditoria"):
                     usr = getattr(getattr(interfaz, "usuario_actual", None), "username", "Admin")
-                    order_store.registrar_auditoria(usr, "SINCRONIZAR_A_EXCEL", f"Volcados {total} productos a {ruta_excel.name}")
+                    order_store.registrar_auditoria(
+                        usr, "SINCRONIZAR_A_EXCEL", f"Volcados {total} productos a {ruta_excel.name}"
+                    )
             except Exception:
                 pass
             interfaz.notificar(msg)
@@ -92,8 +98,16 @@ def mostrar_dialogo_sincronizar_excel(interfaz: Any) -> None:
 
             sm = StockManager(ruta_excel)
             res = sm.importar_catalogo_desde_excel()
-            total = getattr(res, "importados", res.get("importados", int(res)) if isinstance(res, dict) else int(res))
-            desactivados = getattr(res, "desactivados", res.get("desactivados", 0) if isinstance(res, dict) else 0)
+            total = getattr(
+                res,
+                "importados",
+                res.get("importados", int(res)) if isinstance(res, dict) else int(res),
+            )
+            desactivados = getattr(
+                res,
+                "desactivados",
+                res.get("desactivados", 0) if isinstance(res, dict) else 0,
+            )
             msg = f"✅ Éxito: Se importaron y sincronizaron {total} productos desde '{ruta_excel.name}' a SQLite."
             if desactivados > 0:
                 msg += f" ({desactivados} productos no presentes en Excel se marcaron como inactivos)."
@@ -103,7 +117,9 @@ def mostrar_dialogo_sincronizar_excel(interfaz: Any) -> None:
                 order_store = getattr(interfaz, "order_store", None)
                 if order_store and hasattr(order_store, "registrar_auditoria"):
                     usr = getattr(getattr(interfaz, "usuario_actual", None), "username", "Admin")
-                    order_store.registrar_auditoria(usr, "IMPORTAR_DESDE_EXCEL", f"Importados {total} productos desde {ruta_excel.name}")
+                    order_store.registrar_auditoria(
+                        usr, "IMPORTAR_DESDE_EXCEL", f"Importados {total} productos desde {ruta_excel.name}"
+                    )
             except Exception:
                 pass
             interfaz.notificar(msg)
@@ -156,109 +172,43 @@ def mostrar_dialogo_sincronizar_excel(interfaz: Any) -> None:
     )
 
     ancho_dlg = interfaz.ancho_adaptable(580) if hasattr(interfaz, "ancho_adaptable") else 580
+    fila_ruta, fila_entorno = construir_header_entorno(ruta_excel, es_qa, colores.secundario)
+    banner_adv = construir_banner_advertencia_excel(interfaz.modo_oscuro)
+
+    card_volcar = construir_tarjeta_accion_sincronizacion(
+        titulo="1. Volcar a Excel (SQLite ➔ Excel)",
+        descripcion=(
+            "Sobrescribe atómicamente la plantilla Productos.xlsx con el catálogo activo y stock actual. "
+            "Los productos que no estén en la planilla quedarán inactivos en la base de datos."
+        ),
+        icono=ft.Icons.CLOUD_UPLOAD,
+        icono_color=ft.Colors.BLUE_400,
+        boton=btn_volcar,
+        color_secundario=colores.secundario,
+    )
+    card_importar = construir_tarjeta_accion_sincronizacion(
+        titulo="2. Importar desde Excel (Excel ➔ SQLite)",
+        descripcion=(
+            "Lee Productos.xlsx e incorpora o actualiza nombres y stock en SQLite. "
+            "Cualquier producto en la base de datos que ya no figure en la planilla se marcará automáticamente como inactivo."
+        ),
+        icono=ft.Icons.CLOUD_DOWNLOAD,
+        icono_color=colores.advertencia,
+        boton=btn_importar,
+        color_secundario=colores.secundario,
+    )
+
     contenido = ft.Container(
         width=ancho_dlg,
         content=ft.Column(
             [
-                ft.Row(
-                    [
-                        ft.Icon(ft.Icons.FOLDER_OPEN, size=18, color=colores.secundario),
-                        ft.Text(f"Ruta activa: {ruta_excel}", size=11, color=colores.secundario, selectable=True),
-                    ],
-                    spacing=6,
-                ),
-                ft.Row(
-                    [
-                        ft.Text("Entorno activo:", size=12, weight=ft.FontWeight.BOLD),
-                        ft.Container(
-                            content=ft.Text(env_label, size=11, weight=ft.FontWeight.BOLD, color=ft.Colors.BLACK),
-                            bgcolor=env_color,
-                            border_radius=4,
-                            padding=ft.Padding(8, 2, 8, 2),
-                        ),
-                    ],
-                    spacing=8,
-                ),
-                ft.Container(
-                    bgcolor=ft.Colors.AMBER_900 if interfaz.modo_oscuro else ft.Colors.AMBER_50,
-                    border=ft.Border.all(1, ft.Colors.AMBER_600),
-                    border_radius=8,
-                    padding=10,
-                    content=ft.Row(
-                        [
-                            ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, color=ft.Colors.AMBER_400, size=24),
-                            ft.Column(
-                                [
-                                    ft.Text(
-                                        "Asegúrate de que 'Productos.xlsx' esté cerrado",
-                                        weight=ft.FontWeight.BOLD,
-                                        size=12,
-                                        color=ft.Colors.AMBER_300 if interfaz.modo_oscuro else ft.Colors.AMBER_900,
-                                    ),
-                                    ft.Text(
-                                        "Si el archivo está abierto en Microsoft Excel, Windows bloqueará la escritura con un error de permisos.",
-                                        size=11,
-                                        color=ft.Colors.AMBER_200 if interfaz.modo_oscuro else ft.Colors.AMBER_800,
-                                    ),
-                                ],
-                                spacing=2,
-                                expand=True,
-                            ),
-                        ],
-                        spacing=10,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    ),
-                ),
+                fila_ruta,
+                fila_entorno,
+                banner_adv,
                 ft.Divider(height=1),
                 ft.Text("Opciones de sincronización:", weight=ft.FontWeight.BOLD, size=13),
-                ft.Card(
-                    elevation=1,
-                    content=ft.Container(
-                        padding=12,
-                        content=ft.Column(
-                            [
-                                ft.Row(
-                                    [
-                                        ft.Icon(ft.Icons.CLOUD_UPLOAD, color=ft.Colors.BLUE_400),
-                                        ft.Text("1. Volcar a Excel (SQLite ➔ Excel)", weight=ft.FontWeight.BOLD, size=13),
-                                    ],
-                                    spacing=8,
-                                ),
-                                ft.Text(
-                                    "Sobrescribe atómicamente la plantilla Productos.xlsx con el catálogo activo y stock actual. Los productos que no estén en la planilla quedarán inactivos en la base de datos.",
-                                    size=11,
-                                    color=colores.secundario,
-                                ),
-                                ft.Row([btn_volcar], alignment=ft.MainAxisAlignment.END),
-                            ],
-                            spacing=6,
-                        ),
-                    ),
-                ),
-                ft.Card(
-                    elevation=1,
-                    content=ft.Container(
-                        padding=12,
-                        content=ft.Column(
-                            [
-                                ft.Row(
-                                    [
-                                        ft.Icon(ft.Icons.CLOUD_DOWNLOAD, color=colores.advertencia),
-                                        ft.Text("2. Importar desde Excel (Excel ➔ SQLite)", weight=ft.FontWeight.BOLD, size=13),
-                                    ],
-                                    spacing=8,
-                                ),
-                                ft.Text(
-                                    "Lee Productos.xlsx e incorpora o actualiza nombres y stock en SQLite. Cualquier producto en la base de datos que ya no figure en la planilla se marcará automáticamente como inactivo.",
-                                    size=11,
-                                    color=colores.secundario,
-                                ),
-                                ft.Row([btn_importar], alignment=ft.MainAxisAlignment.END),
-                            ],
-                            spacing=6,
-                        ),
-                    ),
-                ),
+                card_volcar,
+                card_importar,
                 prg_barra,
                 lbl_estado,
             ],
@@ -267,20 +217,8 @@ def mostrar_dialogo_sincronizar_excel(interfaz: Any) -> None:
         ),
     )
 
-    dlg = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.SYNC, color=ft.Colors.BLUE_400),
-                ft.Text("Sincronización con Productos.xlsx", weight=ft.FontWeight.BOLD),
-            ],
-            spacing=10,
-        ),
-        content=contenido,
-        actions=[
-            interfaz.boton_dialogo("Cerrar", lambda _e: interfaz.page.pop_dialog()),
-        ],
-        actions_alignment=ft.MainAxisAlignment.END,
-    )
-
+    dlg = construir_dialogo_sincronizar_excel(interfaz, ancho_dlg, contenido)
     interfaz.page.show_dialog(dlg)
+
+
+__all__ = ["mostrar_dialogo_sincronizar_excel"]

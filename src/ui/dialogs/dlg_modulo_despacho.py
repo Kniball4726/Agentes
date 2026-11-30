@@ -12,14 +12,11 @@ from ..theme import ROJO
 from .despacho_acciones import (
     aplicar_resultado_escaneo_qr,
     construir_barra_filtros_despacho,
-    construir_estado_vacio_despacho,
     construir_kpis_despacho,
     filtrar_pedidos_despacho,
 )
 from .despacho_componentes import (
     abrir_modal_confirmar_despacho_manual,
-    construir_tarjeta_pedido_despachado,
-    construir_tarjeta_pedido_pendiente,
     es_fecha_hoy,
 )
 from .despacho_feedback import (
@@ -27,6 +24,10 @@ from .despacho_feedback import (
     actualizar_estilos_tabs,
     construir_banner_feedback,
     construir_banner_solo_lectura,
+)
+from .despacho_vista_builder import (
+    construir_dialogo_modulo_despacho,
+    construir_lista_pedidos_render,
 )
 
 _COLORES_FEEDBACK = COLORES_FEEDBACK
@@ -53,7 +54,9 @@ def construir_vista_modulo_despacho(
         "pedido_requiere_manual": None,
     }
 
-    (kpi_val_1, kpi_val_2, kpi_val_3, kpi_val_4), kpis_cards = construir_kpis_despacho(interfaz, solo_lectura)
+    (kpi_val_1, kpi_val_2, kpi_val_3, kpi_val_4), kpis_cards = construir_kpis_despacho(
+        interfaz, solo_lectura
+    )
     fila_kpis = grilla_tarjetas_responsiva(
         kpis_cards,
         interfaz=interfaz,
@@ -135,8 +138,12 @@ def construir_vista_modulo_despacho(
             return
 
         filtro = (campo_filtro.value or "").strip().lower()
-        despachados = order_store.listar_pedidos_por_estado_despacho(estados=("despachado", "entregado"), limit=300)
-        despachados_hoy = [p for p in despachados if es_fecha_hoy(p.despachado_at or p.created_at)]
+        despachados = order_store.listar_pedidos_por_estado_despacho(
+            estados=("despachado", "entregado"), limit=300
+        )
+        despachados_hoy = [
+            p for p in despachados if es_fecha_hoy(p.despachado_at or p.created_at)
+        ]
         bultos_hoy = sum(max(1, int(p.bultos or 1)) for p in despachados_hoy)
         mapa_bultos: dict[int, list[int]] = {}
 
@@ -147,10 +154,14 @@ def construir_vista_modulo_despacho(
             kpi_val_4.value = str(sum(max(1, int(p.bultos or 1)) for p in despachados))
             origen = despachados_hoy if chk_solo_hoy.value else despachados
         else:
-            pendientes = order_store.listar_pedidos_por_estado_despacho(estados=("armado",), limit=300)
+            pendientes = order_store.listar_pedidos_por_estado_despacho(
+                estados=("armado",), limit=300
+            )
             mapa_bultos = order_store.obtener_mapa_bultos_escaneados([p.id for p in pendientes])
             kpi_val_1.value = str(len(pendientes))
-            kpi_val_2.value = str(sum(1 for p in pendientes if len(mapa_bultos.get(p.id, [])) > 0))
+            kpi_val_2.value = str(
+                sum(1 for p in pendientes if len(mapa_bultos.get(p.id, [])) > 0)
+            )
             kpi_val_3.value = str(len(despachados_hoy))
             kpi_val_4.value = str(bultos_hoy)
             btn_tab_pendientes.content = f"Pendientes ({len(pendientes)})"
@@ -159,30 +170,22 @@ def construir_vista_modulo_despacho(
 
         filtrados = filtrar_pedidos_despacho(origen, filtro)
         lista_pedidos.controls.clear()
-
-        if not filtrados:
-            lista_pedidos.controls.append(
-                construir_estado_vacio_despacho(interfaz, solo_lectura=solo_lectura, vista=estado_ui["vista"])
+        lista_pedidos.controls.extend(
+            construir_lista_pedidos_render(
+                interfaz,
+                filtrados=filtrados,
+                mapa_bultos=mapa_bultos,
+                solo_lectura=solo_lectura,
+                vista=estado_ui["vista"],
+                destacado_id=estado_ui["pedido_destacado_id"],
+                on_despachar_manual=_abrir_manual,
             )
-        elif solo_lectura or estado_ui["vista"] == "despachados":
-            for p in filtrados:
-                lista_pedidos.controls.append(construir_tarjeta_pedido_despachado(interfaz, p))
-        else:
-            destacado_id = estado_ui["pedido_destacado_id"]
-            filtrados.sort(key=lambda p: (0 if p.id == destacado_id else 1, -p.id))
-            for p in filtrados:
-                lista_pedidos.controls.append(
-                    construir_tarjeta_pedido_pendiente(
-                        interfaz,
-                        p,
-                        bultos_escaneados=mapa_bultos.get(p.id, []),
-                        on_despachar_manual=_abrir_manual,
-                        destacado=(p.id == destacado_id),
-                    )
-                )
+        )
 
         if not solo_lectura:
-            actualizar_estilos_tabs(btn_tab_pendientes, btn_tab_despachados, estado_ui["vista"], interfaz)
+            actualizar_estilos_tabs(
+                btn_tab_pendientes, btn_tab_despachados, estado_ui["vista"], interfaz
+            )
         if getattr(interfaz, "page", None):
             try:
                 interfaz.page.update()
@@ -195,8 +198,14 @@ def construir_vista_modulo_despacho(
         raw = (campo_qr.value or "").strip()
         if not raw:
             return
-        usuario_nom = interfaz.usuario_actual.nombre_identificador if interfaz.usuario_actual else "Despachador"
-        res = interfaz.order_store.registrar_escaneo_bulto_despacho(codigo_qr_o_remito=raw, usuario=usuario_nom)
+        usuario_nom = (
+            interfaz.usuario_actual.nombre_identificador
+            if interfaz.usuario_actual
+            else "Despachador"
+        )
+        res = interfaz.order_store.registrar_escaneo_bulto_despacho(
+            codigo_qr_o_remito=raw, usuario=usuario_nom
+        )
         campo_qr.value = ""
         aplicar_resultado_escaneo_qr(interfaz, res, estado_ui, _fijar_feedback)
         refrescar()
@@ -208,8 +217,14 @@ def construir_vista_modulo_despacho(
     campo_qr.on_submit = _procesar_qr
     campo_filtro.on_change = refrescar
     chk_solo_hoy.on_change = refrescar
-    btn_tab_pendientes.on_click = lambda _e: (estado_ui.__setitem__("vista", "pendientes"), refrescar())
-    btn_tab_despachados.on_click = lambda _e: (estado_ui.__setitem__("vista", "despachados"), refrescar())
+    btn_tab_pendientes.on_click = lambda _e: (
+        estado_ui.__setitem__("vista", "pendientes"),
+        refrescar(),
+    )
+    btn_tab_despachados.on_click = lambda _e: (
+        estado_ui.__setitem__("vista", "despachados"),
+        refrescar(),
+    )
 
     bloques: list[ft.Control] = []
     if solo_lectura:
@@ -223,7 +238,9 @@ def construir_vista_modulo_despacho(
             height=46,
             on_click=_procesar_qr,
         )
-        bloques.append(par_accion_tarjeta(interfaz, campo_qr, btn_registrar_qr, umbral=600.0, spacing=8))
+        bloques.append(
+            par_accion_tarjeta(interfaz, campo_qr, btn_registrar_qr, umbral=600.0, spacing=8)
+        )
         bloques.append(banner_feedback)
 
     bloques.append(fila_kpis)
@@ -264,25 +281,21 @@ def mostrar_modulo_despacho(interfaz: Any, _evento: ft.Event | None = None) -> N
 
     rol = str(getattr(getattr(interfaz, "usuario_actual", None), "role", "")).strip().lower()
     es_solo_lectura = rol == "administrador"
-    titulo = (
-        "Despacho · Pedidos Despachados (Solo Lectura)"
-        if es_solo_lectura
-        else "Módulo Despacho · Control QR y Bultos"
-    )
     vista, _refrescar = construir_vista_modulo_despacho(interfaz, modo_dialogo=True)
 
     ancho_dlg = interfaz.ancho_adaptable(820) if hasattr(interfaz, "ancho_adaptable") else 820
     alto_dlg = interfaz.alto_adaptable(560) if hasattr(interfaz, "alto_adaptable") else 560
-    dlg = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.LOCAL_SHIPPING, color=ROJO),
-                ft.Text(titulo, weight=ft.FontWeight.BOLD, size=16, expand=True, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(width=ancho_dlg, height=alto_dlg, content=vista),
-        actions=[interfaz.boton_dialogo("Cerrar", lambda _e: interfaz.page.pop_dialog())],
+    dlg = construir_dialogo_modulo_despacho(
+        interfaz,
+        vista_contenido=vista,
+        es_solo_lectura=es_solo_lectura,
+        ancho_dlg=ancho_dlg,
+        alto_dlg=alto_dlg,
     )
     interfaz.page.show_dialog(dlg)
+
+
+__all__ = [
+    "construir_vista_modulo_despacho",
+    "mostrar_modulo_despacho",
+]
