@@ -7,12 +7,16 @@ from typing import Any
 import flet as ft
 
 from ...app_config import guardar_correo_cierre, obtener_correo_cierre_guardado
-from ...design import par_accion_tarjeta
 from ...theme import ROJO
 from .cierre_operario_exec import (
     ejecutar_tarea_cierre_operario,
     poblar_historial_cierres,
     poblar_items_pendientes,
+)
+from .cierre_operario_views import (
+    construir_cabecera_resumen_cierre,
+    construir_dialogo_cierre_operario,
+    construir_vistas_tab_cierre_operario,
 )
 
 
@@ -106,25 +110,6 @@ def mostrar_dialogo_cierre_jornada(interfaz: Any) -> None:
         interfaz.sincronizar_sesiones(aviso_colaborativo=f"✅ {usr_nom} realizó el Cierre de Jornada #{cierre_id} ({resumen_p})")
         interfaz.notificar(mensaje_exito)
 
-    col_resumen_cierre = ft.Column(
-        [
-            ft.Text(
-                f"{len(pedidos_pendientes)} Pedidos Acumulados" if pedidos_pendientes else "Sin pedidos acumulados",
-                weight=ft.FontWeight.BOLD,
-                size=13,
-                color=ft.Colors.WHITE if pedidos_pendientes else interfaz.texto,
-            ),
-            ft.Text(
-                f"Total de {total_articulos_pendientes} unidades descontadas listas para cerrar jornada."
-                if pedidos_pendientes
-                else "Todos los pedidos anteriores están cerrados.",
-                size=11,
-                color=ft.Colors.WHITE_70 if pedidos_pendientes else interfaz.secundario,
-            ),
-        ],
-        spacing=2,
-        expand=True,
-    )
     btn_cierre_jornada = ft.Button(
         "Cerrar Jornada e Imprimir",
         icon=ft.Icons.LOCK,
@@ -133,41 +118,26 @@ def mostrar_dialogo_cierre_jornada(interfaz: Any) -> None:
         disabled=not bool(pedidos_pendientes),
         on_click=ejecutar_cierre,
     )
-
-    vista_pendientes = ft.Container(
-        content=ft.Column(
-            [
-                ft.Container(
-                    bgcolor=ROJO if pedidos_pendientes else (ft.Colors.BLUE_GREY_900 if interfaz.modo_oscuro else ft.Colors.BLUE_GREY_100),
-                    border_radius=8,
-                    padding=10,
-                    content=par_accion_tarjeta(interfaz, col_resumen_cierre, btn_cierre_jornada, umbral=560.0, spacing=10),
-                ),
-                correo_cierre_input,
-                ft.Text("Pedidos incluidos en este cierre:", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
-                ft.Container(content=items_pendientes, expand=True),
-            ],
-            spacing=10,
-            expand=True,
-        ),
-        expand=True,
-        visible=True,
+    cabecera_resumen = construir_cabecera_resumen_cierre(
+        interfaz,
+        pedidos_pendientes=pedidos_pendientes,
+        total_articulos=total_articulos_pendientes,
+        btn_cierre=btn_cierre_jornada,
+    )
+    vista_pendientes, vista_historial = construir_vistas_tab_cierre_operario(
+        interfaz,
+        cabecera_resumen=cabecera_resumen,
+        correo_cierre_input=correo_cierre_input,
+        items_pendientes=items_pendientes,
+        lista_cierres=lista_cierres,
     )
 
-    vista_historial = ft.Container(
-        content=ft.Column(
-            [
-                ft.Text("Cierres de jornada anteriores (puedes reimprimir cualquier cierre):", size=12, color=interfaz.secundario),
-                ft.Container(content=lista_cierres, expand=True),
-            ],
-            spacing=8,
-            expand=True,
-        ),
-        expand=True,
-        visible=False,
+    boton_tab_pendientes = ft.Button(
+        f"Pendientes ({len(pedidos_pendientes)})",
+        icon=ft.Icons.PENDING_ACTIONS,
+        bgcolor=ROJO,
+        color=ft.Colors.WHITE,
     )
-
-    boton_tab_pendientes = ft.Button(f"Pendientes ({len(pedidos_pendientes)})", icon=ft.Icons.PENDING_ACTIONS, bgcolor=ROJO, color=ft.Colors.WHITE)
     boton_tab_historial = ft.Button(
         f"Historial de Cierres ({len(cierres_anteriores)})",
         icon=ft.Icons.HISTORY,
@@ -189,13 +159,21 @@ def mostrar_dialogo_cierre_jornada(interfaz: Any) -> None:
     boton_tab_pendientes.on_click = lambda _e: switch_tab(0)
     boton_tab_historial.on_click = lambda _e: switch_tab(1)
 
-    cuerpo_cierre = ft.Column([ft.Row([boton_tab_pendientes, boton_tab_historial], spacing=10), vista_pendientes, vista_historial], spacing=12, expand=True)
+    cuerpo_cierre = ft.Column(
+        [
+            ft.Row([boton_tab_pendientes, boton_tab_historial], spacing=10),
+            vista_pendientes,
+            vista_historial,
+        ],
+        spacing=12,
+        expand=True,
+    )
     ancho_dlg = interfaz.ancho_adaptable(720) if hasattr(interfaz, "ancho_adaptable") else 720
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row([ft.Icon(ft.Icons.TASK_ALT, color=ROJO), ft.Text("Cierre de Jornada de Pedidos", weight=ft.FontWeight.BOLD)], spacing=8),
-        content=ft.Container(width=ancho_dlg, height=520, content=cuerpo_cierre),
-        actions=[interfaz.boton_dialogo("Cerrar", lambda _e: interfaz.page.pop_dialog())],
+    dialogo = construir_dialogo_cierre_operario(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        cuerpo_cierre=cuerpo_cierre,
+        on_cerrar=lambda _e: interfaz.page.pop_dialog(),
     )
     interfaz.page.show_dialog(dialogo)
 

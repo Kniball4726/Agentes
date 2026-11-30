@@ -139,3 +139,49 @@ def sincronizar_estado_boton_cierre(
         btn_confirmar.disabled = True
 
     interfaz.page.update()
+
+
+def construir_dialogo_cierre_mercado(
+    interfaz: Any,
+    *,
+    ancho_dlg: int,
+    tabs: ft.Tabs,
+    btn_confirmar: ft.Button,
+    on_cancelar: Callable[[Any], None],
+) -> ft.AlertDialog:
+    """Construye el diálogo modal completo de Cierre de Mercado (ML y Full)."""
+    return ft.AlertDialog(
+        modal=True,
+        title=ft.Row(
+            [
+                ft.Icon(ft.Icons.FACT_CHECK, color=ROJO, size=24),
+                ft.Text(
+                    "Cierre de Mercado · Descuento Individual",
+                    size=16,
+                    weight=ft.FontWeight.BOLD,
+                    expand=True,
+                    max_lines=2,
+                    overflow=ft.TextOverflow.ELLIPSIS,
+                ),
+            ],
+            spacing=8,
+        ),
+        content=ft.Container(
+            width=ancho_dlg,
+            content=tabs,
+        ),
+        actions=[
+            btn_confirmar,
+            interfaz.boton_dialogo("Cancelar", on_cancelar),
+        ],
+    )
+
+
+__all__ = [
+    "construir_vista_canal",
+    "construir_vista_historial",
+    "construir_tabs_cierre",
+    "sincronizar_estado_boton_cierre",
+    "construir_dialogo_cierre_mercado",
+]
+

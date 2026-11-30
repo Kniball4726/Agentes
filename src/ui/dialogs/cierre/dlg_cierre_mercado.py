@@ -14,6 +14,7 @@ from .cierre_mercado_cards import (
 )
 from .cierre_mercado_exec import ejecutar_tarea_cierre_mercado
 from .cierre_mercado_views import (
+    construir_dialogo_cierre_mercado,
     construir_tabs_cierre,
     construir_vista_canal,
     construir_vista_historial,
@@ -220,30 +221,12 @@ def mostrar_dialogo_cierre_mercado(interfaz: Any, tab_inicial: int = 0) -> None:
         if hasattr(interfaz, "ancho_adaptable")
         else (340 if es_movil else 650)
     )
-    dialogo = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.FACT_CHECK, color=ROJO, size=24),
-                ft.Text(
-                    "Cierre de Mercado · Descuento Individual",
-                    size=16,
-                    weight=ft.FontWeight.BOLD,
-                    expand=True,
-                    max_lines=2,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                ),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(
-            width=ancho_dlg,
-            content=tabs,
-        ),
-        actions=[
-            btn_confirmar,
-            interfaz.boton_dialogo("Cancelar", lambda _e: interfaz.page.pop_dialog()),
-        ],
+    dialogo = construir_dialogo_cierre_mercado(
+        interfaz,
+        ancho_dlg=ancho_dlg,
+        tabs=tabs,
+        btn_confirmar=btn_confirmar,
+        on_cancelar=lambda _e: interfaz.page.pop_dialog(),
     )
 
     _recargar_ml()
@@ -251,3 +234,7 @@ def mostrar_dialogo_cierre_mercado(interfaz: Any, tab_inicial: int = 0) -> None:
     _recargar_historial()
     _sync_estado_boton()
     interfaz.page.show_dialog(dialogo)
+
+
+__all__ = ["mostrar_dialogo_cierre_mercado"]
+
