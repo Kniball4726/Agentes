@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Callable
 
 import flet as ft
@@ -193,10 +194,73 @@ def construir_selector_planes_full(
     )
 
 
+def resolver_nota_unica_full(order_store: Any, nota_base: str) -> str:
+    """Genera una nota de pedido única para el lote descontado de Mercado Full."""
+    if not order_store.existe_nota_pedido(nota_base):
+        return nota_base
+    sufijo = datetime.now().strftime("%H%M%S")
+    candidato = f"{nota_base}_{sufijo}"
+    indice = 1
+    while order_store.existe_nota_pedido(candidato):
+        candidato = f"{nota_base}_{sufijo}_{indice}"
+        indice += 1
+    return candidato
+
+
+def construir_controles_cierre_full(
+    texto_btn: str,
+    *,
+    es_final: bool,
+    color_sec: str,
+) -> tuple[ft.Text, ft.Text, ft.ListView, ft.Button]:
+    """Construye las etiquetas de resumen, aviso, lista de ítems y botón de confirmación."""
+    lbl_resumen = ft.Text("", size=12, weight=ft.FontWeight.W_600)
+    lbl_aviso = ft.Text("", size=11, color=color_sec)
+    lista_items = ft.ListView(spacing=4, height=220)
+    btn_confirmar = ft.Button(
+        texto_btn,
+        icon=ft.Icons.FACT_CHECK if es_final else ft.Icons.SAVE,
+        bgcolor=ROJO if es_final else ft.Colors.BLUE_700,
+        color=ft.Colors.WHITE,
+        disabled=True,
+    )
+    return lbl_resumen, lbl_aviso, lista_items, btn_confirmar
+
+
+def poblar_items_cierre_full(
+    items: list[dict[str, Any]],
+    lista_items: ft.ListView,
+    *,
+    es_oscuro: bool,
+    color_sec: str,
+) -> None:
+    """Puebla el ListView con las filas de ítems del plan de Mercado Full."""
+    for it in items:
+        cod = it["codigo"]
+        descr = it["descripcion"]
+        sol = int(it["cantidad_solicitada"])
+        pck = int(it["cantidad_pickeada"])
+        des_it = int(it.get("cantidad_descontada", 0))
+        lista_items.controls.append(
+            construir_fila_item_cierre_full(
+                cod,
+                descr,
+                sol,
+                pck,
+                des_it,
+                es_oscuro=es_oscuro,
+                color_sec=color_sec,
+            )
+        )
+
+
 __all__ = [
     "calcular_estado_aviso_cierre_full",
+    "construir_controles_cierre_full",
     "construir_dialogo_cierre_full",
     "construir_fila_item_cierre_full",
     "construir_selector_planes_full",
     "construir_tarjeta_resumen_cierre_full",
+    "poblar_items_cierre_full",
+    "resolver_nota_unica_full",
 ]

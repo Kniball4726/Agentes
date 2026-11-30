@@ -9,7 +9,10 @@ import flet as ft
 
 from src.ui.dialogs.cierre.cierre_full_views import (
     calcular_estado_aviso_cierre_full,
+    construir_controles_cierre_full,
     construir_selector_planes_full,
+    poblar_items_cierre_full,
+    resolver_nota_unica_full,
 )
 from src.ui.dialogs.dlg_movimientos_rapidos import MotivoIngresoRapido, MotivoSalidaRapida
 from src.ui.dialogs.movimientos_rapidos_cards import (
@@ -87,6 +90,70 @@ class TestCierreFullViews(unittest.TestCase):
         self.assertIsInstance(dd, ft.Dropdown)
         self.assertEqual(dd.value, "2")
         self.assertEqual(len(dd.options), 2)
+
+    def test_resolver_nota_unica_full(self):
+        order_store = MagicMock()
+        order_store.existe_nota_pedido.return_value = False
+        self.assertEqual(resolver_nota_unica_full(order_store, "FULL_PLAN_1"), "FULL_PLAN_1")
+
+        # Con colisión simple
+        order_store.existe_nota_pedido.side_effect = [True, False]
+        candidato = resolver_nota_unica_full(order_store, "FULL_PLAN_1")
+        self.assertTrue(candidato.startswith("FULL_PLAN_1_"))
+
+        # Con colisión múltiple
+        order_store.existe_nota_pedido.side_effect = [True, True, False]
+        candidato_multi = resolver_nota_unica_full(order_store, "FULL_PLAN_1")
+        self.assertTrue(candidato_multi.endswith("_1"))
+
+    def test_construir_controles_cierre_full(self):
+        resumen, aviso, lista, btn = construir_controles_cierre_full(
+            "✔ Confirmar Cierre Final",
+            es_final=True,
+            color_sec="#999999",
+        )
+        self.assertIsInstance(resumen, ft.Text)
+        self.assertIsInstance(aviso, ft.Text)
+        self.assertIsInstance(lista, ft.ListView)
+        self.assertEqual(lista.height, 220)
+        self.assertIsInstance(btn, ft.Button)
+        self.assertTrue(btn.disabled)
+        self.assertEqual(btn.content, "✔ Confirmar Cierre Final")
+
+        # Modo parcial
+        _, _, _, btn_parcial = construir_controles_cierre_full(
+            "📅 Confirmar Cierre Parcial",
+            es_final=False,
+            color_sec="#999999",
+        )
+        self.assertEqual(btn_parcial.bgcolor, ft.Colors.BLUE_700)
+
+    def test_poblar_items_cierre_full(self):
+        items = [
+            {
+                "codigo": "SKU1",
+                "descripcion": "Producto 1",
+                "cantidad_solicitada": 10,
+                "cantidad_pickeada": 8,
+                "cantidad_descontada": 3,
+            },
+            {
+                "codigo": "SKU2",
+                "descripcion": "Producto 2",
+                "cantidad_solicitada": 5,
+                "cantidad_pickeada": 5,
+                "cantidad_descontada": 0,
+            },
+        ]
+        lista = ft.ListView()
+        poblar_items_cierre_full(
+            items,
+            lista,
+            es_oscuro=True,
+            color_sec="#888888",
+        )
+        self.assertEqual(len(lista.controls), 2)
+        self.assertIsInstance(lista.controls[0], ft.Container)
 
 
 class TestMovimientosRapidosViews(unittest.TestCase):

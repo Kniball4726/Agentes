@@ -7,28 +7,20 @@ from typing import Any
 
 import flet as ft
 
-from ...theme import ROJO, SECUNDARIO_CLARO, SECUNDARIO_OSCURO
+from ...theme import SECUNDARIO_CLARO, SECUNDARIO_OSCURO
 from .cierre_full_views import (
     calcular_estado_aviso_cierre_full,
+    construir_controles_cierre_full,
     construir_dialogo_cierre_full,
-    construir_fila_item_cierre_full,
     construir_selector_planes_full,
     construir_tarjeta_resumen_cierre_full,
+    poblar_items_cierre_full,
+    resolver_nota_unica_full,
 )
 from .hoja_ruta import _get_stock_manager_cls
 
-
-def _resolver_nota_unica(order_store: Any, nota_base: str) -> str:
-    """Genera una nota de pedido única para el lote descontado de Mercado Full."""
-    if not order_store.existe_nota_pedido(nota_base):
-        return nota_base
-    sufijo = datetime.now().strftime("%H%M%S")
-    candidato = f"{nota_base}_{sufijo}"
-    indice = 1
-    while order_store.existe_nota_pedido(candidato):
-        candidato = f"{nota_base}_{sufijo}_{indice}"
-        indice += 1
-    return candidato
+# Compatibilidad interna
+_resolver_nota_unica = resolver_nota_unica_full
 
 
 def procesar_cierre_plan_full_sync(
@@ -184,17 +176,11 @@ def _mostrar_dialogo_cierre_plan_full(interfaz: Any, *, es_final: bool) -> None:
         preseleccionado = planes[0]["id"]
     plan_actual_id = [preseleccionado]
 
-    lbl_resumen = ft.Text("", size=12, weight=ft.FontWeight.W_600)
-    lbl_aviso = ft.Text("", size=11, color=color_sec)
-    lista_items = ft.ListView(spacing=4, height=220)
-
     texto_btn = "✔ Confirmar Cierre Final" if es_final else "📅 Confirmar Cierre Parcial"
-    btn_confirmar = ft.Button(
+    lbl_resumen, lbl_aviso, lista_items, btn_confirmar = construir_controles_cierre_full(
         texto_btn,
-        icon=ft.Icons.FACT_CHECK if es_final else ft.Icons.SAVE,
-        bgcolor=ROJO if es_final else ft.Colors.BLUE_700,
-        color=ft.Colors.WHITE,
-        disabled=True,
+        es_final=es_final,
+        color_sec=color_sec,
     )
 
     def al_seleccionar_plan(e: Any) -> None:
@@ -239,23 +225,12 @@ def _mostrar_dialogo_cierre_plan_full(interfaz: Any, *, es_final: bool) -> None:
         btn_confirmar.content = btn_content
 
         items = interfaz.order_store.obtener_items_plan_full(pid)
-        for it in items:
-            cod = it["codigo"]
-            descr = it["descripcion"]
-            sol = int(it["cantidad_solicitada"])
-            pck = int(it["cantidad_pickeada"])
-            des_it = int(it.get("cantidad_descontada", 0))
-            lista_items.controls.append(
-                construir_fila_item_cierre_full(
-                    cod,
-                    descr,
-                    sol,
-                    pck,
-                    des_it,
-                    es_oscuro=es_oscuro,
-                    color_sec=color_sec,
-                )
-            )
+        poblar_items_cierre_full(
+            items,
+            lista_items,
+            es_oscuro=es_oscuro,
+            color_sec=color_sec,
+        )
         interfaz.page.update()
 
     async def al_confirmar(_e: ft.Event) -> None:
