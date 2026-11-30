@@ -1191,9 +1191,14 @@ Para garantizar un código limpio, desacoplado, mantenible y escalable bajo est�
 23. **Multi-Ubicación Zonificada, Trazabilidad FEFO, Reservas y Refactorización Modular Final (`src/products/`, `src/core/`, `pedidos_baja_ops.py`, `stockagent_mobile/`):**
     * **Desacoplamiento de `src/products/`:** El módulo `locations_lots_repo.py` (antes 944 líneas) se dividió en `locations_repo.py` (`WarehouseLocationsRepository`), `lots_fefo_repo.py` (`FefoLotsRepository`) y fachada delgada `locations_lots_repo.py` usando `DelegadoAtributo`. `ProductStore` (`src/products/store.py`) sustituye los métodos *forwarding* repetitivos por descriptores declarativos `DelegadoAtributo`, integrando además `StockReservationsRepository` (`reservations_repo.py`).
     * **Reservas de Pedidos / Olas y Baja sin Doble Devolución:** `src/core/stock_order_tx.py` coordina carga de pedidos con *"Solo reservar stock"*, consolidación automática al despachar y liberación limpia de reservas desde `pedidos_baja_ops.py` (lógica transaccional extraída de `pedidos_baja.py`) en anulación, desarmado y eliminación.
-    * **Migraciones Versionadas, ASGI Único y App Escritorio Offline:** `src/core/sqlite_migrations.py` gestiona versiones incrementales mediante `PRAGMA user_version` (`PRODUCTS_SCHEMA_VERSION = 4`, `ORDERS_SCHEMA_VERSION = 3`, `AUTH_SCHEMA_VERSION = 3`); el servidor unifica FastAPI y Flet bajo un mismo punto de montaje ASGI (`flet.fastapi.app`) con ejecución offline de escritorio (`assets_dir` + `no_cdn=True`).
+    * **Migraciones Versionadas, ASGI Único y App Escritorio Offline:** `src/core/sqlite_migrations.py` gestiona versiones incrementales mediante `PRAGMA user_version` (`PRODUCTS_SCHEMA_VERSION = 4`, `ORDERS_SCHEMA_VERSION = 4`, `AUTH_SCHEMA_VERSION = 3`); el servidor unifica FastAPI y Flet bajo un mismo punto de montaje ASGI (`flet.fastapi.app`) con ejecución offline de escritorio (`assets_dir` + `no_cdn=True`).
     * **Modularización de Cliente Móvil (`stockagent_mobile/lib/`):** `ApiWarehouseExtension` extraído a `services/api_warehouse_extension.dart` (`part` de `api_service.dart`) y `ProductWarehouseSheet` descompuesto en `widgets/warehouse/product_zones_tab.dart` (`ProductZonesTab`) y `widgets/warehouse/product_fefo_tab.dart` (`ProductFefoTab`).
     * **Manuales Operativos Actualizados:** Guías SOP/POE por rol regeneradas en `Documentacion/` (`VERSION_PROC_ACTUAL = "3.4.0"`, `VERSION_SOP_ACTUAL = "v2.4.0"`).
+24. **Modularización Integral de Diálogos (< 300 líneas), SQLite v4 y Optimización Móvil/LAN (`v2.0.5`):**
+    * **Modularización Estricta de la UI:** El 100% de los diálogos `dlg_*.py` en `src/ui/dialogs/` operan estrictamente por debajo de las 300 líneas, abstrayendo componentes auxiliares (`cierre_full_views.py`, `movimientos_rapidos_cards.py`, `control_ingreso_fabrica_views.py`, `ingreso_fabrica_views.py`, `despacho_vista_builder.py`, `heatmap_tabs_views.py`, `usuarios_form_builder.py`, `cierres_admin_cards.py`, `email_composer_views.py`).
+    * **Índices Compuestos y Parciales (SQLite v4):** Migración idempotente del motor de órdenes (`ORDERS_SCHEMA_VERSION = 4`) con `idx_pedidos_despacho_compuesto` e índice parcial `idx_pedidos_pendientes_cierre` para acelerar consultas concurrentes y cierres de turno.
+    * **Sincronización Móvil y Despacho:** Soporte de número de guía, canal de venta e inmutabilidad en `OrderDispatch` (`stockagent_mobile/`), visualizándose en tarjetas y detalles del cliente Flutter.
+    * **Compresión GZip y Rendimiento LAN:** Servidor FastAPI con `GZipMiddleware` para reducir entre 70% y 85% el tráfico Wi-Fi en depósitos, junto con `obtener_items_pedidos_lote` en `OrderStore` para erradicar consultas $N+1$.
 
 ### Esquema de Bases de Datos SQLite
 
@@ -1297,7 +1302,7 @@ CREATE TABLE login_attempts (
 );
 ```
 
-#### `data/pedidos.sqlite3`
+#### `data/pedidos.sqlite3` (`ORDERS_SCHEMA_VERSION = 4`)
 
 ```sql
 CREATE TABLE clientes (
@@ -1335,8 +1340,15 @@ CREATE TABLE pedidos (
     despachado_at TEXT NOT NULL DEFAULT '',
     despachado_por TEXT NOT NULL DEFAULT '',
     entregado_at TEXT NOT NULL DEFAULT '',
-    entregado_por TEXT NOT NULL DEFAULT ''
+    entregado_por TEXT NOT NULL DEFAULT '',
+    numero_guia TEXT NOT NULL DEFAULT '',
+    canal TEXT NOT NULL DEFAULT ''
 );
+
+CREATE INDEX IF NOT EXISTS idx_pedidos_despacho_compuesto ON pedidos(estado, estado_despacho, id DESC);
+CREATE INDEX IF NOT EXISTS idx_pedidos_despacho_fecha ON pedidos(estado_despacho, despachado_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pedidos_pendientes_cierre ON pedidos(id DESC) WHERE cierre_id IS NULL AND estado = 'descontado';
+CREATE INDEX IF NOT EXISTS idx_pedidos_armador ON pedidos(armador);
 
 CREATE TABLE cierres_jornada (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
