@@ -8,8 +8,10 @@ from typing import Any
 import flet as ft
 
 from .control_ingreso_fabrica_views import (
+    construir_controles_estado_control_fabrica,
     construir_dialogo_control_fabrica,
     construir_fila_lector,
+    construir_selector_planes_fabrica,
     formatear_etiqueta_cierre_parcial,
     formatear_progreso_remito,
 )
@@ -50,23 +52,16 @@ class _ControlIngresoFabricaController:
         candidatos = planes_activos + planes_pendientes
         self.plan_actual_id: int | None = candidatos[0]["id"] if candidatos else None
 
-        self.lbl_plan_titulo = ft.Text(
-            "Control de Recepción de Fábrica",
-            size=15,
-            weight=ft.FontWeight.BOLD,
-            color=interfaz.texto,
-        )
-        self.lbl_progreso_txt = ft.Text(
-            "0.0% (0 / 0 un.)",
-            size=13,
-            weight=ft.FontWeight.BOLD,
-            color=ft.Colors.GREEN_400,
-        )
-        self.barra_progreso = ft.ProgressBar(
-            value=0.0,
-            color=ft.Colors.GREEN_600,
-            bgcolor=ft.Colors.GREY_300,
-            height=10,
+        (
+            self.lbl_plan_titulo,
+            self.lbl_progreso_txt,
+            self.barra_progreso,
+            self.btn_cierre_parcial,
+            self.btn_confirmar_stock,
+        ) = construir_controles_estado_control_fabrica(
+            interfaz,
+            on_cierre_parcial=self.al_cierre_parcial,
+            on_confirmar=self.al_confirmar_ingreso_stock,
         )
         self.banner_feedback = construir_banner_escaneo_inicial(
             "Escanee cada bulto o producto recibido para verificarlo contra el remito.",
@@ -87,34 +82,9 @@ class _ControlIngresoFabricaController:
             on_submit=self.procesar_escaneo,
         )
         self.lista_items = ft.ListView(expand=True, spacing=4, height=250)
-        self.btn_cierre_parcial = ft.Button(
-            "📅 Cierre Parcial del Día",
-            icon=ft.Icons.SAVE,
-            bgcolor=ft.Colors.AMBER_800,
-            color=ft.Colors.WHITE,
-            disabled=True,
-            on_click=self.al_cierre_parcial,
-        )
-        self.btn_confirmar_stock = ft.Button(
-            "✔ Finalizar Cierre Definitivo",
-            icon=ft.Icons.CHECK_CIRCLE,
-            bgcolor=ft.Colors.GREEN_700,
-            color=ft.Colors.WHITE,
-            disabled=True,
-            on_click=self.al_confirmar_ingreso_stock,
-        )
-        self.selector_planes_fabrica = ft.Dropdown(
-            label="Remito de Fábrica a Controlar",
-            options=[
-                ft.dropdown.Option(
-                    key=str(p["id"]),
-                    text=f"#{p['id']} - {p['nombre_remito']} ({p['porcentaje']}%)",
-                )
-                for p in candidatos
-            ],
-            value=str(self.plan_actual_id) if self.plan_actual_id else None,
-            dense=True,
-            expand=True,
+        self.selector_planes_fabrica = construir_selector_planes_fabrica(
+            candidatos,
+            self.plan_actual_id,
             on_select=self._al_cambiar_plan_dropdown,
         )
         self.actualizar_vista_plan()

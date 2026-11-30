@@ -147,8 +147,82 @@ def construir_dialogo_admin(
     )
 
 
+def construir_inputs_escaner_fabrica(
+    interfaz: Any,
+    on_submit: Callable[[], None],
+    on_confirmar: Callable[[Any], None],
+) -> tuple[ft.TextField, ft.TextField, ft.Text, ft.ListView, ft.Text, ft.Button]:
+    """Construye los controles de captura de SKU, cantidad por lectura, lista y resumen."""
+    input_codigo = ft.TextField(
+        label="Escanear código de barras o SKU (Pistola lectora)",
+        hint_text="Pasa la pistola lectora o escribe el código y presiona Enter...",
+        prefix_icon=ft.Icons.BARCODE_READER,
+        autofocus=True,
+        expand=True,
+        dense=True,
+        on_submit=lambda _e: on_submit(),
+    )
+    input_cant = ft.TextField(
+        value="12",
+        width=60,
+        dense=True,
+        text_align=ft.TextAlign.CENTER,
+        keyboard_type=ft.KeyboardType.NUMBER,
+    )
+    texto_feedback = ft.Text(
+        "Listo para recibir mercadería. Escanea los productos o bultos de fábrica.",
+        size=11,
+        color=interfaz.secundario,
+    )
+    lista_escaneo_view = ft.ListView(expand=True, spacing=4, height=220)
+    resumen_escaneo_texto = ft.Text(
+        "0 productos escaneados (0 unidades a ingresar)",
+        size=12,
+        weight=ft.FontWeight.BOLD,
+        color=interfaz.secundario,
+    )
+    btn_confirmar_escaner = ft.Button(
+        "Confirmar Ingreso a Depósito",
+        icon=ft.Icons.CHECK_CIRCLE,
+        bgcolor=ROJO,
+        color=ft.Colors.WHITE,
+        disabled=True,
+        on_click=on_confirmar,
+    )
+    return (
+        input_codigo,
+        input_cant,
+        texto_feedback,
+        lista_escaneo_view,
+        resumen_escaneo_texto,
+        btn_confirmar_escaner,
+    )
+
+
+def construir_pestanas_admin_fabrica(
+    interfaz: Any,
+    on_cambiar_modo: Callable[[str], None],
+) -> tuple[ft.Button, ft.Button]:
+    """Construye los botones de pestaña para alternar entre escáner y archivo."""
+    btn_tab_escaner = ft.Button(
+        "Escáner / Carga rápida",
+        icon=ft.Icons.QR_CODE_SCANNER,
+        on_click=lambda _e: on_cambiar_modo("escaner"),
+        style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ROJO),
+    )
+    btn_tab_archivo = ft.Button(
+        "Por archivo (Fabrica)",
+        icon=ft.Icons.FOLDER_OPEN,
+        on_click=lambda _e: on_cambiar_modo("archivo"),
+        style=ft.ButtonStyle(color=interfaz.secundario, bgcolor=ft.Colors.TRANSPARENT),
+    )
+    return btn_tab_escaner, btn_tab_archivo
+
+
 __all__ = [
-    "construir_vista_escaner",
-    "construir_dialogo_operador",
     "construir_dialogo_admin",
+    "construir_dialogo_operador",
+    "construir_inputs_escaner_fabrica",
+    "construir_pestanas_admin_fabrica",
+    "construir_vista_escaner",
 ]

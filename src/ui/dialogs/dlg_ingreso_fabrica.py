@@ -22,6 +22,8 @@ from .ingreso_fabrica_scanner import (
 from .ingreso_fabrica_views import (
     construir_dialogo_admin,
     construir_dialogo_operador,
+    construir_inputs_escaner_fabrica,
+    construir_pestanas_admin_fabrica,
     construir_vista_escaner,
 )
 
@@ -50,41 +52,17 @@ class _IngresoFabricaController:
         )
         self.items_escaneados: dict[str, int] = {}
 
-        self.input_codigo = ft.TextField(
-            label="Escanear código de barras o SKU (Pistola lectora)",
-            hint_text="Pasa la pistola lectora o escribe el código y presiona Enter...",
-            prefix_icon=ft.Icons.BARCODE_READER,
-            autofocus=True,
-            expand=True,
-            dense=True,
-            on_submit=lambda _e: self.procesar_lectura_codigo(),
-        )
-        self.input_cant = ft.TextField(
-            value="12",
-            width=60,
-            dense=True,
-            text_align=ft.TextAlign.CENTER,
-            keyboard_type=ft.KeyboardType.NUMBER,
-        )
-        self.texto_feedback = ft.Text(
-            "Listo para recibir mercadería. Escanea los productos o bultos de fábrica.",
-            size=11,
-            color=interfaz.secundario,
-        )
-        self.lista_escaneo_view = ft.ListView(expand=True, spacing=4, height=220)
-        self.resumen_escaneo_texto = ft.Text(
-            "0 productos escaneados (0 unidades a ingresar)",
-            size=12,
-            weight=ft.FontWeight.BOLD,
-            color=interfaz.secundario,
-        )
-        self.btn_confirmar_escaner = ft.Button(
-            "Confirmar Ingreso a Depósito",
-            icon=ft.Icons.CHECK_CIRCLE,
-            bgcolor=ROJO,
-            color=ft.Colors.WHITE,
-            disabled=True,
-            on_click=lambda _e: self.guardar_escaner(_e, sobrescribir=False),
+        (
+            self.input_codigo,
+            self.input_cant,
+            self.texto_feedback,
+            self.lista_escaneo_view,
+            self.resumen_escaneo_texto,
+            self.btn_confirmar_escaner,
+        ) = construir_inputs_escaner_fabrica(
+            interfaz,
+            on_submit=self.procesar_lectura_codigo,
+            on_confirmar=lambda _e: self.guardar_escaner(_e, sobrescribir=False),
         )
         self.vista_escaner = self._construir_vista_escaner()
         self.refrescar_vista_escaner()
@@ -246,17 +224,8 @@ class _IngresoFabricaController:
             )
             self.interfaz.page.update()
 
-        btn_tab_escaner = ft.Button(
-            "Escáner / Carga rápida",
-            icon=ft.Icons.QR_CODE_SCANNER,
-            on_click=lambda _e: cambiar_pestana("escaner"),
-            style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ROJO),
-        )
-        btn_tab_archivo = ft.Button(
-            "Por archivo (Fabrica)",
-            icon=ft.Icons.FOLDER_OPEN,
-            on_click=lambda _e: cambiar_pestana("archivo"),
-            style=ft.ButtonStyle(color=self.interfaz.secundario, bgcolor=ft.Colors.TRANSPARENT),
+        btn_tab_escaner, btn_tab_archivo = construir_pestanas_admin_fabrica(
+            self.interfaz, on_cambiar_modo=cambiar_pestana
         )
 
         def aplicar_segun_modo(e: ft.Event) -> None:

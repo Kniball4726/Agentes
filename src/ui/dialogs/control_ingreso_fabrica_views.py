@@ -103,9 +103,76 @@ def construir_dialogo_control_fabrica(
     )
 
 
+def construir_selector_planes_fabrica(
+    candidatos: list[dict[str, Any]],
+    plan_actual_id: int | None,
+    on_select: Callable[[Any], None],
+) -> ft.Dropdown:
+    """Construye el dropdown selector de planes de remito de fábrica."""
+    return ft.Dropdown(
+        label="Remito de Fábrica a Controlar",
+        options=[
+            ft.dropdown.Option(
+                key=str(p["id"]),
+                text=f"#{p['id']} - {p['nombre_remito']} ({p.get('porcentaje', 0.0)}%)",
+            )
+            for p in candidatos
+        ],
+        value=str(plan_actual_id) if plan_actual_id else None,
+        dense=True,
+        expand=True,
+        on_select=on_select,
+    )
+
+
+def construir_controles_estado_control_fabrica(
+    interfaz: Any,
+    on_cierre_parcial: Callable[[Any], None],
+    on_confirmar: Callable[[Any], None],
+) -> tuple[ft.Text, ft.Text, ft.ProgressBar, ft.Button, ft.Button]:
+    """Construye las etiquetas de avance, barra de progreso y botones de cierre."""
+    lbl_plan_titulo = ft.Text(
+        "Control de Recepción de Fábrica",
+        size=15,
+        weight=ft.FontWeight.BOLD,
+        color=interfaz.texto,
+    )
+    lbl_progreso_txt = ft.Text(
+        "0.0% (0 / 0 un.)",
+        size=13,
+        weight=ft.FontWeight.BOLD,
+        color=ft.Colors.GREEN_400,
+    )
+    barra_progreso = ft.ProgressBar(
+        value=0.0,
+        color=ft.Colors.GREEN_600,
+        bgcolor=ft.Colors.GREY_300,
+        height=10,
+    )
+    btn_cierre_parcial = ft.Button(
+        "📅 Cierre Parcial del Día",
+        icon=ft.Icons.SAVE,
+        bgcolor=ft.Colors.AMBER_800,
+        color=ft.Colors.WHITE,
+        disabled=True,
+        on_click=on_cierre_parcial,
+    )
+    btn_confirmar_stock = ft.Button(
+        "✔ Finalizar Cierre Definitivo",
+        icon=ft.Icons.CHECK_CIRCLE,
+        bgcolor=ft.Colors.GREEN_700,
+        color=ft.Colors.WHITE,
+        disabled=True,
+        on_click=on_confirmar,
+    )
+    return lbl_plan_titulo, lbl_progreso_txt, barra_progreso, btn_cierre_parcial, btn_confirmar_stock
+
+
 __all__ = [
-    "formatear_progreso_remito",
-    "formatear_etiqueta_cierre_parcial",
-    "construir_fila_lector",
+    "construir_controles_estado_control_fabrica",
     "construir_dialogo_control_fabrica",
+    "construir_fila_lector",
+    "construir_selector_planes_fabrica",
+    "formatear_etiqueta_cierre_parcial",
+    "formatear_progreso_remito",
 ]
