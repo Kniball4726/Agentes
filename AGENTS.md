@@ -13,8 +13,8 @@ Para cambios no triviales, seguir estrictamente las fases usando las skills de `
 1. **Especificar (`sdd-specify`)** -> Crear o actualizar `specs/features/NNN-<slug>/spec.md` (qué y por qué, roles SoD, requisitos `RF-XX`, criterios Given/When/Then). Resolver todos los `[NEEDS CLARIFICATION]` antes de avanzar.
 2. **Planificar (`sdd-plan`)** -> Validar contra [`specs/constitution.md`](specs/constitution.md) y crear `specs/features/NNN-<slug>/plan.md` (+ `contracts/` o ADR en `specs/adrs/` si aplica).
 3. **Desglosar (`sdd-tasks`)** -> Generar `specs/features/NNN-<slug>/tasks.md` con tareas atómicas trazadas a `RF-XX` y pruebas.
-4. **Implementar (`sdd-implement`)** -> Ejecutar `tasks.md` en orden, escribiendo código y tests, marcando cada tarea al verificarse.
-5. **Verificar (`sdd-verify`)** -> Auditar cumplimiento 1:1 entre `spec.md`, código, tests, puertas de CI y `specs/constitution.md`, y marcar la spec como `Implemented`.
+4. **Implementar (`sdd-implement`)** -> Ejecutar `tasks.md` en orden, escribiendo código y tests, aplicando refactorización modular anti-monolito, **actualizando `README.md` y los manuales por rol (`Documentacion/procedimientos/rol_*.py` + PDFs) si el cambio lo amerita**, y marcando cada tarea al verificarse.
+5. **Verificar (`sdd-verify`)** -> Auditar cumplimiento 1:1 entre `spec.md`, código, tests, documentación (`README.md` y manuales por rol), puertas de CI y `specs/constitution.md`, y marcar la spec como `Implemented`.
 
 > **Excepción para cambios triviales:** Typos, ajustes cosméticos menores o hotfixes aislados de una sola función que no alteran contratos, esquemas SQLite ni permisos IAM/SoD pueden implementarse directamente, manteniendo obligatorias las pruebas y el lint.
 

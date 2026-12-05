@@ -753,8 +753,20 @@
             },
             {
               id: "p4-4",
-              label: "4.4 · Puertas de CI Local",
+              label: "4.4 · README y Manuales por Rol",
               short: "4.4",
+              phase: "Fase 4 · Implement",
+              colorVar: "--c4",
+              flow: "feature",
+              desc: "Al terminar los cambios de la feature, evaluar si impacta funciones visibles, botones o roles: actualizar README.md, src/README.md, CHANGELOG.md, las fichas en Documentacion/procedimientos/rol_*.py y regenerar los Documentacion/Manual_<Rol>.pdf afectados.",
+              artifacts: ["README.md", "src/README.md", "Documentacion/procedimientos/rol_*.py", "Documentacion/Manual_<Rol>.pdf"],
+              gate: "Documentación y manuales PDF sincronizados con los cambios reales y compileall -q Documentacion en verde.",
+              prompt: "Actualizá README.md, src/README.md y las fichas/PDFs de los manuales por rol afectados por la feature NNN si amerita."
+            },
+            {
+              id: "p4-5",
+              label: "4.5 · Puertas de CI Local",
+              short: "4.5",
               phase: "Fase 4 · Implement",
               colorVar: "--c4",
               flow: "all",

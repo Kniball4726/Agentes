@@ -29,7 +29,10 @@ Ejecuta `specs/features/NNN-<slug>/tasks.md` de forma ordenada, verificable y tr
 4. **Pase obligatorio de refactorización modular (anti-monolito):**
    - Una vez que los tests de la feature pasan en verde, revisar todo el código nuevo y modificado para refactorizar aplicando **modularidad estricta (SRP y composición pura)**.
    - Evitar archivos o funciones monolíticas: extraer servicios, repositorios, validadores y helpers UI cohesivos (respetando `< 300` líneas en diálogos de `src/ui/dialogs/`), preservando contratos públicos, fachadas y compatibilidad con pruebas.
-5. **Ejecutar las puertas de calidad completas de StockAgent:**
+5. **Actualización documental y manuales por rol (si el cambio lo amerita):**
+   - Evaluar si la feature modifica botones, flujos operativos, roles SoD, endpoints o arquitectura visible.
+   - Si aplica, actualizar `README.md` (y `src/README.md` / `CHANGELOG.md` si corresponde), actualizar las fichas en `Documentacion/procedimientos/rol_<rol>.py` de los roles impactados, regenerar los `Documentacion/Manual_<Rol>.pdf` afectados y verificar `.\.venv\Scripts\python.exe -m compileall -q Documentacion`.
+6. **Ejecutar las puertas de calidad completas de StockAgent:**
    - Python lint y sintaxis:
      - `.\.venv\Scripts\python.exe -m ruff check src tests`
      - `.\.venv\Scripts\python.exe -m compileall -q src tests`
@@ -40,8 +43,8 @@ Ejecuta `specs/features/NNN-<slug>/tasks.md` de forma ordenada, verificable y tr
      - `npx --yes -p typescript tsc --noEmit -p tsconfig.sw.json`
    - Si se modificó `stockagent_mobile/`:
      - `flutter analyze --no-fatal-infos --no-fatal-warnings` y `flutter test`
-6. **Pasar a auditoría final:**
-   - Una vez que todas las tareas de implementación, refactorización modular y pruebas están en `[x]` y el CI local pasa sin fallos, invocar la verificación descrita en `sdd-verify`.
+7. **Pasar a auditoría final:**
+   - Una vez que todas las tareas de implementación, refactorización modular, documentación/manuales y pruebas están en `[x]` y el CI local pasa sin fallos, invocar la verificación descrita en `sdd-verify`.
 
 ## Validación de la Fase
 

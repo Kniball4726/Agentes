@@ -22,7 +22,7 @@ Realiza una auditoría final objetiva de cumplimiento antes de cerrar una featur
    - **IAM / SoD y Seguridad:** Confirmar enforcement en backend/API, ausencia de secretos en texto plano, sanitización y registro en auditoría forense.
    - **Modularidad y anti-monolito:** Confirmar que se aplicó el pase de refactorización modular (archivos y funciones cohesivas bajo SRP/composición pura, sin código monolítico ni ciclos, y diálogos de `src/ui/dialogs/` `< 300` líneas).
    - **Aislamiento Prod/QA:** Confirmar que no existen rutas hardcodeadas a `data/` o `Descuentos/`.
-   - **Documentación SOP:** Si hubo cambios en flujos de usuario o roles, verificar actualización en `README.md` y/o `Documentacion/procedimientos/`.
+   - **Documentación SOP y Manuales por Rol:** Si la feature impactó flujos visibles, botones, roles o contratos, confirmar que se actualizaron `README.md` (y `src/README.md` si aplica), las fichas afectadas en `Documentacion/procedimientos/rol_*.py` y que se regeneraron los `Documentacion/Manual_<Rol>.pdf` correspondientes (`compileall -q Documentacion` OK).
 3. **Verificación de CI local:**
    - Confirmar ejecución limpia de `ruff check src tests`, `compileall`, `pytest`, y `tsc` / `flutter analyze` si se tocaron esas superficies.
    - Revisar `git status` y `git diff --stat` para asegurar que no quedaron archivos temporales ni cambios fuera de alcance.

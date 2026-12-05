@@ -35,7 +35,7 @@
 ## Fase E · Refactorización Modular, Documentación y Cierre de Calidad
 
 - [ ] **T-07** *(Refactorización modular anti-monolito: revisar código nuevo y modificado aplicando SRP/composición pura, extrayendo helpers cohesivos y manteniendo diálogos UI `< 300` líneas sin romper contratos)*
-- [ ] **T-08** *(Actualizar `README.md` y/o fichas SOP en `Documentacion/procedimientos/` si aplica)*
+- [ ] **T-08** *(Si el cambio lo amerita: actualizar `README.md`, `src/README.md`, fichas en `Documentacion/procedimientos/rol_*.py` de los roles impactados y regenerar los `Documentacion/Manual_<Rol>.pdf` correspondientes; validar `compileall -q Documentacion`)*
 - [ ] **T-09** *(Correr puertas de CI: `ruff`, `compileall`, suite completa `pytest`, y `tsc`/`flutter` si aplica)*
 - [ ] **T-10** *(Ejecutar auditoría `sdd-verify` y actualizar estado de `spec.md` a `Implemented`)*
 
