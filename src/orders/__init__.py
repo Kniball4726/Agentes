@@ -20,6 +20,16 @@ from ..core.exceptions import (
 )
 from .schema import inicializar_esquema_pedidos
 from .audit_repo import AuditRepository
+from .audit_exporter import (
+    FORMATOS_EXPORTACION_AUDITORIA,
+    LIMITE_DEFECTO_EXPORTACION,
+    LIMITE_MAXIMO_EXPORTACION,
+    FiltroAuditoria,
+    ResultadoExportacionAuditoria,
+    exportar_auditoria_forense,
+    guardar_exportacion_auditoria_local,
+    validar_filtros_auditoria,
+)
 from .channel_report_repo import ChannelReportRepository
 from .chat_repo import ChatRepository
 from .client_repo import ClientRepository
@@ -61,6 +71,14 @@ __all__ = [
     "Pedido",
     "MensajeChat",
     "AuditRepository",
+    "FORMATOS_EXPORTACION_AUDITORIA",
+    "LIMITE_DEFECTO_EXPORTACION",
+    "LIMITE_MAXIMO_EXPORTACION",
+    "FiltroAuditoria",
+    "ResultadoExportacionAuditoria",
+    "exportar_auditoria_forense",
+    "guardar_exportacion_auditoria_local",
+    "validar_filtros_auditoria",
     "ChannelReportRepository",
     "ChatRepository",
     "ClientRepository",

@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from .auth import router as auth_router
+from .auditoria import router as auditoria_router
 from .productos import router as productos_router
 from .inventario import router as inventario_router
 from .despacho import router as despacho_router
@@ -15,6 +16,7 @@ api_v1_router = APIRouter(prefix="/api/v1")
 
 api_v1_router.include_router(sistema_router)
 api_v1_router.include_router(auth_router)
+api_v1_router.include_router(auditoria_router)
 api_v1_router.include_router(productos_router)
 api_v1_router.include_router(inventario_router)
 api_v1_router.include_router(despacho_router)

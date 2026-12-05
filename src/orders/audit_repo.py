@@ -30,6 +30,8 @@ class AuditRepository:
         filtro_accion: str = "",
         filtro_texto: str = "",
         filtro: str = "",
+        fecha_desde: str | None = None,
+        fecha_hasta: str | None = None,
     ) -> list[RegistroAuditoria]:
         """Obtiene el historial de eventos de auditoría con filtros opcionales."""
         texto_busqueda = filtro_texto or filtro
@@ -46,6 +48,10 @@ class AuditRepository:
             params.append(f"%{texto_busqueda}%")
             params.append(f"%{texto_busqueda}%")
             params.append(f"%{texto_busqueda}%")
+        extra_fecha, params_fecha = self._filtro_fechas("created_at", fecha_desde, fecha_hasta)
+        if extra_fecha:
+            query += extra_fecha
+            params.extend(params_fecha)
         query += " ORDER BY id DESC LIMIT ?"
         params.append(limit)
 

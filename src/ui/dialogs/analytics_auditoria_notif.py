@@ -8,6 +8,10 @@ import flet as ft
 
 from ..theme import ROJO
 from ._shared import resolve_stock_manager
+from .auditoria_export_actions import (
+    construir_barra_filtros_auditoria,
+    construir_botones_exportacion_auditoria,
+)
 
 
 def _resolver_stock_manager(interfaz: Any = None):
@@ -21,12 +25,6 @@ def mostrar_registro_auditoria(interfaz: Any, _e: ft.Event | None = None) -> Non
         return
 
     lista_eventos = ft.ListView(expand=True, spacing=6, height=380)
-    input_busqueda = ft.TextField(
-        hint_text="Filtrar eventos por usuario, acción o detalle...",
-        prefix_icon=ft.Icons.SEARCH,
-        dense=True,
-        expand=True,
-    )
 
     def color_accion(accion: str) -> tuple[str, str]:
         if "CARGA" in accion or "CREAR" in accion:
@@ -51,10 +49,23 @@ def mostrar_registro_auditoria(interfaz: Any, _e: ft.Event | None = None) -> Non
             )
         return (ft.Colors.GREY_200 if not interfaz.modo_oscuro else ft.Colors.GREY_800, interfaz.texto)
 
+    def obtener_filtros() -> tuple[str, str | None, str | None]:
+        txt = (input_busqueda.value or "").strip()
+        desde = (input_desde.value or "").strip() or None
+        hasta = (input_hasta.value or "").strip() or None
+        return txt, desde, hasta
+
     def refrescar_lista(_ev: ft.Event | None = None) -> None:
         lista_eventos.controls.clear()
-        txt = (input_busqueda.value or "").strip()
-        logs = interfaz.order_store.listar_auditoria(limit=200, filtro_texto=txt)
+        txt, desde, hasta = obtener_filtros()
+        desde_ok = desde if (desde and len(desde) == 10) else None
+        hasta_ok = hasta if (hasta and len(hasta) == 10) else None
+        logs = interfaz.order_store.listar_auditoria(
+            limit=200,
+            filtro_texto=txt,
+            fecha_desde=desde_ok,
+            fecha_hasta=hasta_ok,
+        )
         if not logs:
             lista_eventos.controls.append(ft.Text("No se encontraron registros de auditoría.", size=12, color=interfaz.secundario))
         else:
@@ -86,7 +97,12 @@ def mostrar_registro_auditoria(interfaz: Any, _e: ft.Event | None = None) -> Non
                 )
         interfaz.page.update()
 
-    input_busqueda.on_change = refrescar_lista
+    input_busqueda, input_desde, input_hasta, fila_filtros = construir_barra_filtros_auditoria(refrescar_lista)
+    botones_export = construir_botones_exportacion_auditoria(
+        interfaz,
+        obtener_filtros=obtener_filtros,
+        on_despues_exportar=refrescar_lista,
+    )
     refrescar_lista()
 
     dialogo = ft.AlertDialog(
@@ -99,9 +115,9 @@ def mostrar_registro_auditoria(interfaz: Any, _e: ft.Event | None = None) -> Non
         ),
         content=ft.Container(
             width=740,
-            content=ft.Column([input_busqueda, ft.Divider(height=6), lista_eventos], tight=True, spacing=8),
+            content=ft.Column([fila_filtros, ft.Divider(height=6), lista_eventos], tight=True, spacing=8),
         ),
-        actions=[interfaz.boton_dialogo("Cerrar", lambda _ev: interfaz.page.pop_dialog())],
+        actions=[*botones_export, interfaz.boton_dialogo("Cerrar", lambda _ev: interfaz.page.pop_dialog())],
     )
     interfaz.page.show_dialog(dialogo)
 
