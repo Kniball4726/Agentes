@@ -9,6 +9,7 @@ from .fichas import (
     VERSION_PROC_ACTUAL,
     agregar_fichas_modulo,
     construir_cierre_manual_rol,
+    crear_ficha_ayuda_interactiva,
     iniciar_manual_rol,
 )
 
@@ -294,6 +295,10 @@ def construir_manual_operador(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Impresión instantánea y manual oficial vigente en un clic.",
                 "validaciones_advertencias": "Si una PC cliente muestra alerta SSL, instalar `data/certs/stockagent.crt` con `instalar_certificado.bat`.",
             },
+            crear_ficha_ayuda_interactiva(
+                "Operador",
+                "Preparar Pedido, Cierre de Jornada o Centro de Reportes",
+            ),
         ],
     )
 

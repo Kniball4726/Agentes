@@ -9,6 +9,7 @@ from .fichas import (
     VERSION_PROC_ACTUAL,
     agregar_fichas_modulo,
     construir_cierre_manual_rol,
+    crear_ficha_ayuda_interactiva,
     iniciar_manual_rol,
 )
 
@@ -148,6 +149,10 @@ def construir_manual_master(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Red local cifrada extremo a extremo, APK verificado con SHA-256 y archivos inaccesibles sin sesión o token `?dt=`.",
                 "validaciones_advertencias": "La cola de concurrencia (soft-locks TTL 5 min), idempotencia SHA-256 y heartbeat RTT 12s con limpieza automática en `on_disconnect` operan de forma autónoma.",
             },
+            crear_ficha_ayuda_interactiva(
+                "Master",
+                "Logs de Auditoría, Gestión de Claves API o Copia de Seguridad",
+            ),
         ],
     )
 

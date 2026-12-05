@@ -9,6 +9,7 @@ from .fichas import (
     VERSION_PROC_ACTUAL,
     agregar_fichas_modulo,
     construir_cierre_manual_rol,
+    crear_ficha_ayuda_interactiva,
     iniciar_manual_rol,
 )
 
@@ -321,6 +322,10 @@ def construir_manual_administrador(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Operación ergonómica y monitoreo constante de red LAN.",
                 "validaciones_advertencias": "La paleta F2 solo muestra comandos autorizados al perfil activo.",
             },
+            crear_ficha_ayuda_interactiva(
+                "Administrador",
+                "Gestionar Usuarios, Reservas Activas o Heatmap y Picking",
+            ),
         ],
         page_break=True,
     )

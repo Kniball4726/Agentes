@@ -166,10 +166,48 @@ def iniciar_manual_rol(
     return doc, est, story
 
 
+def crear_ficha_ayuda_interactiva(
+    rol_etiqueta: str,
+    ejemplos_botones: str,
+) -> dict:
+    """Construye la ficha SOP reutilizable de Ayuda Interactiva (?) adaptada al rol SoD."""
+    rol_seguro = escape(rol_etiqueta)
+    ejemplos_seguros = escape(ejemplos_botones)
+    return {
+        "nombre_boton": "Ayuda Interactiva por Botón (Modo Inspector ? y Centro de Ayuda)",
+        "icono_str": "[?]",
+        "modulo": "HERRAMIENTAS Y CABECERA",
+        "proposito_funcional": (
+            "Asistencia contextual integrada en escritorio y móvil para consultar qué hace cada botón "
+            "antes de ejecutarlo. Incluye <b>Modo Inspector (?)</b> en la cabecera, <b>Centro de Ayuda Interactiva</b> "
+            "buscable en vivo y tooltips descriptivos sobre el menú lateral."
+        ),
+        "datos_modificados": (
+            "Ninguno. Lectura local del catálogo de ayuda (`src/ui/help/`) sin alterar stock, pedidos "
+            "ni auditoría, salvo que confirme la ejecución con 'Ejecutar ahora'."
+        ),
+        "pasos_procedimiento": [
+            "Pulsar el botón <b>?</b> en la cabecera superior (se resalta en ámbar mientras el Modo Inspector está activo).",
+            f"Hacer clic sobre cualquier botón del menú o acceso rápido (ej.: {ejemplos_seguros}) para inspeccionar su guía paso a paso sin disparar la acción.",
+            "Pulsar <b>'Ejecutar ahora'</b> si desea lanzar el comando inmediatamente (cierra el modal y desactiva el modo ?), o cerrar para seguir consultando.",
+            "También puede abrir <b>HERRAMIENTAS -&gt; 'Ayuda Interactiva (Botones)'</b> o buscarla desde <b>F2 / Ctrl + K</b> para explorar todas las fichas por texto.",
+        ],
+        "resultado_obtenido": (
+            "Consulta inmediata del propósito, pasos, impacto en datos y advertencias de cada botón, "
+            "reduciendo errores operativos y acelerando la capacitación en puesto."
+        ),
+        "validaciones_advertencias": (
+            f"Aislamiento estricto SoD: el perfil <b>{rol_seguro}</b> únicamente visualiza y ejecuta "
+            "fichas correspondientes a sus permisos autorizados; nunca expone controles de otros roles."
+        ),
+    }
+
+
 __all__ = [
     "VERSION_PROC_ACTUAL",
     "agregar_ficha_boton",
     "agregar_fichas_modulo",
     "construir_cierre_manual_rol",
+    "crear_ficha_ayuda_interactiva",
     "iniciar_manual_rol",
 ]

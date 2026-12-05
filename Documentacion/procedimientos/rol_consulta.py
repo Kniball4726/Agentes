@@ -9,6 +9,7 @@ from .fichas import (
     VERSION_PROC_ACTUAL,
     agregar_fichas_modulo,
     construir_cierre_manual_rol,
+    crear_ficha_ayuda_interactiva,
     iniciar_manual_rol,
 )
 
@@ -89,6 +90,10 @@ def construir_manual_consulta(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Consulta instantánea de stock y ubicación en estantería.",
                 "validaciones_advertencias": "Si el servidor no permite descarga directa por política LAN, usar `crear_acceso_directo_cliente.bat` con conexión HTTPS Privada.",
             },
+            crear_ficha_ayuda_interactiva(
+                "Consulta",
+                "Abrir Informe, Historial de Pedidos o Compartir por Correo",
+            ),
         ],
     )
 

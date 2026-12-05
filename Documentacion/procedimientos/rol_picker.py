@@ -9,6 +9,7 @@ from .fichas import (
     VERSION_PROC_ACTUAL,
     agregar_fichas_modulo,
     construir_cierre_manual_rol,
+    crear_ficha_ayuda_interactiva,
     iniciar_manual_rol,
 )
 
@@ -156,6 +157,10 @@ def construir_manual_picker(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Velocidad máxima de preparación y soporte coordinado.",
                 "validaciones_advertencias": "La paleta F2 solo expone las funciones autorizadas al perfil Picker.",
             },
+            crear_ficha_ayuda_interactiva(
+                "Picker",
+                "Descontar Mercado Libre, Ingreso de Fábrica o Reposición de Picking",
+            ),
         ],
         page_break=True,
     )

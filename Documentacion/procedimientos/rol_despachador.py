@@ -9,6 +9,7 @@ from .fichas import (
     VERSION_PROC_ACTUAL,
     agregar_fichas_modulo,
     construir_cierre_manual_rol,
+    crear_ficha_ayuda_interactiva,
     iniciar_manual_rol,
 )
 
@@ -122,6 +123,10 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Coordinación fluida entre preparación de pedidos y muelle de expedición.",
                 "validaciones_advertencias": "La barra de navegación móvil adapta automáticamente sus destinos a las funciones autorizadas al Despachador.",
             },
+            crear_ficha_ayuda_interactiva(
+                "Despachador",
+                "Despacho de Pedidos, Escáner QR de Bultos o Historial de Pedidos",
+            ),
         ],
         page_break=True,
     )
