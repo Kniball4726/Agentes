@@ -2,6 +2,27 @@
 
 Todas las modificaciones notables de este proyecto se documentan en este archivo.
 
+## [2.0.6] - 2026-12-04
+
+### 📋 Adopción de Spec-Driven Development (SDD) y Gobernanza CI
+- **Estructura SDD Nativa:** Incorporación de `AGENTS.md`, `MEMORY.md` (memoria viva siempre activa), `specs/constitution.md`, plantillas (`spec`, `plan`, `tasks`, `ADR`), reglas en `.agents/rules/` y skills de 5 fases en `.agents/skills/sdd-*`.
+- **Guardrails Automatizados (`tests/test_sdd_governance.py`):** Verificación en CI del límite modular `< 300` líneas en todos los diálogos `src/ui/dialogs/dlg_*.py`, presupuesto `< 24 KB` de `AGENTS.md + MEMORY.md`, salud de specs `Implemented` y enlaces relativos SDD.
+
+### 🛡️ Seguridad Forense y Segregación de Funciones (Features 001, 002 y 003)
+- **Feature `001` — Exportación Filtrada de Auditoría Forense (Exclusivo Master):**
+  - Extensión de `AuditRepository.listar_auditoria` con rango de fechas (`fecha_desde`/`fecha_hasta`), formateadores puros CSV (UTF-8 BOM + sanitización anti-fórmulas) y JSON (metadatos + `sha256_eventos`) en `src/orders/audit_formatters.py` y `src/orders/audit_exporter.py`.
+  - Nuevo endpoint `GET /api/v1/auditoria/exportar` bajo `require_roles("master")` con `Cache-Control: no-store`, trazabilidad automática `EXPORTAR_AUDITORIA` y controles `Desde`/`Hasta` + botones CSV/JSON en la consola Master (`src/ui/dialogs/auditoria_export_actions.py`), manteniendo `analytics_auditoria_notif.py` en `258` líneas (`< 300`).
+- **Feature `002` — Control Granular ACL (SoD) y Aislamiento Prod/QA en Documentos:**
+  - Motor centralizado `src/api/v1/documentos_acl.py` integrado en `src/api/v1/documentos.py` y `src/server_app/protected_docs_routes.py`: `master` restringido a `Documentacion/`, `Manual_Master.pdf` exclusivo de `master`, `Productos.xlsx` exclusivo de `administrador`, bloqueo explícito de `auditoria_exports/`, cabecera `X-Content-Type-Options: nosniff` y confinamiento estricto por ambiente activo (`data/` vs. `data_qa/`).
+  - Refresco inmediato del rol vigente en SQLite al validar tokens efímeros `?dt=` (`src/api/tokens.py`).
+- **Feature `003` — Auditoría Forense Persistente de Denegaciones Documentales:**
+  - Cada rechazo `403 Forbidden` de la política documental persiste el evento `ACCESO_DOCUMENTO_DENEGADO` en `logs_auditoria` vía `AuditRecorderProtocol` y `resolver_order_store_opcional` (fail-closed ante errores de BD), exportable directamente por `master` mediante la Feature `001`.
+- **Documentación SOP:** Actualización de `Documentacion/procedimientos/rol_master.py`, `Manual_Master.pdf`, `README.md` y `src/README.md`.
+
+### 🧪 Optimización y Hermetismo de Pruebas
+- Aceleración segura de PBKDF2 en `tests/conftest.py` (`~30%` menos tiempo total de suite) con marcador opt-out `@pytest.mark.real_pbkdf2` y verificación explícita de las `600,000` iteraciones de producción en `tests/test_security_hardening.py`.
+- Hermetización de `tests/test_documentos_visor.py` (sin tocar `data/informes/` real) y corrección de deprecación `asyncio.iscoroutinefunction` -> `inspect.iscoroutinefunction`.
+
 ## [2.0.5] - 2026-11-30
 
 ### 🎨 Modularización de la Interfaz de Usuario (Meta < 300 líneas)

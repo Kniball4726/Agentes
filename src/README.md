@@ -24,7 +24,7 @@ src/
 ├── api/                        # API REST v1 desacoplada (FastAPI)
 │   ├── deps.py                 # Autenticación Bearer/API Key, sesiones SQLite y tokens ?dt=
 │   ├── schemas.py              # Esquemas Pydantic de entrada/salida
-│   └── v1/                     # Endpoints por dominio (auth, despacho, documentos, inventario, productos, sistema, router)
+│   └── v1/                     # Endpoints por dominio (auth, auditoria, despacho, documentos, documentos_acl, inventario, productos, sistema, router)
 │
 ├── server_app/                 # Servidor web ASGI/FastAPI modularizado (reemplaza server.py monolítico)
 │   ├── __init__.py             # Orquestación FastAPI, lifespan y parcheo Flet
@@ -54,6 +54,8 @@ src/
 │   ├── concurrency_repo.py     # Repositorio de soft-locking temporal (TTL) e idempotencia SHA-256
 │   ├── dispatch_repo.py        # Repositorio de estados de despacho y hojas de ruta
 │   ├── audit_repo.py           # Repositorio de bitácora transaccional y auditoría forense
+│   ├── audit_formatters.py     # Formateadores puros CSV (UTF-8 BOM anti-fórmulas), JSON y SHA-256
+│   ├── audit_exporter.py       # Servicio de exportación forense filtrada exclusiva Master
 │   ├── closure_repo.py         # Repositorio de cierres de jornada y consolidación documental
 │   ├── channel_report_repo.py  # Repositorio de descuentos por canal y ventanas de cierre
 │   ├── factory_plan_closure.py # Helpers de recálculo, cierre parcial y cierre final de planes fábrica
@@ -165,6 +167,7 @@ src/
 │   └── dialogs/                # Módulos desacoplados por caso de uso:
 │                               # _shared (re-exporta src/ui/design), auth_* + dlg_auth,
 │                               # analytics_widgets + analytics_rotacion + analytics_metricas + dlg_analytics,
+│                               # analytics_auditoria_notif + auditoria_export_actions,
 │                               # api_panel_tabs + dlg_api + dlg_api_keys (unificado),
 │                               # cierre/ (incl. cierre_mercado_cards) + dlg_cierre,
 │                               # despacho_componentes + dlg_modulo_despacho, dlg_clientes,
@@ -338,15 +341,17 @@ Reemplaza el antiguo archivo monolítico `stock_manager.py` (más de 1,500 líne
 ## 🤖 8. Integración Continua (CI Workflow)
 
 Ubicado en `.github/workflows/ci.yml`:
-* **Matriz de Ejecución:** Windows Server ejecutando en paralelo bajo **Python 3.11, 3.12 y 3.13**.
-* **Paso a Paso:** Clonado del repositorio, instalación de dependencias desde `requirements.txt` y ejecución de la suite completa de pruebas unitarias e integración con `pytest`.
-* **Garantía de Calidad:** Bloquea regresiones y garantiza que cada commit o pull request cumpla con el 100% de tests aprobados.
+* **Lint y sintaxis Python (`lint`):** `ruff check src tests` y `python -m compileall -q src tests` en Python 3.11.
+* **PWA JS/TS (`frontend-check`):** `tsc --noEmit` sobre `tsconfig.json` y `tsconfig.sw.json`.
+* **Cliente Móvil Flutter (`mobile-check`):** `flutter analyze --no-fatal-infos --no-fatal-warnings` y `flutter test` en `stockagent_mobile/`.
+* **Suite Pytest Multiplataforma (`test`):** Matriz `ubuntu-latest` y `windows-latest` en Python 3.11 con dependencias fijadas desde `requirements.lock` y reporte de cobertura (`coverage.xml`).
+* **Auditoría de dependencias (`dependency-audit`):** Escaneo con `pip-audit`.
 
 ---
 
 ## 🧪 9. Verificación y Cobertura de Pruebas
 
-Toda la arquitectura modular ha sido verificada contra la suite completa de pruebas automatizadas (`.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider`):
-* **Total de pruebas aprobadas:** `545 passed, 23 subtests passed, 0 failed` en `86` módulos `tests/test_*.py` (incluyendo las suites integrales `test_fase1_security_ui_fixes.py`, `test_fase2_backend_hardening.py`, `test_fase3_design_system_ux.py`, `test_fase4_mobile_security_ux.py`, `test_fase4_reservations_multiloc_fefo.py`, `test_etapa_a_ui_fefo_multiloc.py`, `test_etapa_b_order_reservations.py`, `test_etapa_c_despacho_api_and_mobile_contract.py`, `test_modular_refactoring.py` y `test_rol_despachador.py`).
-* **Tasa de éxito:** 100% pasando sobre toda la batería de pruebas unitarias y de integración.
+Toda la arquitectura modular se verifica de forma hermética con la suite automatizada (`.\.venv\Scripts\python.exe -m pytest tests/ -q -p no:cacheprovider`):
+* **Cobertura integral:** Suites unitarias, de integración, seguridad/SoD, arquitectura y regresión (incluyendo `test_sqlite_closing.py`, `test_security_hardening.py`, `test_audit_export.py`, `test_api_v1.py`, `test_fase1_security_ui_fixes.py` a `test_fase4_reservations_multiloc_fefo.py`, `test_modular_refactoring.py` y `test_rol_despachador.py`).
+* **Velocidad en desarrollo sin debilitar producción:** `tests/conftest.py` acelera PBKDF2 únicamente en tests generales, mientras `@pytest.mark.real_pbkdf2` (`test_pbkdf2_produccion_mantiene_600000_iteraciones`) verifica explícitamente las `600,000` iteraciones reales de producción.
 * **Retrocompatibilidad:** Cero rupturas de contratos; todas las fachadas y descriptores `DelegadoAtributo` preservan las firmas públicas e inyección de mocks.
