@@ -6,6 +6,7 @@ from typing import Any
 import flet as ft
 
 from ...paths import is_qa_environment
+from ..help import crear_boton_modo_ayuda_header
 from ..theme import FUENTE_MENU, FUENTE_MENU_BOLD, ROJO, estilo_texto_menu
 
 
@@ -300,6 +301,7 @@ def _construir_encabezado_movil(
                 [
                     boton_buscar_movil,
                     usuario_conectado_movil,
+                    crear_boton_modo_ayuda_header(interfaz, compacto=True),
                     boton_tema_movil,
                     boton_actualizar_movil,
                 ],
@@ -400,6 +402,7 @@ def _construir_encabezado_desktop(
     fila_acciones.extend(
         [
             boton_buscar,
+            crear_boton_modo_ayuda_header(interfaz, compacto=False),
             _crear_boton_dock(interfaz),
             boton_tema,
             _crear_menu_usuario_desktop(interfaz, opciones_menu_usuario),

@@ -14,6 +14,7 @@ from ..dialogs.dlg_movimientos_rapidos import (
     mostrar_dialogo_ingreso_rapido,
     mostrar_dialogo_salida_rapida,
 )
+from ..help import envolver_accion_con_ayuda
 
 def _crear_pildora_horizontal(
     *,
@@ -24,6 +25,7 @@ def _crear_pildora_horizontal(
     bgcolor: str,
     tooltip: str,
     on_click: Callable[[Any], Any],
+    interfaz: Any = None,
     border_color: str | None = None,
     height: int = 30,
     icon_size: int = 14,
@@ -31,6 +33,7 @@ def _crear_pildora_horizontal(
     spacing: int = 4,
 ) -> ft.Container:
     """Construye un acceso rápido compacto en la barra horizontal usando la tipografía de menú."""
+    accion_final = envolver_accion_con_ayuda(interfaz, texto, on_click) if interfaz is not None else on_click
     return ft.Container(
         content=ft.Row(
             [
@@ -52,7 +55,7 @@ def _crear_pildora_horizontal(
         bgcolor=bgcolor,
         border=ft.Border.all(1, border_color) if border_color else None,
         tooltip=tooltip,
-        on_click=on_click,
+        on_click=accion_final,
         ink=True,
     )
 
@@ -91,7 +94,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                 ft.MenuItemButton(
                     content=ft.Text(etiqueta_item, font_family=FUENTE_MENU),
                     style=estilo_item_menu,
-                    on_click=accion,
+                    on_click=envolver_accion_con_ayuda(interfaz, texto, accion),
                 )
             )
 
@@ -211,6 +214,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
             icon_size=15,
             tooltip="⚡ Abrir módulo Despacho (Pistola QR / Manual)",
             on_click=lambda _: interfaz.mostrar_modulo_despacho(),
+            interfaz=interfaz,
         )
         controls.extend([
             btn_desp_h,
@@ -227,6 +231,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                 border_color=ft.Colors.with_opacity(0.35, ft.Colors.BLUE_500),
                 tooltip="⚡ Gestión y control de cuentas IAM",
                 on_click=lambda _: interfaz.mostrar_gestion_usuarios(),
+                interfaz=interfaz,
             )
             btn_aud_h = _crear_pildora_horizontal(
                 texto="Auditoría",
@@ -237,6 +242,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                 border_color=ft.Colors.with_opacity(0.35, ROJO),
                 tooltip="⚡ Registro de eventos y trazabilidad forense",
                 on_click=lambda _: interfaz.mostrar_registro_auditoria(),
+                interfaz=interfaz,
             )
             controls.extend([
                 btn_usr_h,
@@ -253,6 +259,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                 border_color=ft.Colors.with_opacity(0.35, ft.Colors.GREEN_600),
                 tooltip="⚡ Entrada Rápida express (Devolución, Mov. Interno...)",
                 on_click=lambda _: mostrar_dialogo_ingreso_rapido(interfaz),
+                interfaz=interfaz,
             )
             btn_sal_h = _crear_pildora_horizontal(
                 texto="Salida",
@@ -263,6 +270,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                 border_color=ft.Colors.with_opacity(0.35, ft.Colors.AMBER_700),
                 tooltip="⚡ Salida Rápida express (Rotura, Merma, Bajas...)",
                 on_click=lambda _: mostrar_dialogo_salida_rapida(interfaz),
+                interfaz=interfaz,
             )
 
             botones_h = [btn_ent_h, btn_sal_h]
@@ -280,6 +288,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                     spacing=6,
                     tooltip="⚡ Cargar / Armar Pedido (Proceso Principal)",
                     on_click=lambda _: interfaz.mostrar_crear_pedido(),
+                    interfaz=interfaz,
                 )
                 botones_h = [btn_ped_h, btn_ent_h, btn_sal_h]
             elif rol == "picker":
@@ -292,6 +301,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                     border_color=ft.Colors.with_opacity(0.35, ft.Colors.AMBER_500),
                     tooltip="⚡ Descontar Mercado Libre",
                     on_click=lambda _: interfaz.mostrar_descuento_mercado_libre(),
+                    interfaz=interfaz,
                 )
                 botones_h.append(btn_meli_h)
             elif rol == "administrador":
@@ -316,6 +326,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                         bgcolor=ROJO,
                         tooltip=tip,
                         on_click=_opt(metodo),
+                        interfaz=interfaz,
                     )
                     for txt, ico, tip, metodo in acciones_admin_h
                 ]

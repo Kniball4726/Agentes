@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Callable
 import flet as ft
 
+from ..help import envolver_accion_con_ayuda, obtener_tooltip_boton
 from ..theme import FUENTE_MENU, FUENTE_MENU_BOLD, ROJO, estilo_boton_menu_sidebar
 from ..user_preferences import (
     guardar_preferencia_usuario,
@@ -157,13 +158,17 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
             if sec.es_control_cierre and texto == "Cierre de Jornada":
                 sec_buttons.append(_crear_boton_cierre_jornada(interfaz, ancho=218))
             else:
-                btn = interfaz.boton(texto, icono, accion)
+                accion_envuelta = envolver_accion_con_ayuda(interfaz, texto, accion)
+                btn = interfaz.boton(texto, icono, accion_envuelta)
                 btn.icon = None
                 btn.bgcolor = ft.Colors.TRANSPARENT
                 btn.color = interfaz.texto
                 btn.elevation = 0
                 btn.height = 44 if getattr(interfaz, "es_pantalla_movil", False) else 36
                 btn.style = estilo_boton_menu_sidebar(interfaz.texto)
+                tooltip_ayuda = obtener_tooltip_boton(texto, rol)
+                if tooltip_ayuda and not getattr(btn, "tooltip", None):
+                    btn.tooltip = tooltip_ayuda
                 sec_buttons.append(btn)
 
         # Encabezado del título con punto rojo indicador si hay pendientes

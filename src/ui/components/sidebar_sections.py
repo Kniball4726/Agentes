@@ -4,11 +4,14 @@ from typing import Any, Callable
 import flet as ft
 
 from ..theme import estilo_boton_menu_sidebar
+from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
 from ..dialogs.dlg_preferencias import mostrar_dialogo_preferencias
+from ..help import envolver_accion_con_ayuda
 
 def _crear_boton_cierre_jornada(interfaz: Any, ancho: int | None = 218) -> ft.Button:
     """Genera y registra el botón de Cierre de Jornada con soporte dinámico de contadores."""
-    btn = interfaz.boton("Cierre de Jornada", ft.Icons.TASK_ALT, interfaz.mostrar_cierre_jornada)
+    accion_cierre = envolver_accion_con_ayuda(interfaz, "Cierre de Jornada", interfaz.mostrar_cierre_jornada)
+    btn = interfaz.boton("Cierre de Jornada", ft.Icons.TASK_ALT, accion_cierre)
     if ancho is not None:
         btn.width = ancho
     btn.icon = None
@@ -63,6 +66,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
     herramientas_comunes = [
         ("Preferencias de Interfaz", ft.Icons.TUNE, lambda _: mostrar_dialogo_preferencias(interfaz)),
         ("Chat Interno", ft.Icons.CHAT_BUBBLE, interfaz.alternar_chat_flotante),
+        ("Ayuda Interactiva (Botones)", ft.Icons.HELP_CENTER, lambda _: mostrar_centro_ayuda_interactiva(interfaz)),
         ("Manual de Uso", ft.Icons.MENU_BOOK, interfaz.mostrar_manual_usuario),
         ("Búsqueda Rápida (F2)", ft.Icons.SEARCH, interfaz.mostrar_command_palette),
     ]
@@ -71,6 +75,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
         herramientas_despachador = [
             ("Preferencias de Interfaz", ft.Icons.TUNE, lambda _: mostrar_dialogo_preferencias(interfaz)),
             ("Chat Interno", ft.Icons.CHAT_BUBBLE, interfaz.alternar_chat_flotante),
+            ("Ayuda Interactiva (Botones)", ft.Icons.HELP_CENTER, lambda _: mostrar_centro_ayuda_interactiva(interfaz)),
             ("Búsqueda Rápida (F2)", ft.Icons.SEARCH, interfaz.mostrar_command_palette),
         ]
         return [

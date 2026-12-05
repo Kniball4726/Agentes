@@ -9,6 +9,7 @@ from ..dialogs.dlg_movimientos_rapidos import (
     mostrar_dialogo_ingreso_rapido,
     mostrar_dialogo_salida_rapida,
 )
+from ..help import envolver_accion_con_ayuda
 from ..theme import FUENTE_MENU_BOLD, ROJO
 
 
@@ -21,6 +22,7 @@ def _crear_boton_rapido_sidebar(
     bgcolor: str,
     tooltip: str,
     on_click: Callable[[Any], Any],
+    interfaz: Any = None,
     border_color: str | None = None,
     height: int = 32,
     text_size: int = 11,
@@ -29,6 +31,7 @@ def _crear_boton_rapido_sidebar(
     shadow: ft.BoxShadow | None = None,
 ) -> ft.Container:
     """Construye un botón uniforme de acceso rápido para el menú lateral."""
+    accion_final = envolver_accion_con_ayuda(interfaz, texto, on_click) if interfaz is not None else on_click
     return ft.Container(
         content=ft.Row(
             [
@@ -50,7 +53,7 @@ def _crear_boton_rapido_sidebar(
         bgcolor=bgcolor,
         border=ft.Border.all(1, border_color) if border_color else None,
         tooltip=tooltip,
-        on_click=on_click,
+        on_click=accion_final,
         ink=True,
         shadow=shadow,
     )
@@ -66,6 +69,7 @@ def _construir_accesos_master(interfaz: Any) -> list[ft.Control]:
         border_color=ft.Colors.with_opacity(0.35, ft.Colors.BLUE_500),
         tooltip="⚡ Gestión y control de cuentas IAM",
         on_click=lambda _: interfaz.mostrar_gestion_usuarios(),
+        interfaz=interfaz,
     )
     btn_aud = _crear_boton_rapido_sidebar(
         texto="Auditoría",
@@ -76,6 +80,7 @@ def _construir_accesos_master(interfaz: Any) -> list[ft.Control]:
         border_color=ft.Colors.with_opacity(0.35, ROJO),
         tooltip="⚡ Registro de eventos y trazabilidad forense",
         on_click=lambda _: interfaz.mostrar_registro_auditoria(),
+        interfaz=interfaz,
     )
     btn_env = _crear_boton_rapido_sidebar(
         texto="Ambientes",
@@ -86,6 +91,7 @@ def _construir_accesos_master(interfaz: Any) -> list[ft.Control]:
         border_color=ft.Colors.with_opacity(0.35, ft.Colors.AMBER_400),
         tooltip="⚡ Cambiar entre Producción y QA / Pruebas",
         on_click=lambda _: interfaz.mostrar_gestion_ambientes(),
+        interfaz=interfaz,
     )
     return [ft.Row([btn_usr, btn_aud], spacing=6), ft.Row([btn_env])]
 
@@ -107,6 +113,7 @@ def _construir_accesos_operador(
         spacing=8,
         tooltip="⚡ Cargar y escanear remito / armar nuevo pedido (Proceso Principal)",
         on_click=lambda _: interfaz.mostrar_crear_pedido(),
+        interfaz=interfaz,
         shadow=ft.BoxShadow(
             spread_radius=0,
             blur_radius=6,
@@ -140,6 +147,7 @@ def _construir_accesos_picker(
                 bgcolor=ROJO,
                 tooltip=tip,
                 on_click=cb,
+                interfaz=interfaz,
             )
         ])
         for txt, ico, tip, cb in especificos
@@ -175,6 +183,7 @@ def _construir_accesos_admin(
                 bgcolor=ROJO,
                 tooltip=tip,
                 on_click=cb,
+                interfaz=interfaz,
             )
         ])
         for txt, ico, tip, cb in acciones
@@ -198,6 +207,7 @@ def construir_acceso_rapido_sidebar(interfaz: Any, rol: str) -> ft.Control | Non
             spacing=8,
             tooltip="⚡ Abrir módulo de Despacho (Pistola QR / Manual)",
             on_click=lambda _: interfaz.mostrar_modulo_despacho(),
+            interfaz=interfaz,
         )
         return ft.Column([ft.Row([btn_despacho])], spacing=6, tight=True)
     if rol not in ("operador", "administrador", "picker", "master"):
@@ -214,6 +224,7 @@ def construir_acceso_rapido_sidebar(interfaz: Any, rol: str) -> ft.Control | Non
         border_color=ft.Colors.with_opacity(0.35, ft.Colors.GREEN_600),
         tooltip="⚡ Entrada Rápida express por escaneo (Devolución, Mov. Interno...)",
         on_click=lambda _: mostrar_dialogo_ingreso_rapido(interfaz),
+        interfaz=interfaz,
     )
     btn_salida = _crear_boton_rapido_sidebar(
         texto="Salida",
@@ -224,6 +235,7 @@ def construir_acceso_rapido_sidebar(interfaz: Any, rol: str) -> ft.Control | Non
         border_color=ft.Colors.with_opacity(0.35, ft.Colors.AMBER_700),
         tooltip="⚡ Salida Rápida express por escaneo (Rotura, Merma, Muestras...)",
         on_click=lambda _: mostrar_dialogo_salida_rapida(interfaz),
+        interfaz=interfaz,
     )
 
     if rol == "operador":

@@ -149,6 +149,7 @@ src/
 │
 ├── ui/                         # Capa de presentación gráfica y vistas (Flet 1.0.x)
 │   ├── design/                 # Sistema de Diseño Unificado (tokens WCAG AA, botones semánticos, diálogos, forms)
+│   ├── help/                   # Ayuda Interactiva por Botón (catalog_entries, button_help_catalog, inspector_mode)
 │   ├── theme.py                # Paleta de colores corporativos Ultratech y tokens visuales
 │   ├── app_config.py           # Constantes de configuración GUI
 │   ├── protocols.py            # Contratos tipados (Protocol) e inyección de AppDependencies

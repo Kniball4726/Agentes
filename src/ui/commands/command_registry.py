@@ -108,7 +108,12 @@ def obtener_comandos_rol(rol: str, interfaz: Any) -> list[TipoComando]:
 
 def obtener_comandos_sistema(interfaz: Any) -> list[TipoComando]:
     """Retorna los comandos globales de personalización de entorno, temas y vistas."""
+    from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
+    from ..help import alternar_modo_ayuda_interactiva
+
     return [
+        ("Ayuda Interactiva (Botones)", "Guía interactiva paso a paso de cada botón de tu rol", ft.Icons.HELP_CENTER, ft.Colors.CYAN_300, lambda: mostrar_centro_ayuda_interactiva(interfaz)),
+        ("Modo Inspector de Ayuda (?)", "Activar o desactivar la inspección interactiva de botones", ft.Icons.HELP_OUTLINE, ft.Colors.AMBER_400, lambda: alternar_modo_ayuda_interactiva(interfaz)),
         ("Mover Barra: A la Izquierda", "Ubicar el panel de menú en el lateral izquierdo", ft.Icons.DOCK, ft.Colors.LIGHT_BLUE_300, lambda: getattr(interfaz, "cambiar_posicion_sidebar", lambda _p: None)("izquierda")),
         ("Mover Barra: A la Derecha", "Ubicar el panel de menú en el lateral derecho", ft.Icons.DOCK, ft.Colors.LIGHT_BLUE_300, lambda: getattr(interfaz, "cambiar_posicion_sidebar", lambda _p: None)("derecha")),
         ("Mover Barra: Arriba (Horizontal)", "Ubicar el menú superior de forma horizontal", ft.Icons.HORIZONTAL_SPLIT, ft.Colors.TEAL_300, lambda: getattr(interfaz, "cambiar_posicion_sidebar", lambda _p: None)("arriba")),

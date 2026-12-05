@@ -468,11 +468,12 @@ class NuevasFuncionalidadesTests(unittest.TestCase):
             encabezado_movil = cast(ft.Column, col_dashboard.controls[0])
             fila_acciones_movil = cast(ft.Row, encabezado_movil.controls[1])
             self.assertFalse(fila_acciones_movil.wrap)
-            self.assertEqual(len(fila_acciones_movil.controls), 4)
+            self.assertEqual(len(fila_acciones_movil.controls), 5)
             self.assertEqual(cast(ft.IconButton, fila_acciones_movil.controls[0]).icon, ft.Icons.SEARCH)
             self.assertTrue(cast(ft.Container, fila_acciones_movil.controls[1]).expand)
-            self.assertIn(cast(ft.IconButton, fila_acciones_movil.controls[2]).icon, (ft.Icons.WB_SUNNY, ft.Icons.DARK_MODE))
-            self.assertEqual(cast(ft.IconButton, fila_acciones_movil.controls[3]).icon, ft.Icons.REFRESH)
+            self.assertEqual(cast(ft.IconButton, fila_acciones_movil.controls[2]).icon, ft.Icons.HELP_OUTLINE)
+            self.assertIn(cast(ft.IconButton, fila_acciones_movil.controls[3]).icon, (ft.Icons.WB_SUNNY, ft.Icons.DARK_MODE))
+            self.assertEqual(cast(ft.IconButton, fila_acciones_movil.controls[4]).icon, ft.Icons.REFRESH)
             # Todos los 18 comandos siguen disponibles para el usuario
             # Comandos de administración disponibles en acordeón tras depuración de secciones
             self.assertGreaterEqual(len(interfaz.controles_tarea), 18)

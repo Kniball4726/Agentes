@@ -17,6 +17,8 @@ Todas las modificaciones notables de este proyecto se documentan en este archivo
   - Refresco inmediato del rol vigente en SQLite al validar tokens efímeros `?dt=` (`src/api/tokens.py`).
 - **Feature `003` — Auditoría Forense Persistente de Denegaciones Documentales:**
   - Cada rechazo `403 Forbidden` de la política documental persiste el evento `ACCESO_DOCUMENTO_DENEGADO` en `logs_auditoria` vía `AuditRecorderProtocol` y `resolver_order_store_opcional` (fail-closed ante errores de BD), exportable directamente por `master` mediante la Feature `001`.
+- **Feature `004` — Ayuda Interactiva por Botón (Modo Inspector `?` + Centro de Ayuda SoD + Tooltips):**
+  - Catálogo completo por rol en `src/ui/help/` (`catalog_entries.py`, `button_help_catalog.py`, `inspector_mode.py`) con botón `?` en encabezado (desktop/móvil) que intercepta clics del menú y accesos rápidos para mostrar pasos numerados, reglas SoD y botón **"Ejecutar ahora"**, más Centro de Ayuda buscable (`dlg_ayuda_interactiva.py` en `198` líneas + `ayuda_interactiva_views.py`).
 - **Documentación SOP:** Actualización de `Documentacion/procedimientos/rol_master.py`, `Manual_Master.pdf`, `README.md` y `src/README.md`.
 
 ### 🧪 Optimización y Hermetismo de Pruebas
