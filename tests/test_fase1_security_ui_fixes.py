@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import os
 import tempfile
 import unittest
@@ -408,7 +409,7 @@ class TestFase1UIRegressionsAndDialogs(unittest.TestCase):
         sm.procesar_stock_fisico.return_value = (Path("inv.xlsx"), {"total": 1})
 
         async def _fake_ejecutar_tarea(_titulo, accion):
-            self.assertFalse(asyncio.iscoroutinefunction(accion))
+            self.assertFalse(inspect.iscoroutinefunction(accion))
             accion()
             return True
 

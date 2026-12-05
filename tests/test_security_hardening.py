@@ -10,6 +10,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -452,6 +453,20 @@ class TestSecretsBackupAndWebhookHardening(unittest.TestCase):
         self.assertIn('set "ESQUEMA=https"', cliente_bat)
         self.assertNotIn("set URL=http://", cliente_bat)
         self.assertIn("$env:STOCKAGENT_BROWSER_EXE", cliente_bat)
+
+
+@pytest.mark.real_pbkdf2
+def test_pbkdf2_produccion_mantiene_600000_iteraciones():
+    """Garantiza que producción conserva exactamente 600.000 iteraciones PBKDF2-HMAC-SHA256."""
+    import src.auth.models as auth_models
+    import src.auth.password as auth_password
+
+    assert auth_models.PASSWORD_ITERATIONS == 600_000
+    assert auth_password.PASSWORD_ITERATIONS == 600_000
+    hashed = auth_password.hash_clave("ClaveProduccionSegura123!")
+    assert hashed.startswith("pbkdf2:sha256:600000$")
+    assert auth_password.verificar_clave("ClaveProduccionSegura123!", hashed) is True
+    assert auth_password.verificar_clave("ClaveIncorrecta123!", hashed) is False
 
 
 if __name__ == "__main__":
