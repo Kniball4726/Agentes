@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa Mental SDD · StockAgent</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --surface: #f1f5f9;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #475569;
+      --code: #0f172a;
+      --primary: #d32f2f;
+      --primary-fg: #ffffff;
+      --accent-hover: #e2e8f0;
+      --c0: #0284c7;
+      --c1: #7c3aed;
+      --c2: #2563eb;
+      --c3: #0d9488;
+      --c4: #d97706;
+      --c5: #16a34a;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --surface: #1e293b;
+      --border: #273449;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --code: #e2e8f0;
+      --primary: #ef4444;
+      --primary-fg: #ffffff;
+      --accent-hover: #1e293b;
+      --c0: #38bdf8;
+      --c1: #a78bfa;
+      --c2: #60a5fa;
+      --c3: #2dd4bf;
+      --c4: #fbbf24;
+      --c5: #4ade80;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    header.card {
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .pill-primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    .muted { color: var(--muted); }
+    h1 { margin: 0; font-size: 20px; line-height: 1.25; }
+    .subtitle { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    button {
+      font: inherit;
+      font-size: 12px;
+      color: var(--fg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+
+    .segmented button.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) { opacity: 0.9; background: var(--primary); }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .legend button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      background: var(--card);
+      padding: 4px 10px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      background: var(--card);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      min-width: 220px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .canvas-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .zoom-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      min-width: 44px;
+      text-align: center;
+    }
+
+    .svg-scroll {
+      width: 100%;
+      overflow-x: auto;
+      padding: 14px;
+    }
+
+    #mindmap-svg { display: block; user-select: none; }
+    .mindmap-node { cursor: pointer; }
+    .mindmap-node:hover .node-box { stroke-width: 2.2; }
+    .connector-path { fill: none; stroke-width: 2; stroke-linecap: round; opacity: 0.78; }
+
+    aside.card {
+      padding: 16px;
+      position: sticky;
+      top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .detail-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .detail-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+
+    .detail-title { margin: 0; font-size: 16px; line-height: 1.3; }
+    .detail-step {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .section-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 5px;
+    }
+
+    .detail-desc { margin: 0; font-size: 13.5px; }
+
+    .artifact-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .artifact-list li {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--code);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      word-break: break-word;
+    }
+
+    .gate-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+    }
+
+    .prompt-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    pre.prompt-box {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--code);
+    }
+
+    .detail-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .footer-grid { grid-template-columns: 1fr; }
+    }
+
+    .rule-card {
+      padding: 13px 15px;
+      font-size: 12.5px;
+    }
+    .rule-card strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .rule-card p { margin: 0; color: var(--muted); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--code);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card">
+      <div>
+        <div class="brand-row">
+          <span class="pill-primary">SDD · StockAgent</span>
+          <span class="muted" style="font-size:12px;">Web Offline Autónoma · Guía Interactiva Paso a Paso</span>
+        </div>
+        <h1>Mapa Mental de Spec-Driven Development en Antigravity</h1>
+        <p class="subtitle">Hacé clic en cualquier nodo (o usá las flechas <strong>← / →</strong>) para ver qué se hace, artefactos, criterio de salida y copiar el prompt exacto.</p>
+      </div>
+
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Modo de flujo">
+          <button id="mode-all" type="button" class="active">Todo</button>
+          <button id="mode-feature" type="button">Feature SDD</button>
+          <button id="mode-fix" type="button">Fix Puntual</button>
+        </div>
+        <button id="btn-expand" type="button">Expandir todo</button>
+        <button id="btn-collapse" type="button">Colapsar pasos</button>
+        <button id="btn-theme" type="button" title="Cambiar tema claro/oscuro">Tema</button>
+      </div>
+    </header>
+
+    <div class="toolbar-row">
+      <div class="legend" id="phase-legend"></div>
+      <input id="search-input" class="search-input" type="search" placeholder="Buscar paso (ej. SoD, refactor, CI, Git)..." aria-label="Buscar paso" />
+    </div>
+
+    <main class="main-grid">
+      <section class="card" style="overflow:hidden;">
+        <div class="canvas-header">
+          <span>Árbol interactivo · clic en <strong>+/−</strong> para expandir o colapsar cada fase</span>
+          <div class="zoom-group">
+            <button id="zoom-out" type="button" aria-label="Alejar">−</button>
+            <span id="zoom-label" class="zoom-label">100%</span>
+            <button id="zoom-in" type="button" aria-label="Acercar">+</button>
+            <button id="zoom-reset" type="button">Reset</button>
+          </div>
+        </div>
+        <div class="svg-scroll">
+          <svg id="mindmap-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+      </section>
+
+      <aside class="card" aria-live="polite">
+        <div class="detail-head">
+          <div>
+            <span id="detail-badge" class="detail-badge"></span>
+            <h2 id="detail-title" class="detail-title"></h2>
+          </div>
+          <span id="detail-step" class="detail-step"></span>
+        </div>
+
+        <div>
+          <h3 class="section-label">Qué se hace en este paso</h3>
+          <p id="detail-desc" class="detail-desc"></p>
+        </div>
+
+        <div>
+          <h3 class="section-label">Artefactos y archivos</h3>
+          <ul id="detail-artifacts" class="artifact-list"></ul>
+        </div>
+
+        <div>
+          <h3 class="section-label">Criterio de salida (Gate)</h3>
+          <div id="detail-gate" class="gate-box"></div>
+        </div>
+
+        <div>
+          <div class="prompt-head">
+            <h3 class="section-label" style="margin:0;">Prompt recomendado</h3>
+            <button id="btn-copy-prompt" type="button">Copiar prompt</button>
+          </div>
+          <pre id="detail-prompt" class="prompt-box"></pre>
+        </div>
+
+        <div class="detail-nav">
+          <button id="btn-prev" type="button">← Anterior</button>
+          <span id="nav-counter" class="detail-step"></span>
+          <button id="btn-next" type="button" class="btn-primary">Siguiente →</button>
+        </div>
+      </aside>
+    </main>
+
+    <section class="footer-grid">
+      <div class="card rule-card">
+        <strong>Regla de Oro · Anti-Drift</strong>
+        <p>Si cambia el comportamiento durante la implementación, actualizá primero <code>spec.md</code> y recién después el código.</p>
+      </div>
+      <div class="card rule-card">
+        <strong>Modularidad Obligatoria</strong>
+        <p>Tras pasar los tests en verde, siempre se ejecuta un pase SRP / composición pura manteniendo diálogos <code>dlg_*.py &lt; 300</code> líneas.</p>
+      </div>
+      <div class="card rule-card">
+        <strong>Gobernanza en CI</strong>
+        <p><code>tests/test_sdd_governance.py</code> vigila límites modulares, presupuesto <code>&lt; 24 KB</code> y salud de specs en cada corrida.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TREE_DATA = {
+      id: "root",
+      label: "SDD · StockAgent",
+      short: "Núcleo SDD",
+      phase: "Inicio",
+      colorVar: "--primary",
+      flow: "all",
+      desc: "Flujo completo de Spec-Driven Development en Antigravity para StockAgent: las especificaciones en specs/ son la fuente de verdad antes de escribir código, respaldadas por AGENTS.md, MEMORY.md y 5 skills ejecutables.",
+      artifacts: [
+        "AGENTS.md (reglas + @[MEMORY.md])",
+        "specs/constitution.md",
+        ".agents/skills/sdd-{specify,plan,tasks,implement,verify}/SKILL.md"
+      ],
+      gate: "Abrir una conversación limpia por cada feature grande (o usar /compact) para trabajar con contexto enfocado.",
+      prompt: "Revisá AGENTS.md y MEMORY.md. Vamos a iniciar un nuevo cambio en StockAgent siguiendo Spec-Driven Development.",
+      children: [
+        {
+          id: "p0",
+          label: "0 · Triaje y Contexto",
+          short: "Paso 0",
+          phase: "Paso 0 · Triaje",
+          colorVar: "--c0",
+          flow: "all",
+          desc: "Antes de escribir specs o código, clasificá el cambio según su riesgo e impacto para evitar burocracia en arreglos chicos y evitar sorpresas en cambios estructurales.",
+          artifacts: ["AGENTS.md", "specs/README.md", "MEMORY.md"],
+          gate: "Definido si el cambio va por Flujo Directo (fix puntual / trivial) o por Flujo SDD Completo (Fases 1 a 5).",
+          prompt: "Evaluá si este cambio requiere SDD completo o fix directo con test de regresión: <descripción breve>.",
+          children: [
+            {
+              id: "p0-1",
+              label: "0.1 · Clasificar riesgo",
+              short: "0.1",
+              phase: "Paso 0 · Triaje",
+              colorVar: "--c0",
+              flow: "all",
+              desc: "¿Toca funcionalidad nueva, SQLite (PRAGMA user_version), endpoints /api/v1/, permisos IAM/SoD, flujos críticos de stock/FEFO o Flutter? Sí -> SDD completo. ¿Solo falla una función sin cambiar contratos? -> Fix puntual.",
+              artifacts: ["specs/README.md (matriz de obligatoriedad)"],
+              gate: "Tipo de cambio acordado sin ambigüedad.",
+              prompt: "Necesito evaluar el alcance de este cambio antes de empezar: <problema>. Indicame si conviene SDD completo o bugfix puntual."
+            },
+            {
+              id: "p0-2",
+              label: "0.2 · Ruta Fix Puntual",
+              short: "0.2",
+              phase: "Ruta Rápida · Bugfix",
+              colorVar: "--c0",
+              flow: "fix",
+              desc: "Para bugs que violan comportamiento ya definido: 1) reproducir con test hermético en rojo, 2) corregir con código modular sin tocar contratos ni SoD, 3) correr ruff + compileall + pytest, 4) anotar en MEMORY.md solo si fue una trampa reutilizable.",
+              artifacts: ["tests/test_<modulo>.py", "MEMORY.md (solo si hay gotcha)"],
+              gate: "Test de regresión pasa de rojo a verde y suite completa en verde sin romper modularidad.",
+              prompt: "Necesito un fix puntual (sin cambiar contratos ni SoD):\n- Función afectada: <módulo>\n- Pasos para reproducir: <pasos>\n- Actual vs Esperado: <error> vs <esperado>\nPrimero reproducilo con un test que falle, arreglalo de forma modular y corré ruff + pytest."
+            },
+            {
+              id: "p0-3",
+              label: "0.3 · Afinar idea (/grill-me)",
+              short: "0.3",
+              phase: "Paso 0 · Triaje",
+              colorVar: "--c0",
+              flow: "feature",
+              desc: "Si la idea todavía está difusa o hay decisiones abiertas de negocio/SoD, abrí un chat nuevo y usá /grill-me para resolver dudas antes de redactar la spec.",
+              artifacts: ["Chat nuevo / limpio en Antigravity"],
+              gate: "Objetivo de negocio, roles involucrados y límites claros para entrar a Fase 1.",
+              prompt: "/grill-me Quiero diseñar una nueva funcionalidad en StockAgent para <idea>. Haceme las preguntas clave antes de pasar a sdd-specify."
+            }
+          ]
+        },
+        {
+          id: "p1",
+          label: "1 · Especificar (sdd-specify)",
+          short: "Fase 1",
+          phase: "Fase 1 · Specify",
+          colorVar: "--c1",
+          flow: "feature",
+          desc: "Define QUÉ se construye y POR QUÉ, de forma 100% verificable y libre de detalles internos de implementación (sin clases, sin SQL ni nombres de funciones).",
+          artifacts: [
+            "specs/features/NNN-<slug>/spec.md",
+            "specs/templates/spec.template.md",
+            "specs/features/README.md"
+          ],
+          gate: "spec.md aprobada por vos, con 0 [NEEDS CLARIFICATION] pendientes y matriz SoD cerrada.",
+          prompt: "Usá sdd-specify para especificar la feature NNN:\n- Problema: <qué falla o falta>\n- Comportamiento esperado: <qué hace el usuario>\n- Roles SoD: <quién SÍ y quién NO>\n- Out of Scope: <qué queda afuera>\nAvanzá solo hasta Fase 1 para revisar spec.md.",
+          children: [
+            {
+              id: "p1-1",
+              label: "1.1 · Alcance e In/Out of Scope",
+              short: "1.1",
+              phase: "Fase 1 · Specify",
+              colorVar: "--c1",
+              flow: "feature",
+              desc: "Describe el problema operativo y delimita explícitamente qué entra y qué NO entra para frenar el scope creep del agente.",
+              artifacts: ["specs/features/NNN-<slug>/spec.md (§1 y §2)"],
+              gate: "Alcance acotado a un vertical slice cohesivo (sin mezclar dos features).",
+              prompt: "Ajustá la sección Out of Scope de spec.md para excluir explícitamente <elemento>."
+            },
+            {
+              id: "p1-2",
+              label: "1.2 · Matriz IAM / SoD (6 roles)",
+              short: "1.2",
+              phase: "Fase 1 · Specify",
+              colorVar: "--c1",
+              flow: "feature",
+              desc: "Define permisos y restricciones para master, administrador, operador, picker, despachador y consulta, más eventos de auditoría exigidos.",
+              artifacts: ["specs/features/NNN-<slug>/spec.md (§3)"],
+              gate: "Los 6 roles tienen permiso o denegación explícita (fail-closed).",
+              prompt: "Completá la tabla SoD de spec.md asegurando que master quede aislado de la lógica operativa."
+            },
+            {
+              id: "p1-3",
+              label: "1.3 · Requisitos RF-XX y Given/When/Then",
+              short: "1.3",
+              phase: "Fase 1 · Specify",
+              colorVar: "--c1",
+              flow: "feature",
+              desc: "Numera requisitos estables RF-01..RF-XX y escenarios verificables cubriendo flujo feliz, bloqueo 401/403, entradas inválidas, vacíos y aislamiento Prod/QA.",
+              artifacts: ["specs/features/NNN-<slug>/spec.md (§4 y §5)"],
+              gate: "Cada RF-XX tiene al menos un escenario Given/When/Then medible.",
+              prompt: "Agregá escenarios Given/When/Then para casos borde (error de validación, 403 SoD y ambiente QA)."
+            },
+            {
+              id: "p1-4",
+              label: "1.4 · Cerrar [NEEDS CLARIFICATION]",
+              short: "1.4",
+              phase: "Fase 1 · Specify",
+              colorVar: "--c1",
+              flow: "feature",
+              desc: "Respondés todas las preguntas marcadas con [NEEDS CLARIFICATION] y aprobás la spec antes de diseñar arquitectura.",
+              artifacts: ["specs/features/NNN-<slug>/spec.md (§8)"],
+              gate: "Cero [NEEDS CLARIFICATION] abiertos; estado pasa a Approved.",
+              prompt: "Aprobada la spec NNN con estas respuestas: <respuestas>. Actualizala a Approved."
+            }
+          ]
+        },
+        {
+          id: "p2",
+          label: "2 · Planificar (sdd-plan)",
+          short: "Fase 2",
+          phase: "Fase 2 · Plan",
+          colorVar: "--c2",
+          flow: "feature",
+          desc: "Traduce la spec aprobada en diseño técnico real basado en el código existente de StockAgent y validado contra la Constitución.",
+          artifacts: [
+            "specs/features/NNN-<slug>/plan.md",
+            "specs/features/NNN-<slug>/contracts/*.md",
+            "specs/adrs/ADR-NNNN-*.md (si aplica)"
+          ],
+          gate: "Los 6 principios de specs/constitution.md validados, archivos mapeados y estrategia de pruebas/rollback definida.",
+          prompt: "Aprobada spec.md de la feature NNN. Ejecutá sdd-plan validando contra specs/constitution.md sin modificar código aún.",
+          children: [
+            {
+              id: "p2-1",
+              label: "2.1 · Inspeccionar código real",
+              short: "2.1",
+              phase: "Fase 2 · Plan",
+              colorVar: "--c2",
+              flow: "feature",
+              desc: "El agente lee los módulos reales de src/, assets/ o stockagent_mobile/ para evitar supuestos falsos sobre firmas, excepciones o índices SQLite.",
+              artifacts: ["src/**", "tests/** (solo lectura)"],
+              gate: "Todos los archivos y contratos existentes verificados antes de diseñar.",
+              prompt: "Antes de escribir plan.md, inspeccioná los repositorios y endpoints reales afectados en src/."
+            },
+            {
+              id: "p2-2",
+              label: "2.2 · Chequeo Constitucional y ADR",
+              short: "2.2",
+              phase: "Fase 2 · Plan",
+              colorVar: "--c2",
+              flow: "feature",
+              desc: "Evalúa SQLite WAL + sqlite_connection, IAM/SoD + secretos DPAPI/Fernet, composición pura acíclica, aislamiento Prod/QA, offline/Flutter y CI/SOP. Si se requiere excepción, se redacta un ADR.",
+              artifacts: ["specs/constitution.md", "specs/adrs/ADR-NNNN-*.md"],
+              gate: "6/6 principios cumplidos o ADR aprobado.",
+              prompt: "Verificá explícitamente los 6 principios de specs/constitution.md en plan.md; si algo requiere excepción, creá primero un ADR."
+            },
+            {
+              id: "p2-3",
+              label: "2.3 · Contratos, Migraciones y Rollback",
+              short: "2.3",
+              phase: "Fase 2 · Plan",
+              colorVar: "--c2",
+              flow: "feature",
+              desc: "Detalla endpoints /api/v1/, esquemas Pydantic, Protocol, migraciones PRAGMA user_version idempotentes, matriz de tests y plan de reversión seguro.",
+              artifacts: ["specs/features/NNN-<slug>/plan.md", "contracts/*.md"],
+              gate: "Cada RF-XX está mapeado a capas, archivos y pruebas concretas.",
+              prompt: "Documentá el contrato HTTP exacto en contracts/ y el plan de rollback en plan.md."
+            }
+          ]
+        },
+        {
+          id: "p3",
+          label: "3 · Desglosar Tareas (sdd-tasks)",
+          short: "Fase 3",
+          phase: "Fase 3 · Tasks",
+          colorVar: "--c3",
+          flow: "feature",
+          desc: "Convierte plan.md en una lista atómica y ordenada por dependencias (T-01..T-NN) donde cada tarea tiene archivos exactos y verificación concreta.",
+          artifacts: [
+            "specs/features/NNN-<slug>/tasks.md",
+            "specs/templates/tasks.template.md",
+            "specs/features/README.md"
+          ],
+          gate: "100% de RF-XX y escenarios cubiertos; incluye tareas de tests, refactor modular, SOP y CI; estado Planned.",
+          prompt: "Ejecutá sdd-tasks para la feature NNN generando tasks.md ordenado por dependencias y trazado a RF-XX.",
+          children: [
+            {
+              id: "p3-1",
+              label: "3.1 · Fases A–C (Datos -> Dominio -> UI)",
+              short: "3.1",
+              phase: "Fase 3 · Tasks",
+              colorVar: "--c3",
+              flow: "feature",
+              desc: "Ordena las tareas de abajo hacia arriba: esquema/contratos -> repositorios/servicios/API/SoD -> UI Flet/PWA/Flutter.",
+              artifacts: ["specs/features/NNN-<slug>/tasks.md"],
+              gate: "Sin dependencias circulares ni tareas monolíticas ambiguas.",
+              prompt: "Dividí las tareas de tasks.md en bloques atómicos por capa con su verificación individual."
+            },
+            {
+              id: "p3-2",
+              label: "3.2 · Fases D–E (Tests, Refactor, SOP, CI)",
+              short: "3.2",
+              phase: "Fase 3 · Tasks",
+              colorVar: "--c3",
+              flow: "feature",
+              desc: "Incluye explícitamente tests herméticos, pase de refactorización modular anti-monolito, actualización de README/SOP, puertas de CI y sdd-verify.",
+              artifacts: ["specs/features/NNN-<slug>/tasks.md"],
+              gate: "Checklist completo listo para ejecutar sin olvidar calidad ni documentación.",
+              prompt: "Confirmá que tasks.md incluya refactorización modular, tests herméticos, SOP y sdd-verify."
+            }
+          ]
+        },
+        {
+          id: "p4",
+          label: "4 · Implementar (sdd-implement)",
+          short: "Fase 4",
+          phase: "Fase 4 · Implement",
+          colorVar: "--c4",
+          flow: "feature",
+          desc: "Ejecuta tasks.md tarea por tarea respetando los invariantes de StockAgent, aplicando refactorización modular tras los tests y validando todo el CI local.",
+          artifacts: [
+            "src/**, assets/**, stockagent_mobile/**",
+            "tests/test_*.py",
+            "Documentacion/procedimientos/*, README.md"
+          ],
+          gate: "Todas las tareas de código/tests/refactor/SOP en [x] y CI local con 0 errores.",
+          prompt: "Ejecutá sdd-implement para la feature NNN siguiendo tasks.md paso a paso, incluyendo el pase de refactorización modular y las puertas de CI.",
+          children: [
+            {
+              id: "p4-1",
+              label: "4.1 · Ejecutar T-01..T-NN + Anti-Drift",
+              short: "4.1",
+              phase: "Fase 4 · Implement",
+              colorVar: "--c4",
+              flow: "feature",
+              desc: "Implementa respetando sqlite_connection, excepciones tipadas (sin except: pass en backend), SoD en servidor y aislamiento Prod/QA. Si cambia un requisito, se actualiza spec.md primero.",
+              artifacts: ["src/**", "specs/features/NNN-<slug>/tasks.md"],
+              gate: "Cada tarea se marca [x] solo después de pasar su verificación.",
+              prompt: "Avanzá con las tareas de Fase A y B de tasks.md verificando cada una antes de marcar [x]."
+            },
+            {
+              id: "p4-2",
+              label: "4.2 · Pruebas Herméticas",
+              short: "4.2",
+              phase: "Fase 4 · Implement",
+              colorVar: "--c4",
+              flow: "all",
+              desc: "Escribe tests aislados usando tmp_path y STOCKAGENT_ENV explícito (jamás mutar data/ ni Descuentos/), cubriendo todos los Given/When/Then y los 6 roles.",
+              artifacts: ["tests/test_<feature>.py", "tests/conftest.py"],
+              gate: "Suite de la feature 100% en verde sin efectos colaterales en disco.",
+              prompt: "Escribí tests herméticos en tmp_path con STOCKAGENT_ENV explícito cubriendo todos los escenarios de spec.md."
+            },
+            {
+              id: "p4-3",
+              label: "4.3 · Pase Refactorización Modular",
+              short: "4.3",
+              phase: "Fase 4 · Implement",
+              colorVar: "--c4",
+              flow: "all",
+              desc: "Regla global obligatoria: con tests en verde, revisar todo el código nuevo/modificado para extraer helpers/formateadores/servicios cohesivos (SRP, composición pura, dlg_*.py < 300 líneas) preservando contratos.",
+              artifacts: ["Módulos cohesivos en src/**", "~/.gemini/config/AGENTS.md"],
+              gate: "Cero funciones o archivos monolíticos; tests y ruff siguen 100% verdes.",
+              prompt: "Ejecutá el pase obligatorio de refactorización modular sobre lo implementado preservando contratos y re-ejecutando tests."
+            },
+            {
+              id: "p4-4",
+              label: "4.4 · Puertas de CI Local",
+              short: "4.4",
+              phase: "Fase 4 · Implement",
+              colorVar: "--c4",
+              flow: "all",
+              desc: "Ejecutar ruff check src tests, compileall -q src tests, pytest tests/ -q -p no:cacheprovider (incluye test_sdd_governance.py y test_sqlite_closing.py), y tsc / flutter analyze si se tocaron PWA o móvil.",
+              artifacts: [".github/workflows/ci.yml", "tests/test_sdd_governance.py"],
+              gate: "0 errores de lint, 0 fallos en toda la suite y 0 archivos temporales residuales.",
+              prompt: "Corré todas las puertas de CI locales: ruff, compileall y la suite completa de pytest."
+            }
+          ]
+        },
+        {
+          id: "p5",
+          label: "5 · Verificar y Cerrar (sdd-verify)",
+          short: "Fase 5",
+          phase: "Fase 5 · Verify & Git",
+          colorVar: "--c5",
+          flow: "feature",
+          desc: "Auditoría final objetiva 1:1 antes de declarar terminada la feature, cerrando trazabilidad, memoria viva y commits limpios en Git.",
+          artifacts: [
+            "specs/features/NNN-<slug>/{spec,plan,tasks}.md",
+            "specs/features/README.md",
+            "MEMORY.md, CHANGELOG.md"
+          ],
+          gate: "Veredicto 100% conforme, estado Implemented/Completed, git status limpio y commits atómicos listos.",
+          prompt: "Ejecutá sdd-verify para la feature NNN con tabla de trazabilidad 1:1, cerrá estados y actualizá MEMORY.md si hubo aprendizajes reutilizables.",
+          children: [
+            {
+              id: "p5-1",
+              label: "5.1 · Matriz 1:1 y Constitución",
+              short: "5.1",
+              phase: "Fase 5 · Verify & Git",
+              colorVar: "--c5",
+              flow: "feature",
+              desc: "Confirma en código real cada RF-XX y Given/When/Then, cumplimiento de SQLite/SoD/modularidad/Prod-QA y sincronización de documentación SOP (README / manuales PDF).",
+              artifacts: ["Reporte de trazabilidad RF-XX <-> Código <-> Tests"],
+              gate: "Cero brechas; si falta algo se reabre tarea en tasks.md sin cerrar.",
+              prompt: "Auditá 1:1 cada RF-XX de la feature NNN contra el código, los tests y specs/constitution.md."
+            },
+            {
+              id: "p5-2",
+              label: "5.2 · Cerrar Estados y MEMORY.md",
+              short: "5.2",
+              phase: "Fase 5 · Verify & Git",
+              colorVar: "--c5",
+              flow: "feature",
+              desc: "Actualiza Estado: Implemented (spec.md), Estado: Completed (plan.md y tasks.md), catálogo specs/features/README.md y registra en MEMORY.md solo gotchas reutilizables (< 150 líneas).",
+              artifacts: ["specs/features/README.md", "MEMORY.md"],
+              gate: "tests/test_sdd_governance.py pasa en verde validando el cierre.",
+              prompt: "Marcá la feature NNN como Implemented, actualizá el catálogo y registrá en MEMORY.md solo aprendizajes reutilizables."
+            },
+            {
+              id: "p5-3",
+              label: "5.3 · Commit Atómico y Release",
+              short: "5.3",
+              phase: "Fase 5 · Verify & Git",
+              colorVar: "--c5",
+              flow: "all",
+              desc: "Commitea juntos la carpeta specs/features/NNN-.../, el código y los tests para que Git conserve el por qué junto al cómo; actualizá CHANGELOG.md y regenerá manuales PDF si cambiaron SOPs.",
+              artifacts: ["Git commit atómico", "CHANGELOG.md", "Documentacion/*.pdf"],
+              gate: "Árbol limpio (git status vacío) listo para git push y validación en GitHub Actions.",
+              prompt: "Prepará commits atómicos locales agrupando specs + código + tests de la feature NNN (sin push)."
+            }
+          ]
+        }
+      ]
+    };
+
+    const collapsed = new Set();
+    let activeMode = "all";
+    let searchTerm = "";
+    let selectedId = "root";
+    let zoom = 1;
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      const btn = document.getElementById("btn-theme");
+      btn.textContent = theme === "dark" ? "Tema claro" : "Tema oscuro";
+      try { localStorage.setItem("sdd_mindmap_theme", theme); } catch (_e) {}
+    }
+
+    function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem("sdd_mindmap_theme"); } catch (_e) {}
+      if (saved === "light" || saved === "dark") {
+        applyTheme(saved);
+      } else {
+        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(prefersDark ? "dark" : "light");
+      }
+    }
+
+    function nodeMatchesSearch(node) {
+      if (!searchTerm) return true;
+      const q = searchTerm.toLowerCase();
+      const haystack = `${node.label} ${node.phase} ${node.desc} ${(node.artifacts || []).join(" ")}`.toLowerCase();
+      return haystack.includes(q);
+    }
+
+    function matchesFlow(node) {
+      const flowOk =
+        activeMode === "all" ||
+        node.flow === "all" ||
+        node.flow === activeMode ||
+        (node.children && node.children.some(matchesFlow));
+      if (!flowOk) return false;
+      if (!searchTerm) return true;
+      return nodeMatchesSearch(node) || (node.children && node.children.some(matchesFlow));
+    }
+
+    function flattenVisible(node, out = []) {
+      if (!matchesFlow(node)) return out;
+      out.push(node);
+      if (node.children && !collapsed.has(node.id)) {
+        for (const ch of node.children) flattenVisible(ch, out);
+      }
+      return out;
+    }
+
+    function getCssVar(varName) {
+      return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+    }
+
+    const NODE_H = 38;
+    const V_GAP = 14;
+    const COL_X = [24, 240, 495];
+    const COL_W = [175, 212, 260];
+
+    function buildLayout(node, depth = 0) {
+      const visibleChildren =
+        node.children && !collapsed.has(node.id)
+          ? node.children.filter(matchesFlow)
+          : [];
+      const laidChildren = visibleChildren.map((ch) => buildLayout(ch, depth + 1));
+      const height =
+        laidChildren.length === 0
+          ? NODE_H
+          : laidChildren.reduce((acc, c) => acc + c.height, 0) + V_GAP * (laidChildren.length - 1);
+      return {
+        node,
+        depth,
+        height,
+        children: laidChildren,
+        x: COL_X[depth] ?? 24 + depth * 235,
+        w: COL_W[depth] ?? 245,
+        y: 0,
+      };
+    }
+
+    function assignY(layout, topY) {
+      if (layout.children.length === 0) {
+        layout.y = topY + layout.height / 2;
+        return;
+      }
+      let cursor = topY;
+      for (const ch of layout.children) {
+        assignY(ch, cursor);
+        cursor += ch.height + V_GAP;
+      }
+      layout.y = (layout.children[0].y + layout.children[layout.children.length - 1].y) / 2;
+    }
+
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      return el;
+    }
+
+    function renderMindmap() {
+      const svg = document.getElementById("mindmap-svg");
+      svg.innerHTML = "";
+
+      const layout = buildLayout(TREE_DATA, 0);
+      const padY = 24;
+      assignY(layout, padY);
+
+      const baseW = 795;
+      const baseH = Math.max(layout.height + padY * 2, 260);
+      svg.setAttribute("viewBox", `0 0 ${baseW} ${baseH}`);
+      svg.style.width = `${Math.round(baseW * zoom)}px`;
+      svg.style.height = `${Math.round(baseH * zoom)}px`;
+
+      const edgesGroup = createSvgEl("g");
+      const nodesGroup = createSvgEl("g");
+      svg.appendChild(edgesGroup);
+      svg.appendChild(nodesGroup);
+
+      const cardBg = getCssVar("--card");
+      const surfaceBg = getCssVar("--surface");
+      const fgColor = getCssVar("--fg");
+      const primaryFg = getCssVar("--primary-fg");
+      const borderCol = getCssVar("--border");
+
+      function drawRec(item) {
+        const accent = getCssVar(item.node.colorVar) || getCssVar("--primary");
+
+        for (const ch of item.children) {
+          const chAccent = getCssVar(ch.node.colorVar) || accent;
+          const x1 = item.x + item.w;
+          const y1 = item.y;
+          const x2 = ch.x;
+          const y2 = ch.y;
+          const midX = (x1 + x2) / 2;
+          edgesGroup.appendChild(
+            createSvgEl("path", {
+              d: `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`,
+              class: "connector-path",
+              stroke: chAccent,
+            })
+          );
+          drawRec(ch);
+        }
+
+        const isSelected = item.node.id === selectedId;
+        const hasChildren = (item.node.children || []).some(matchesFlow);
+        const isCollapsed = collapsed.has(item.node.id);
+        const g = createSvgEl("g", { class: "mindmap-node" });
+        const boxX = item.x;
+        const boxY = item.y - NODE_H / 2;
+
+        g.appendChild(
+          createSvgEl("rect", {
+            x: boxX,
+            y: boxY,
+            width: item.w,
+            height: NODE_H,
+            rx: item.depth === 0 ? 12 : 9,
+            fill: item.depth === 0 ? accent : isSelected ? surfaceBg : cardBg,
+            stroke: isSelected ? accent : item.depth === 0 ? accent : borderCol,
+            "stroke-width": isSelected ? 2.6 : 1.3,
+            class: "node-box",
+          })
+        );
+
+        if (item.depth > 0) {
+          g.appendChild(
+            createSvgEl("rect", {
+              x: boxX + 1,
+              y: boxY + 5,
+              width: 4,
+              height: NODE_H - 10,
+              rx: 2,
+              fill: accent,
+            })
+          );
+        }
+
+        const text = createSvgEl("text", {
+          x: boxX + (item.depth === 0 ? item.w / 2 : 14),
+          y: item.y + 4.5,
+          "text-anchor": item.depth === 0 ? "middle" : "start",
+          "font-size": item.depth === 0 ? "13.5" : "12.5",
+          "font-weight": item.depth <= 1 ? "700" : "500",
+          fill: item.depth === 0 ? primaryFg : fgColor,
+        });
+        text.textContent = item.node.label;
+        g.appendChild(text);
+
+        g.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          selectedId = item.node.id;
+          renderAll();
+        });
+
+        if (hasChildren && item.depth > 0) {
+          const btnG = createSvgEl("g", { style: "cursor:pointer" });
+          const cx = boxX + item.w;
+          const cy = item.y;
+          btnG.appendChild(
+            createSvgEl("circle", {
+              cx,
+              cy,
+              r: 9,
+              fill: surfaceBg,
+              stroke: accent,
+              "stroke-width": 1.6,
+            })
+          );
+          const sign = createSvgEl("text", {
+            x: cx,
+            y: cy + 4,
+            "text-anchor": "middle",
+            "font-size": "12",
+            "font-weight": "700",
+            fill: fgColor,
+          });
+          sign.textContent = isCollapsed ? "+" : "−";
+          btnG.appendChild(sign);
+          btnG.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            if (collapsed.has(item.node.id)) collapsed.delete(item.node.id);
+            else collapsed.add(item.node.id);
+            renderAll();
+          });
+          g.appendChild(btnG);
+        }
+
+        nodesGroup.appendChild(g);
+      }
+
+      drawRec(layout);
+    }
+
+    function renderLegend() {
+      const container = document.getElementById("phase-legend");
+      container.innerHTML = "";
+      for (const branch of TREE_DATA.children) {
+        if (!matchesFlow(branch)) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        dot.style.backgroundColor = `var(${branch.colorVar})`;
+        const lbl = document.createElement("span");
+        lbl.textContent = branch.label;
+        btn.appendChild(dot);
+        btn.appendChild(lbl);
+        btn.addEventListener("click", () => {
+          collapsed.delete(branch.id);
+          selectedId = branch.id;
+          renderAll();
+        });
+        container.appendChild(btn);
+      }
+    }
+
+    function renderDetail() {
+      const visible = flattenVisible(TREE_DATA);
+      let node = visible.find((n) => n.id === selectedId);
+      if (!node) {
+        node = visible[0] || TREE_DATA;
+        selectedId = node.id;
+      }
+
+      const idx = visible.findIndex((n) => n.id === node.id);
+      const badge = document.getElementById("detail-badge");
+      badge.textContent = node.phase;
+      badge.style.backgroundColor = `color-mix(in srgb, var(${node.colorVar}) 16%, transparent)`;
+      badge.style.color = `var(${node.colorVar})`;
+      badge.style.border = `1px solid color-mix(in srgb, var(${node.colorVar}) 42%, transparent)`;
+
+      document.getElementById("detail-title").textContent = node.label;
+      document.getElementById("detail-step").textContent = node.short;
+      document.getElementById("detail-desc").textContent = node.desc;
+      document.getElementById("detail-gate").textContent = node.gate;
+
+      const ul = document.getElementById("detail-artifacts");
+      ul.innerHTML = "";
+      for (const art of node.artifacts || []) {
+        const li = document.createElement("li");
+        li.textContent = art;
+        ul.appendChild(li);
+      }
+
+      document.getElementById("detail-prompt").textContent = node.prompt || "";
+      document.getElementById("nav-counter").textContent = `${idx + 1} / ${visible.length}`;
+
+      document.getElementById("btn-prev").disabled = idx <= 0;
+      document.getElementById("btn-next").disabled = idx >= visible.length - 1;
+    }
+
+    function updateModeButtons() {
+      for (const m of ["all", "feature", "fix"]) {
+        document.getElementById(`mode-${m}`).classList.toggle("active", m === activeMode);
+      }
+    }
+
+    function renderAll() {
+      updateModeButtons();
+      renderLegend();
+      renderDetail();
+      renderMindmap();
+    }
+
+    function stepSelection(delta) {
+      const visible = flattenVisible(TREE_DATA);
+      const idx = visible.findIndex((n) => n.id === selectedId);
+      const nextIdx = idx + delta;
+      if (nextIdx >= 0 && nextIdx < visible.length) {
+        selectedId = visible[nextIdx].id;
+        renderAll();
+      }
+    }
+
+    for (const m of ["all", "feature", "fix"]) {
+      document.getElementById(`mode-${m}`).addEventListener("click", () => {
+        activeMode = m;
+        renderAll();
+      });
+    }
+
+    document.getElementById("search-input").addEventListener("input", (ev) => {
+      searchTerm = ev.target.value.trim();
+      if (searchTerm) collapsed.clear();
+      renderAll();
+    });
+
+    document.getElementById("btn-expand").addEventListener("click", () => {
+      collapsed.clear();
+      renderAll();
+    });
+
+    document.getElementById("btn-collapse").addEventListener("click", () => {
+      for (const branch of TREE_DATA.children) collapsed.add(branch.id);
+      renderAll();
+    });
+
+    document.getElementById("btn-theme").addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      applyTheme(current === "dark" ? "light" : "dark");
+      renderMindmap();
+    });
+
+    document.getElementById("zoom-in").addEventListener("click", () => {
+      zoom = Math.min(1.4, +(zoom + 0.1).toFixed(2));
+      document.getElementById("zoom-label").textContent = `${Math.round(zoom * 100)}%`;
+      renderMindmap();
+    });
+
+    document.getElementById("zoom-out").addEventListener("click", () => {
+      zoom = Math.max(0.7, +(zoom - 0.1).toFixed(2));
+      document.getElementById("zoom-label").textContent = `${Math.round(zoom * 100)}%`;
+      renderMindmap();
+    });
+
+    document.getElementById("zoom-reset").addEventListener("click", () => {
+      zoom = 1;
+      document.getElementById("zoom-label").textContent = "100%";
+      renderMindmap();
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => stepSelection(-1));
+    document.getElementById("btn-next").addEventListener("click", () => stepSelection(1));
+
+    document.addEventListener("keydown", (ev) => {
+      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+      if (ev.key === "ArrowLeft") stepSelection(-1);
+      if (ev.key === "ArrowRight") stepSelection(1);
+    });
+
+    document.getElementById("btn-copy-prompt").addEventListener("click", async () => {
+      const text = document.getElementById("detail-prompt").textContent || "";
+      const btn = document.getElementById("btn-copy-prompt");
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copiado ✓";
+      } catch (_err) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        btn.textContent = "Copiado ✓";
+      }
+      setTimeout(() => { btn.textContent = "Copiar prompt"; }, 1600);
+    });
+
+    initTheme();
+    renderAll();
+  </script>
+</body>
+</html>

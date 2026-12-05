@@ -3,6 +3,8 @@
 Este directorio contiene la **fuente de verdad funcional y arquitectónica** de **StockAgent**.
 En Spec-Driven Development, toda funcionalidad nueva o cambio estructural comienza por una especificación clara y verificable antes de escribir código.
 
+> **Guía visual interactiva:** Abrí [`mapa-mental-sdd.html`](./mapa-mental-sdd.html) en cualquier navegador (100% offline, con modo claro/oscuro, buscador y prompts copiables paso a paso).
+
 ---
 
 ## Flujo de Trabajo (4 Fases + Verificación)
@@ -30,6 +32,7 @@ flowchart LR
 ```text
 specs/
 ├── README.md                    # Esta guía
+├── mapa-mental-sdd.html         # Mapa mental interactivo offline (abrir en navegador)
 ├── constitution.md              # Principios e invariantes no negociables de StockAgent
 ├── templates/                   # Plantillas oficiales para nuevos documentos
 │   ├── spec.template.md         # Especificación funcional (agnóstica a implementación)
