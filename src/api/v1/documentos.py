@@ -8,12 +8,18 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Dict
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
-from ..deps import require_document_access
+from ..deps import require_document_access, resolver_order_store_opcional
+from ...core.environment import is_qa_environment
 from ...core.security_utils import ruta_en_directorios_permitidos
 from ...paths import application_root
+from .documentos_acl import (
+    PARTES_SIEMPRE_PROHIBIDAS,
+    directorios_documentos_por_ambiente,
+    exigir_acceso_documento_por_rol,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -35,35 +41,12 @@ EXTENSIONES_PERMITIDAS = {
 }
 
 # Carpetas y archivos estrictamente protegidos / prohibidos
-PARTES_PROHIBIDAS = {
-    ".git",
-    ".env",
-    ".venv",
-    "__pycache__",
-    ".vscode",
-    "usuarios.sqlite3",
-    "usuarios.db",
-    "secretos.py",
-    "certs",
-    "backups",
-    "logs",
-    ".clave_secretos",
-}
+PARTES_PROHIBIDAS = set(PARTES_SIEMPRE_PROHIBIDAS)
 
 
 def _directorios_documentos_permitidos(app_root: Path) -> list[Path]:
-    """Lista blanca estricta de directorios habilitados para visualización/descarga."""
-    return [
-        (app_root / "data" / "pedidos_archivos").resolve(),
-        (app_root / "data" / "informes").resolve(),
-        (app_root / "data_qa" / "pedidos_archivos").resolve(),
-        (app_root / "data_qa" / "informes").resolve(),
-        (app_root / "Descuentos").resolve(),
-        (app_root / "Descuentos_QA").resolve(),
-        (app_root / "Documentacion").resolve(),
-        (app_root / "Fabrica").resolve(),
-        (app_root / "StockFisico").resolve(),
-    ]
+    """Lista blanca estricta de directorios habilitados según el ambiente activo (Prod vs. QA)."""
+    return directorios_documentos_por_ambiente(app_root, es_qa=is_qa_environment())
 
 
 def resolver_ruta_documento(ruta_param: str) -> Path:
@@ -146,6 +129,7 @@ def resolver_ruta_documento(ruta_param: str) -> Path:
 @router.get("/ver", summary="Visualizar documento inline (sin descarga forzada)")
 @router.get("/visor", summary="Visualizar documento inline")
 async def ver_documento(
+    request: Request,
     p: str = Query(..., description="Ruta relativa o nombre del documento"),
     descargar: bool = Query(False, description="Forzar descarga en vez de visualización inline"),
     _user: Dict[str, Any] = Depends(require_document_access),
@@ -156,6 +140,14 @@ async def ver_documento(
     nativas de impresión (Ctrl+P / botón Imprimir) y descarga manual bajo demanda.
     """
     archivo = resolver_ruta_documento(p)
+    app_root = Path(application_root()).resolve()
+    exigir_acceso_documento_por_rol(
+        _user,
+        archivo,
+        app_root,
+        es_qa=is_qa_environment(),
+        order_store=resolver_order_store_opcional(request),
+    )
     ext = archivo.suffix.lower()
 
     # Mapeo de Media Types
@@ -183,6 +175,7 @@ async def ver_documento(
         "Cache-Control": "no-cache, no-store, must-revalidate",
         "Pragma": "no-cache",
         "Expires": "0",
+        "X-Content-Type-Options": "nosniff",
     }
 
     return FileResponse(
@@ -196,8 +189,9 @@ async def ver_documento(
 @router.get("/ver/{nombre_archivo:path}", summary="Visualizar documento por nombre directo o subruta")
 async def ver_documento_path(
     nombre_archivo: str,
+    request: Request,
     descargar: bool = Query(False),
     _user: Dict[str, Any] = Depends(require_document_access),
 ):
     """Alias para visualización directa mediante ruta en path."""
-    return await ver_documento(p=nombre_archivo, descargar=descargar, _user=_user)
+    return await ver_documento(request=request, p=nombre_archivo, descargar=descargar, _user=_user)

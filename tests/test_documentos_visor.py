@@ -1,8 +1,10 @@
 """Tests unitarios para la visualización inline de documentos y prevención de descarga forzada."""
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from starlette.testclient import TestClient
 from fastapi import FastAPI
 
@@ -28,7 +30,13 @@ class TestDocumentosVisor(unittest.TestCase):
         self._doc_tokens.clear()
 
         self._tmpdir = tempfile.TemporaryDirectory()
-        self.store = UserStore(Path(self._tmpdir.name) / "auth_docs.db")
+        self.app_root = Path(self._tmpdir.name).resolve()
+        self._patch_root = patch("src.api.v1.documentos.application_root", return_value=self.app_root)
+        self._patch_env = patch.dict(os.environ, {"STOCKAGENT_ENV": "production"})
+        self._patch_root.start()
+        self._patch_env.start()
+
+        self.store = UserStore(self.app_root / "auth_docs.db")
         self.user = self.store.create_user("docviewer", "ClaveSegura123!", "administrador")
         self.token = crear_sesion(self.user, self.store)
 
@@ -39,9 +47,8 @@ class TestDocumentosVisor(unittest.TestCase):
             self.app, headers={"Authorization": f"Bearer {self.token}"}
         )
         self.anon_client = TestClient(self.app)
-        self.app_root = Path(application_root()).resolve()
 
-        # Crear archivo PDF de prueba en data/informes
+        # Crear archivo PDF de prueba aislado en tmpdir (sin mutar data/ real)
         self.dir_informes = self.app_root / "data" / "informes"
         self.dir_informes.mkdir(parents=True, exist_ok=True)
         self.archivo_pdf_test = self.dir_informes / "_test_informe_cierre.pdf"
@@ -51,9 +58,9 @@ class TestDocumentosVisor(unittest.TestCase):
         self.app.dependency_overrides.clear()
         self._sesiones_activas.clear()
         self._doc_tokens.clear()
+        self._patch_env.stop()
+        self._patch_root.stop()
         self._tmpdir.cleanup()
-        if self.archivo_pdf_test.exists():
-            self.archivo_pdf_test.unlink()
 
     def test_ver_documento_pdf_inline(self):
         """Valida que un PDF se sirva con Content-Disposition inline para visualización sin descarga previa."""

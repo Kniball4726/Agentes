@@ -237,6 +237,10 @@ def validar_token_documento(
             if not db_user.active:
                 cache_doc.pop(token_hash, None)
                 return None
+            entry["role"] = db_user.role
+            entry["username"] = db_user.username
+            entry["nombre"] = db_user.nombre or db_user.username
+            entry["email"] = db_user.email
         elif db_user is None:
             cache_doc.pop(token_hash, None)
             return None

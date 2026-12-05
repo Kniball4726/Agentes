@@ -5,10 +5,11 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 import urllib.parse
-from fastapi import Depends
+from fastapi import Depends, Request
 from starlette.responses import FileResponse, JSONResponse
 
-from ..core.environment import get_descuentos_dir
+from ..api.v1.documentos_acl import exigir_acceso_documento_por_rol
+from ..core.environment import get_descuentos_dir, is_qa_environment
 from ..paths import application_root
 
 logger = logging.getLogger("stockagent.server")
@@ -73,14 +74,13 @@ def _buscar_informe_seguro(base_app: Path, nombre_seguro: str) -> Path | None:
 
 def registrar_rutas_documentos_e_informes(app) -> None:
     """Registra rutas autenticadas para manuales, visor universal e informes."""
-    from ..api.deps import require_document_access
-
-    doc_dir_path = (Path(application_root()) / "Documentacion").resolve()
+    from ..api.deps import require_document_access, resolver_order_store_opcional
 
     @app.get("/documentacion/{nombre_archivo}")
     @app.get("/docs/{nombre_archivo}")
     async def _serve_doc_pdf(
         nombre_archivo: str,
+        request: Request,
         _user=Depends(require_document_access),
     ):
         nombre_seguro = Path(nombre_archivo).name
@@ -89,8 +89,22 @@ def registrar_rutas_documentos_e_informes(app) -> None:
                 status_code=403,
                 content={"error": "Solo se permite visualizar manuales oficiales en formato PDF."},
             )
+        base_app = Path(application_root()).resolve()
+        doc_dir_path = (base_app / "Documentacion").resolve()
         archivo_pdf = (doc_dir_path / nombre_seguro).resolve()
-        if not archivo_pdf.is_relative_to(doc_dir_path) or not archivo_pdf.is_file():
+        if not archivo_pdf.is_relative_to(doc_dir_path):
+            return JSONResponse(
+                status_code=403,
+                content={"error": "Acceso denegado a recurso restringido."},
+            )
+        exigir_acceso_documento_por_rol(
+            _user,
+            archivo_pdf,
+            base_app,
+            es_qa=is_qa_environment(),
+            order_store=resolver_order_store_opcional(request),
+        )
+        if not archivo_pdf.is_file():
             return JSONResponse(
                 status_code=404,
                 content={"error": f"El documento '{nombre_seguro}' no se encuentra disponible."},
@@ -102,6 +116,7 @@ def registrar_rutas_documentos_e_informes(app) -> None:
             headers={
                 "Content-Disposition": _content_disposition_seguro("inline", nombre_seguro),
                 "Cache-Control": "no-cache, no-store, must-revalidate",
+                "X-Content-Type-Options": "nosniff",
             },
         )
 
@@ -119,6 +134,7 @@ def registrar_rutas_documentos_e_informes(app) -> None:
     @app.get("/api/v1/informes/descargar/{nombre_archivo}")
     async def _serve_informe_descarga(
         nombre_archivo: str,
+        request: Request,
         _user=Depends(require_document_access),
     ):
         nombre_seguro = Path(nombre_archivo).name
@@ -143,6 +159,13 @@ def registrar_rutas_documentos_e_informes(app) -> None:
                 status_code=403,
                 content={"error": f"El tipo de archivo '{sufijo}' no está habilitado para descarga."},
             )
+        exigir_acceso_documento_por_rol(
+            _user,
+            archivo_encontrado,
+            base_app,
+            es_qa=is_qa_environment(),
+            order_store=resolver_order_store_opcional(request),
+        )
         media = _MEDIA_TYPES_INFORME.get(sufijo, "application/octet-stream")
         disposition = "inline" if sufijo == ".pdf" else "attachment"
         return FileResponse(
@@ -152,5 +175,6 @@ def registrar_rutas_documentos_e_informes(app) -> None:
             headers={
                 "Content-Disposition": _content_disposition_seguro(disposition, nombre_seguro),
                 "Cache-Control": "no-cache, no-store, must-revalidate",
+                "X-Content-Type-Options": "nosniff",
             },
         )

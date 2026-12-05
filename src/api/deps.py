@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -43,6 +44,7 @@ from .tokens import (
     validar_y_sincronizar_usuario as _validar_y_sincronizar_usuario,
 )
 
+logger = logging.getLogger("stockagent.api.deps")
 security_bearer = HTTPBearer(auto_error=False)
 
 
@@ -159,6 +161,27 @@ def require_roles(*roles_permitidos: str):
     return _role_checker
 
 
+def resolver_order_store_opcional(request: Optional[Request] = None) -> Any:
+    """Resuelve OrderStore respetando dependency_overrides sin mutar data/ en tests parciales."""
+    if request is not None:
+        overrides = getattr(getattr(request, "app", None), "dependency_overrides", {}) or {}
+        override_order = overrides.get(get_order_store)
+        if callable(override_order):
+            try:
+                return override_order()
+            except Exception as exc:
+                logger.warning("No se pudo resolver override de get_order_store: %s", exc)
+                return None
+        if get_user_store in overrides:
+            # App aislada de pruebas que solo inyectó UserStore: no abrir data/pedidos.sqlite3 real
+            return None
+    try:
+        return get_order_store()
+    except Exception as exc:
+        logger.warning("No se pudo resolver OrderStore para auditoría documental: %s", exc)
+        return None
+
+
 __all__ = [
     "ApiStoreContext",
     "DOC_TOKEN_TTL_SECONDS",
@@ -187,6 +210,7 @@ __all__ = [
     "require_document_access",
     "require_roles",
     "reset_api_stores",
+    "resolver_order_store_opcional",
     "restaurar_contexto_api",
     "revocar_sesion",
     "security_bearer",
