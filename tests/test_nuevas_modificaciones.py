@@ -89,12 +89,13 @@ def test_etiquetas_6_por_hoja_a4(tmp_path: Path):
     )
     pdf6 = generar_etiquetas_bultos_pdf(p6, destino)
     reader6 = pypdf.PdfReader(str(pdf6))
-    assert len(reader6.pages) == 1
+    # 3 etiquetas por página A4 -> 6 bultos = 2 páginas A4
+    assert len(reader6.pages) == 2
     # Dimensiones A4 (595.27 x 841.89)
     assert abs(float(reader6.pages[0].mediabox.width) - A4[0]) < 1.0
     assert abs(float(reader6.pages[0].mediabox.height) - A4[1]) < 1.0
 
-    # Pedido con 7 bultos -> 2 páginas A4 (6 en la primera, 1 en la segunda)
+    # Pedido con 7 bultos -> 3 páginas A4 (3 + 3 + 1)
     p7 = Pedido(
         id=2,
         nota_pedido="REM-002",
@@ -113,7 +114,7 @@ def test_etiquetas_6_por_hoja_a4(tmp_path: Path):
     )
     pdf7 = generar_etiquetas_bultos_pdf(p7, destino)
     reader7 = pypdf.PdfReader(str(pdf7))
-    assert len(reader7.pages) == 2
+    assert len(reader7.pages) == 3
 
 
 def test_cliente_auto_creacion(tmp_path: Path):
@@ -150,7 +151,10 @@ def test_etiqueta_cliente_con_numero_pedido(tmp_path: Path):
     pdf = generar_etiquetas_bultos_pdf(p, destino)
     reader = pypdf.PdfReader(str(pdf))
     texto_pagina = reader.pages[0].extract_text()
-    assert "Gregory Rodriguez Nro 3" in texto_pagina
+    assert "Gregory Rodriguez" in texto_pagina
+    assert "Pedido Nro 3" in texto_pagina
+    assert "Remito REM-9999" in texto_pagina
+    assert "Caja 1/1" in texto_pagina
 
 
 def test_actualizar_datos_pedido(tmp_path: Path):
@@ -359,14 +363,14 @@ def test_etiquetas_llenar_hoja_a4_pedido_individual(tmp_path: Path):
     reader_lleno = pypdf.PdfReader(str(pdf_lleno))
     assert len(reader_lleno.pages) == 1
     texto_pagina = reader_lleno.pages[0].extract_text()
-    # Debe aparecer BULTO 1 DE 1 repetido 6 veces para llenar la cuadricula
-    assert texto_pagina.count("BULTO 1 DE 1") == 6
+    # Debe aparecer Caja 1/1 repetido 3 veces para llenar la hoja A4 (3 por hoja)
+    assert texto_pagina.count("Caja 1/1") == 3
 
     # 1 bulto con llenar_hoja=False -> 1 hoja A4 pero sin repeticiones forzadas (celdas vacias)
     pdf_exacto = generar_etiquetas_bultos_pdf(p1, destino, llenar_hoja=False)
     reader_exacto = pypdf.PdfReader(str(pdf_exacto))
     assert len(reader_exacto.pages) == 1
-    assert reader_exacto.pages[0].extract_text().count("BULTO 1 DE 1") == 1
+    assert reader_exacto.pages[0].extract_text().count("Caja 1/1") == 1
 
 
 def test_etiquetas_lote_pedidos_a4(tmp_path: Path):
@@ -408,15 +412,15 @@ def test_etiquetas_lote_pedidos_a4(tmp_path: Path):
         estado="descontado",
     )
 
-    # 2 + 4 = 6 bultos exactos -> 1 pagina A4 perfectamente completa
+    # 2 + 4 = 6 bultos exactos -> 2 páginas A4 perfectamente completas (3 por hoja)
     pdf_lote_6 = generar_etiquetas_lote_pedidos_pdf([p1, p2], destino, llenar_hoja=True)
     reader6 = pypdf.PdfReader(str(pdf_lote_6))
-    assert len(reader6.pages) == 1
-    txt = reader6.pages[0].extract_text()
+    assert len(reader6.pages) == 2
+    txt = reader6.pages[0].extract_text() + "\n" + reader6.pages[1].extract_text()
     assert "Cliente A" in txt
     assert "Cliente B" in txt
 
-    # Lote de 7 bultos -> 2 paginas A4
+    # Lote de 7 bultos -> 3 páginas A4 (3 + 3 + 1 rellenada a 3)
     p3 = Pedido(
         id=103,
         nota_pedido="REM-103",
@@ -435,7 +439,7 @@ def test_etiquetas_lote_pedidos_a4(tmp_path: Path):
     )
     pdf_lote_7 = generar_etiquetas_lote_pedidos_pdf([p1, p2, p3], destino, llenar_hoja=True)
     reader7 = pypdf.PdfReader(str(pdf_lote_7))
-    assert len(reader7.pages) == 2
+    assert len(reader7.pages) == 3
 
     # Lote vacio genera excepcion
     import pytest

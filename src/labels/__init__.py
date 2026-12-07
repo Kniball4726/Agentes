@@ -14,6 +14,8 @@ from .utils import (
     _es_pedido_agregado,
     _formatear_cliente_etiqueta,
     compilar_grilla_a4_pdf,
+    construir_lineas_etiqueta,
+    construir_payload_qr_etiqueta,
 )
 
 __all__ = [
@@ -25,6 +27,8 @@ __all__ = [
     "_formatear_cliente_etiqueta",
     "_construir_tarjeta_etiqueta",
     "compilar_grilla_a4_pdf",
+    "construir_lineas_etiqueta",
+    "construir_payload_qr_etiqueta",
     "generar_etiquetas_bultos_pdf",
     "generar_etiquetas_lote_pedidos_pdf",
     "generar_etiquetas_termicas_pdf",

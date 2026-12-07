@@ -88,7 +88,7 @@ def _construir_fila_superior_busqueda(
             ft.Button(
                 "Rótulos A4 (Lote)",
                 icon=ft.Icons.PRINT,
-                tooltip="Generar rótulos optimizados llenando hojas A4 (10 por página)",
+                tooltip="Generar rótulos limpios en hojas A4 (3 por página)",
                 style=estilo_btn_accion,
                 on_click=on_rotulos_lote,
             ),

@@ -31,9 +31,12 @@ def test_etiquetas_exactas_sin_repeticion(tmp_path: Path):
     assert len(reader.pages) == 1
     texto = reader.pages[0].extract_text()
 
-    # Debe contener exactamente una vez "BULTO 1 DE 2" y una vez "BULTO 2 DE 2"
-    assert texto.count("BULTO 1 DE 2") == 1
-    assert texto.count("BULTO 2 DE 2") == 1
+    # Debe contener exactamente una vez "Caja 1/2" y una vez "Caja 2/2"
+    assert texto.count("Caja 1/2") == 1
+    assert texto.count("Caja 2/2") == 1
+    assert "Comercial Dos" in texto
+    assert "Pedido Nro 5" in texto
+    assert "Remito REM-DOS-BULTOS" in texto
 
 
 def test_etiquetas_agregado_concatena_nombre_cliente(tmp_path: Path):
@@ -82,15 +85,17 @@ def test_etiquetas_agregado_concatena_nombre_cliente(tmp_path: Path):
     pdf_a4_agregado = generar_etiquetas_bultos_pdf(p_agregado, tmp_path)
     texto_a4_agr = pypdf.PdfReader(str(pdf_a4_agregado)).pages[0].extract_text()
     texto_a4_agr_unido = " ".join(texto_a4_agr.split())
-    assert "Ferretería San Martín Agregado" in texto_a4_agr_unido
-    assert "Nro 88" in texto_a4_agr_unido
+    assert "Ferretería San Martín" in texto_a4_agr_unido
+    assert "Agregado Pedido Nro 88" in texto_a4_agr_unido
+    assert "Remito REM-101" in texto_a4_agr_unido
+    assert "Caja 1/1" in texto_a4_agr_unido
 
-    # 3. Rótulo térmico también debe concatenar 'Agregado'
+    # 3. Rótulo térmico conserva formato clásico y concatena 'Agregado'
     pdf_term_agregado = generar_etiquetas_termicas_pdf(p_agregado, tmp_path)
     texto_term = pypdf.PdfReader(str(pdf_term_agregado)).pages[0].extract_text()
     assert "Ferretería San Martín Agregado" in texto_term
 
-    # 4. No debe duplicar si el cliente ya contiene la palabra 'Agregado'
+    # 4. No debe duplicar 'Agregado' si el cliente ya contiene la palabra 'Agregado'
     p_ya_agregado = Pedido(
         id=62,
         nota_pedido="REM-102",
@@ -110,5 +115,5 @@ def test_etiquetas_agregado_concatena_nombre_cliente(tmp_path: Path):
     pdf_ya_agr = generar_etiquetas_bultos_pdf(p_ya_agregado, tmp_path)
     texto_ya_agr = pypdf.PdfReader(str(pdf_ya_agr)).pages[0].extract_text()
     texto_ya_agr_unido = " ".join(texto_ya_agr.split())
-    assert "Ferretería San Martín Agregado" in texto_ya_agr_unido
-    assert "Agregado Agregado" not in texto_ya_agr_unido
+    assert "Ferretería San Martín" in texto_ya_agr_unido
+    assert texto_ya_agr_unido.count("Agregado") == 1
