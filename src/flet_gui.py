@@ -174,6 +174,7 @@ class InterfazFlet:
     cambiar_pestaña_chat = _Delegado(
         "chat_ctrl", lambda h: h._crear_chat_ctrl(), "cambiar_pestana_chat"
     )
+    preparar_handoff_chat_equipo = _Delegado("chat_ctrl", lambda h: h._crear_chat_ctrl())
     crear_ventana_chat_flotante = _Delegado("chat_ctrl", lambda h: h._crear_chat_ctrl())
     panel_chat = _Delegado("chat_ctrl", lambda h: h._crear_chat_ctrl())
     escribir_chat = _Delegado("chat_ctrl", lambda h: h._crear_chat_ctrl())

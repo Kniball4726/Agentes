@@ -31,6 +31,37 @@ class AuthUser {
   /// Permiso para revertir un pedido despachado o listo nuevamente a ARMADO.
   bool get canRevertDispatchState => isAdmin || isMaster;
 
+  String get normalizedRole => role.trim().toLowerCase();
+
+  /// Matriz SoD estricta (Features 006–008) alineada con el backend REST v1.
+  bool get canViewStaleOrders => const {
+        'administrador',
+        'operador',
+        'despachador',
+        'consulta',
+      }.contains(normalizedRole);
+
+  bool get canViewBackorders => const {
+        'administrador',
+        'operador',
+        'picker',
+        'consulta',
+      }.contains(normalizedRole);
+
+  bool get canAdvancePartialShipment => const {
+        'administrador',
+        'operador',
+        'despachador',
+      }.contains(normalizedRole);
+
+  bool get canViewRmaInspections => const {
+        'administrador',
+        'master',
+        'consulta',
+      }.contains(normalizedRole);
+
+  bool get canOpenOmsAlerts => canViewStaleOrders || canViewBackorders;
+
   factory AuthUser.fromJson(Map<String, dynamic> json, {String? token}) {
     return AuthUser(
       id: json['id'] as int? ?? 0,

@@ -19,6 +19,8 @@ src/
 │   ├── sqlite_migrations.py    # Migraciones versionadas idempotentes mediante PRAGMA user_version
 │   ├── sqlite_utils.py         # Apertura configurada y cierre determinista (closing) de SQLite
 │   ├── stock_order_tx.py       # Orquestación transaccional entre reservas/stock y órdenes de pedido
+│   ├── order_partial_tx.py     # Orquestador 1-clic de armado parcial (Envío #1) + Backorder por faltante
+│   ├── backorder_allocator.py  # Orquestador cross-DB de asignación automática FIFO de backorders al ingresar stock
 │   └── system_reset.py         # Restablecimiento controlado a estado virgen (Clean Slate)
 │
 ├── api/                        # API REST v1 desacoplada (FastAPI)
@@ -51,7 +53,15 @@ src/
 │   ├── order_core_repo.py      # Repositorio núcleo CRUD de pedidos, ítems y no coincidencias
 │   ├── client_repo.py          # Repositorio CRUD de clientes y códigos CLI-XXXXXX
 │   ├── chat_repo.py            # Repositorio de canal colaborativo y menciones #PED-XXXX
-│   ├── concurrency_repo.py     # Repositorio de soft-locking temporal (TTL) e idempotencia SHA-256
+│   ├── chat_analytics_repo.py  # Repositorio SQLite (v5) de analítica conversacional y feedback del chatbot
+│   ├── state_machine.py        # Máquina de estados formal OMS (reservado, en_backorder, armado, parcialmente_despachado, despachado, entregado, anulado, devuelto)
+│   ├── order_events_repo.py    # Eventos atómicos por pedido (pedido_eventos) y monitor SLA de pedidos estancados
+│   ├── fulfillment_helpers.py  # Helpers puros de recálculo de estado de líneas/pedidos y restitución cross-DB
+│   ├── fulfillment_repo.py     # Repositorio de envíos parciales (pedido_envios) y cancelación parcial por línea
+│   ├── backorder_repo.py       # Repositorio de cola FIFO de backorders (pedido_backorders) y monitor SLA 72h
+│   ├── rma_repo.py             # Repositorio de inspección RMA por línea (vendible vs. cuarentena/merma, esquema v8)
+│   ├── compensation_repo.py    # Cola persistente de compensaciones cross-DB y reintento idempotente
+│   ├── concurrency_repo.py     # Repositorio de soft-locking temporal (TTL) e idempotencia SHA-256 (retención 7 días)
 │   ├── dispatch_repo.py        # Repositorio de estados de despacho y hojas de ruta
 │   ├── audit_repo.py           # Repositorio de bitácora transaccional y auditoría forense
 │   ├── audit_formatters.py     # Formateadores puros CSV (UTF-8 BOM anti-fórmulas), JSON y SHA-256
@@ -62,7 +72,7 @@ src/
 │   ├── factory_plan_repo.py    # Repositorio de planes y verificación de ingresos de fábrica
 │   ├── full_plan_repo.py       # Repositorio de planes y picking guiado para Mercado Envíos Full
 │   ├── stock_flow_repo.py      # Repositorio de analítica ejecutiva y balance de stock en vivo
-│   └── store.py                # Repositorio SQLite OrderStore unificado por composición (11 repos)
+│   └── store.py                # Repositorio SQLite OrderStore unificado por composición (17 repos, esquema v8)
 │
 ├── products/                   # Dominio modular de productos, multi-ubicación, FEFO, reservas y despachos
 │   ├── barcode_utils.py        # Normalización EAN-13 / SKU y lectura Barcode Wedge
@@ -131,10 +141,17 @@ src/
 │   ├── sheets_manager.py       # Integración opcional con Google Sheets
 │   └── telegram_notifier.py    # Notificador asíncrono de alertas por Telegram Bot
 │
-├── chat/                       # Asistente interno e intenciones semánticas por rol
-│   ├── intent_parser.py        # Clasificación de consultas e intenciones de chat
-│   ├── role_help.py            # Respuestas y chips contextuales según SoD del rol
-│   └── formatters.py           # Formateo de respuestas, pedidos y métricas en chat
+├── chat/                       # Asistente interno estructurado (SoD, grounding, multi-turno y handoff)
+│   ├── protocols.py            # Contratos IntentMatch, BotTurnResponse e IntentClassifierProtocol extensible
+│   ├── intent_registry.py      # Fuente única de verdad de intenciones, allow-list SoD, ayuda y chips
+│   ├── intent_rules.py         # Tablas declarativas de reglas ponderadas y triggers de escalamiento
+│   ├── intent_engine.py        # Clasificador local ponderado y extracción de entidades (SKU, #pedido, @usuario)
+│   ├── knowledge_grounding.py  # Grounding en FICHAS_AYUDA_BOTONES filtrado por SoD con citación oficial
+│   ├── conversation_state.py   # Máquina de estado multi-turno acotada (slots, selecciones y confirmaciones)
+│   ├── fallback_handoff.py     # Fallback anti-bucle en 4 capas y borrador contextual editable para Chat Equipo
+│   ├── intent_parser.py        # Fachada retrocompatible de detección de intenciones
+│   ├── role_help.py            # Fachada retrocompatible de bienvenidas, ayuda y chips por rol
+│   └── formatters.py           # Formateo de stock con ubicación, planes Full/Fábrica, bandeja y /metricas_bot
 │
 ├── cli/                        # Operaciones CLI e interactive_flows desacoplados
 │   ├── protocols.py            # Contratos Protocol para servicios de CLI
@@ -161,23 +178,24 @@ src/
 │   │                           # responsive_controller, session_sync_service, theme_controller
 │   ├── components/             # admin_flow_analytics, admin_flow_widgets, admin_operations_bar,
 │   │                           # audio_manager, debounce, docking_manager, floating_chat,
-│   │                           # floating_chat_intents, header, mobile_nav, network_heartbeat,
+│   │                           # floating_chat_handlers, floating_chat_intents, floating_chat_operational,
+│   │                           # header, mobile_nav, network_heartbeat,
 │   │                           # panels, print_labels, sidebar, sidebar_horizontal,
 │   │                           # sidebar_quick_actions, sidebar_sections, window_manager
 │   ├── shell_builder.py        # Constructor de shell visual responsive y barra móvil por rol
 │   └── dialogs/                # Módulos desacoplados por caso de uso:
 │                               # _shared (re-exporta src/ui/design), auth_* + dlg_auth,
-│                               # analytics_widgets + analytics_rotacion + analytics_metricas + dlg_analytics,
-│                               # analytics_auditoria_notif + auditoria_export_actions,
+│                               # analytics_widgets + analytics_rotacion + analytics_metricas + analytics_chatbot_card + dlg_analytics,
+│                               # analytics_auditoria_notif + auditoria_export_actions + compensaciones_actions,
 │                               # api_panel_tabs + dlg_api + dlg_api_keys (unificado),
 │                               # cierre/ (incl. cierre_mercado_cards) + dlg_cierre,
 │                               # despacho_componentes + dlg_modulo_despacho, dlg_clientes,
 │                               # dlg_command_palette, dlg_email, dlg_escaner, dlg_anomalias,
-│                               # dlg_archivo_historico, dlg_backup,
+│                               # dlg_archivo_historico, dlg_backup, dlg_backorders,
 │                               # picking_plan_shared + dlg_control_ingreso_fabrica +
 │                               # dlg_picking_guiado_full + dlg_planificar_full + dlg_planificar_ingreso_fabrica,
 │                               # dlg_gestion_ambientes, dlg_heatmap + heatmap_render + heatmap_fefo_render,
-│                               # historial_cards + historial_* + dlg_historial_pedidos, dlg_informes,
+│                               # historial_cards + historial_envios_widget + historial_* + dlg_historial_pedidos, dlg_informes,
 │                               # dlg_ingreso_fabrica + ingreso_fabrica_archivo,
 │                               # dlg_inventario_vivo + inventario_vivo_views, dlg_mercado_full,
 │                               # dlg_mercadolibre + mercadolibre_api_cards,
@@ -186,7 +204,7 @@ src/
 │                               # pedidos_crear + pedidos_crear_componentes +
 │                               # pedidos_crear_modales + pedidos_gestion + dlg_pedidos, dlg_preferencias,
 │                               # dlg_productos + productos_modales, dlg_quiebre + quiebre_banner,
-│                               # dlg_reportes, dlg_restaurar, dlg_sincronizar_excel, dlg_smtp,
+│                               # dlg_reportes, dlg_restaurar, dlg_rma_inspeccion, dlg_sincronizar_excel, dlg_smtp,
 │                               # dlg_stock_fisico + stock_fisico_views, dlg_stock_ops (fachada),
 │                               # dlg_telegram, dlg_ubicaciones_lotes, dlg_usuarios + usuarios_modales, dlg_ver_stock
 │

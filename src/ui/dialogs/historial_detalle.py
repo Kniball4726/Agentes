@@ -16,6 +16,9 @@ from .historial_archivos import (
     buscar_archivo_descuento,
 )
 from .dlg_email import compartir_whatsapp_pedido
+from .dlg_rma_inspeccion import mostrar_inspeccion_rma
+from .historial_envios_widget import construir_bloque_envios_y_lineas
+from .historial_timeline_widget import construir_linea_tiempo_pedido
 
 
 def _icono_y_color_archivo(interfaz: Any, nombre_archivo: str) -> tuple[ft.IconData, str]:
@@ -48,6 +51,19 @@ def mostrar_detalle_pedido_modal(interfaz: Any, ped: Pedido) -> None:
     icono_tipo, color_tipo = _icono_y_color_archivo(interfaz, nombre_comprobante)
 
     acciones_dialogo: list[ft.Control] = []
+    ciclo_actual = (getattr(ped, "estado_ciclo", "") or ped.estado_despacho or "").strip().lower()
+    if (
+        interfaz.usuario_actual
+        and interfaz.usuario_actual.role == "administrador"
+        and ciclo_actual in ("despachado", "parcialmente_despachado", "entregado")
+    ):
+        acciones_dialogo.append(
+            interfaz.boton(
+                "Inspección RMA",
+                ft.Icons.ASSIGNMENT_RETURN,
+                lambda _e, p=ped: (interfaz.page.pop_dialog(), mostrar_inspeccion_rma(interfaz, p)),
+            )
+        )
     if existe_comprobante:
         acciones_dialogo.append(
             interfaz.boton("Reimprimir Comprobante", ft.Icons.PRINT, lambda _e: abrir_comprobante_pedido(interfaz, ped))
@@ -143,7 +159,12 @@ def mostrar_detalle_pedido_modal(interfaz: Any, ped: Pedido) -> None:
                     ft.Row(
                         [
                             ft.Text(f"Cargado el: {ped.created_at[:16]}", size=12, color=interfaz.secundario),
-                            ft.Text(f"Estado despacho: {ped.estado_despacho.upper()}", size=12, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_400),
+                            ft.Text(
+                                f"Estado OMS: {(getattr(ped, 'estado_ciclo', '') or ped.estado_despacho).upper()}",
+                                size=12,
+                                weight=ft.FontWeight.BOLD,
+                                color=ft.Colors.BLUE_400,
+                            ),
                             *(
                                 [ft.Text(f"Retiro: {ped.fecha_retiro}", size=12, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400)]
                                 if getattr(ped, "fecha_retiro", "")
@@ -159,12 +180,15 @@ def mostrar_detalle_pedido_modal(interfaz: Any, ped: Pedido) -> None:
                         border=ft.Border.all(1, interfaz.borde),
                         border_radius=8,
                         padding=10,
-                        height=160,
+                        height=120,
                         content=ft.ListView(
                             controls=[ft.Text(ped.resumen_items or "Sin detalle de artículos registrado.", size=12, color=interfaz.texto)],
                             spacing=4,
                         ),
                     ),
+                    ft.Text("Línea de Tiempo OMS:", weight=ft.FontWeight.BOLD, size=13, color=interfaz.texto),
+                    construir_linea_tiempo_pedido(interfaz, ped.id),
+                    construir_bloque_envios_y_lineas(interfaz, ped),
                 ],
                 tight=True,
                 spacing=8,

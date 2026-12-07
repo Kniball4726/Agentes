@@ -6,6 +6,7 @@ import '../../models/order_dispatch.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/barcode_scan_field.dart';
+import '../../widgets/oms_order_detail_section.dart';
 import '../../widgets/order_status_badge.dart';
 
 class DispatchTab extends StatefulWidget {
@@ -139,33 +140,38 @@ class _DispatchTabState extends State<DispatchTab> {
                 style: TextStyle(fontSize: 14, color: textPrimary),
               ),
               Text(
-                'Bultos: ${pedido.bultos} · Transporte: ${pedido.logistica.isEmpty ? "No especificado" : pedido.logistica}${pedido.hasGuia ? " · Guía: ${pedido.numeroGuia}" : ""}${pedido.hasCanal ? " · Canal: ${pedido.canal}" : ""}',
+                'Bultos: ${pedido.bultos} · Transporte: ${pedido.logistica.isEmpty ? "No especificado" : pedido.logistica}${pedido.hasGuia ? " · Guía: ${pedido.numeroGuia}" : ""}${pedido.hasCanal ? " · Canal: ${pedido.canal}" : ""} · OMS: ${pedido.estadoCicloEfectivo.toUpperCase()}',
                 style: TextStyle(fontSize: 12, color: textSecondary),
               ),
               const Divider(height: 20),
-              Text(
-                'Artículos incluidos:',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textSecondary),
-              ),
-              const SizedBox(height: 6),
               Expanded(
-                child: ListView.separated(
+                child: ListView(
                   controller: scrollCtrl,
-                  itemCount: pedido.items.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (_, idx) {
-                    final item = pedido.items[idx];
-                    return ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(item.descripcion, style: const TextStyle(fontSize: 13)),
-                      subtitle: Text('SKU: ${item.codigo}'),
-                      trailing: Text(
-                        'x${item.cantidad}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  children: [
+                    Text(
+                      'Artículos incluidos:',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textSecondary),
+                    ),
+                    const SizedBox(height: 6),
+                    ...pedido.items.map(
+                      (item) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(item.descripcion, style: const TextStyle(fontSize: 13)),
+                        subtitle: Text('SKU: ${item.codigo}'),
+                        trailing: Text(
+                          'x${item.cantidad}',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
                       ),
-                    );
-                  },
+                    ),
+                    OmsOrderDetailSection(
+                      apiService: widget.apiService,
+                      currentUser: widget.currentUser,
+                      pedido: pedido,
+                      onOrderUpdated: _controller.cargarPedidos,
+                    ),
+                  ],
                 ),
               ),
             ],

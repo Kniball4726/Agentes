@@ -161,6 +161,7 @@ def _mostrar_alerta_preventiva_quiebre(
     ejecutar_descuento_pedido: Callable[[], None],
     *,
     solo_reservar: bool = False,
+    ejecutar_armado_parcial: Callable[[], None] | None = None,
 ) -> None:
     """Despliega confirmación previa ante quiebres físicos o conflictos con reservas activas."""
     filas_q = [_formatear_fila_alerta_preventiva(d) for d in quiebres]
@@ -171,6 +172,12 @@ def _mostrar_alerta_preventiva_quiebre(
     async def autorizar_y_seguir(_e):
         interfaz.page.pop_dialog()
         await interfaz.ejecutar_tarea(f"Remito #{remito} ({cli})", ejecutar_descuento_pedido)
+
+    async def armar_parcial_y_backorder(_e):
+        if ejecutar_armado_parcial is None:
+            return
+        interfaz.page.pop_dialog()
+        await interfaz.ejecutar_tarea(f"Remito parcial #{remito} ({cli})", ejecutar_armado_parcial)
 
     titulo_alerta = (
         "Alerta Preventiva: Stock Comprometido en Reservas"
@@ -184,6 +191,17 @@ def _mostrar_alerta_preventiva_quiebre(
     )
 
     acciones = [interfaz.boton_dialogo("Cancelar y Revisar", lambda _e: interfaz.page.pop_dialog())]
+    if ejecutar_armado_parcial is not None:
+        acciones.insert(
+            0,
+            ft.Button(
+                "Armar disponible + Backorder faltante",
+                icon=ft.Icons.HOURGLASS_TOP,
+                bgcolor=ft.Colors.TEAL_700,
+                color=ft.Colors.WHITE,
+                on_click=armar_parcial_y_backorder,
+            ),
+        )
     if not solo_reservar:
         acciones.insert(
             0,
@@ -294,6 +312,29 @@ def ejecutar_descuento_y_registro_pedido(
     _mostrar_dialogo_exito_pedido(interfaz, remito, cli, bultos_val, log, resumen_items, reporte)
 
 
+def _resolver_sm_y_simulacion_comprobante(
+    interfaz: Any,
+    archivo_path: Path,
+    tipo_archivo: str,
+    cache_simulacion: dict[str, Any],
+) -> tuple[Any, Any]:
+    """Reutiliza la simulación preventiva cacheada o la ejecuta si no estaba disponible."""
+    sm_cached = cache_simulacion.get("stock_mgr")
+    rep_cached = cache_simulacion.get("reporte")
+    if sm_cached is not None and rep_cached is not None:
+        return sm_cached, rep_cached
+    sm_local = _resolver_sm_cls(interfaz)(ruta_excel_base=interfaz.menu.ruta_excel_base)
+    agente = AgenteRemitosStock(stock_manager=sm_local)
+    kw = {"rutas_pdf": [archivo_path]} if tipo_archivo == "pdf" else {"rutas_canjes": [archivo_path]}
+    rep_local = agente.ejecutar(
+        **kw,
+        carpeta_descuentos=interfaz.menu.carpeta_descuentos,
+        simulacion=True,
+        guardar_archivo=False,
+    )
+    return sm_local, rep_local
+
+
 def ejecutar_reserva_y_registro_pedido(
     *,
     interfaz: Any,
@@ -315,25 +356,11 @@ def ejecutar_reserva_y_registro_pedido(
 
     tx_id = f"PEDRES_{remito}_{hash_comprobante[:10] if hash_comprobante else ''}"
 
-    def _resolver_sm_y_simulacion():
-        sm_cached = cache_simulacion.get("stock_mgr")
-        rep_cached = cache_simulacion.get("reporte")
-        if sm_cached is not None and rep_cached is not None:
-            return sm_cached, rep_cached
-        sm_local = _resolver_sm_cls(interfaz)(ruta_excel_base=interfaz.menu.ruta_excel_base)
-        agente = AgenteRemitosStock(stock_manager=sm_local)
-        kw = {"rutas_pdf": [archivo_path]} if tipo_archivo == "pdf" else {"rutas_canjes": [archivo_path]}
-        rep_local = agente.ejecutar(
-            **kw,
-            carpeta_descuentos=interfaz.menu.carpeta_descuentos,
-            simulacion=True,
-            guardar_archivo=False,
-        )
-        return sm_local, rep_local
-
     resultado = ejecutar_reserva_y_registro_atomico(
         order_store=interfaz.order_store,
-        stock_mgr_factory=_resolver_sm_y_simulacion,
+        stock_mgr_factory=lambda: _resolver_sm_y_simulacion_comprobante(
+            interfaz, archivo_path, tipo_archivo, cache_simulacion
+        ),
         tx_id=tx_id,
         remito=remito,
         num_ped=num_ped,
@@ -368,4 +395,64 @@ def ejecutar_reserva_y_registro_pedido(
         resumen_items,
         reporte,
         solo_reserva=True,
+    )
+
+
+def ejecutar_armado_parcial_y_backorder_pedido(
+    *,
+    interfaz: Any,
+    remito: str,
+    num_ped: str,
+    cli: str,
+    bultos_val: int,
+    log: str,
+    f_retiro: str,
+    armador_nom: str,
+    es_agregado: bool,
+    tipo_archivo: str,
+    archivo_path: Path,
+    hash_comprobante: str,
+    cache_simulacion: dict[str, Any],
+) -> None:
+    """Ejecuta el flujo 1-clic: arma lo disponible (Envío #1) y pasa el faltante a cola FIFO de Backorders."""
+    from ...core.order_partial_tx import ejecutar_armado_parcial_y_backorder_atomico
+
+    tx_id = f"PEDPAR_{remito}_{hash_comprobante[:10] if hash_comprobante else ''}"
+
+    res = ejecutar_armado_parcial_y_backorder_atomico(
+        order_store=interfaz.order_store,
+        stock_mgr_factory=lambda: _resolver_sm_y_simulacion_comprobante(
+            interfaz, archivo_path, tipo_archivo, cache_simulacion
+        ),
+        tx_id=tx_id,
+        remito=remito,
+        num_ped=num_ped,
+        cli=cli,
+        bultos_val=bultos_val,
+        log=log,
+        f_retiro=f_retiro,
+        armador_nom=armador_nom,
+        es_agregado=es_agregado,
+        tipo_archivo=tipo_archivo,
+        nombre_archivo=archivo_path.name,
+        hash_comprobante=hash_comprobante,
+    )
+    if res is None:
+        return
+
+    resumen_items = f"{res['total_disponible']} un. en Envío #1 · {res['total_faltante']} un. en Backorder FIFO"
+    interfaz.actualizar_listas()
+    interfaz.sincronizar_sesiones(
+        aviso_colaborativo=f"⏳ {armador_nom} armó parcial #{remito} ({cli}): {resumen_items}"
+    )
+    interfaz.reproducir_sonido("exito")
+    _mostrar_dialogo_exito_pedido(
+        interfaz,
+        remito,
+        cli,
+        bultos_val,
+        log,
+        resumen_items,
+        res["reporte"],
+        solo_reserva=False,
     )

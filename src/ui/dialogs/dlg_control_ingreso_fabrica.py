@@ -32,6 +32,8 @@ def _registrar_items_en_stock(interfaz: Any, items: dict[str, int], contexto: st
     sm = resolver_stock_manager_fabrica(interfaz)(interfaz.menu.ruta_excel_base)
     try:
         sm.registrar_ingreso_fabrica(items, sobrescribir=False)
+        from ...core.backorder_allocator import disparar_fifo_desde_interfaz
+        disparar_fifo_desde_interfaz(interfaz, sm, items)
     except Exception as exc_sm:
         logger.warning("Error al registrar %s en stock: %s", contexto, exc_sm)
 

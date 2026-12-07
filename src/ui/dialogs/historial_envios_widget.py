@@ -1,0 +1,100 @@
+"""Widget compacto de envíos parciales (Split Shipments) y cancelación por línea para detalle de pedido."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import flet as ft
+
+from ...orders import Pedido
+from ..theme import ROJO
+from ._shared import resolve_stock_manager
+
+
+def construir_bloque_envios_y_lineas(interfaz: Any, ped: Pedido) -> ft.Container:
+    """Construye vista compacta de envíos parciales y acción de cancelación por línea (SoD)."""
+    store = getattr(interfaz, "order_store", None)
+    if store is None or not hasattr(store, "listar_envios_pedido"):
+        return ft.Container()
+
+    envios = store.listar_envios_pedido(ped.id)
+    lineas = store.obtener_lineas_pedido(ped.id) if hasattr(store, "obtener_lineas_pedido") else []
+    rol = interfaz.usuario_actual.role if getattr(interfaz, "usuario_actual", None) else "consulta"
+    usuario = interfaz.usuario_actual.username if getattr(interfaz, "usuario_actual", None) else "Sistema"
+    puede_cancelar = rol in ("operador", "administrador")
+
+    controles: list[ft.Control] = []
+    if envios:
+        controles.append(ft.Text("Envíos Parciales (Split Shipments):", weight=ft.FontWeight.BOLD, size=12, color=interfaz.texto))
+        for env in envios:
+            guia = f" · Guía: {env['numero_guia']}" if env["numero_guia"] else ""
+            resumen_it = ", ".join(f"{it['codigo']} x{it['cantidad']}" for it in env["items"])
+            controles.append(
+                ft.Text(
+                    f"• Envío #{env['numero_envio']} [{env['estado_envio'].upper()}] · {env['bultos']} bulto(s){guia} ({resumen_it})",
+                    size=11,
+                    color=interfaz.secundario,
+                )
+            )
+
+    if puede_cancelar and lineas:
+        lineas_cancelables = [
+            ln
+            for ln in lineas
+            if (ln["cantidad_solicitada"] - ln["cantidad_despachada"] - ln["cantidad_cancelada"]) > 0
+        ]
+        if lineas_cancelables:
+            def _abrir_cancelar_linea(_e: Any, linea: dict[str, Any]) -> None:
+                max_c = linea["cantidad_solicitada"] - linea["cantidad_despachada"] - linea["cantidad_cancelada"]
+                campo_cant = ft.TextField(label=f"Cantidad a cancelar (1..{max_c})", value=str(max_c), dense=True)
+                campo_motivo = ft.TextField(label="Motivo obligatorio", dense=True)
+
+                def _confirmar(_ev: Any) -> None:
+                    try:
+                        sm = resolve_stock_manager(interfaz)(interfaz.menu.ruta_excel_base)
+                        store.cancelar_linea_pedido(
+                            ped.id,
+                            linea["id"],
+                            int(campo_cant.value or 0),
+                            motivo=campo_motivo.value or "",
+                            usuario=usuario,
+                            rol=rol,
+                            stock_mgr=sm,
+                            product_store=getattr(sm, "product_store", None),
+                        )
+                        interfaz.page.pop_dialog()
+                        interfaz.notificar(f"Cancelación parcial registrada para SKU {linea['codigo']}.")
+                    except Exception as exc:
+                        interfaz.notificar(f"Error al cancelar línea: {exc}")
+
+                dlg = ft.AlertDialog(
+                    title=ft.Text(f"Cancelar línea · {linea['codigo']}"),
+                    content=ft.Column([campo_cant, campo_motivo], tight=True, spacing=8),
+                    actions=[
+                        ft.TextButton("Volver", on_click=lambda _ev: interfaz.page.pop_dialog()),
+                        ft.Button("Confirmar baja de línea", bgcolor=ROJO, color=ft.Colors.WHITE, on_click=_confirmar),
+                    ],
+                )
+                interfaz.page.show_dialog(dlg)
+
+            botones = [
+                ft.OutlinedButton(
+                    content=ft.Text(f"Cancelar {ln['codigo']}", size=10),
+                    on_click=lambda _e, l_item=ln: _abrir_cancelar_linea(_e, l_item),
+                )
+                for ln in lineas_cancelables[:4]
+            ]
+            controles.append(ft.Row(botones, wrap=True, spacing=6, run_spacing=4))
+
+    if not controles:
+        return ft.Container()
+    return ft.Container(
+        bgcolor=interfaz.fondo if interfaz.modo_oscuro else ft.Colors.WHITE,
+        border=ft.Border.all(1, interfaz.borde),
+        border_radius=8,
+        padding=8,
+        content=ft.Column(controles, spacing=4),
+    )
+
+
+__all__ = ["construir_bloque_envios_y_lineas"]

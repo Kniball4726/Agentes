@@ -10,16 +10,22 @@ from typing import Any, Generator
 from ..core.delegation import DelegadoAtributo
 from ..core.sqlite_utils import sqlite_connection
 from .audit_repo import AuditRepository
+from .backorder_repo import BackorderRepository
 from .channel_report_repo import ChannelReportRepository
+from .chat_analytics_repo import ChatAnalyticsRepository
 from .chat_repo import ChatRepository
 from .client_repo import ClientRepository
 from .closure_repo import ClosureRepository
+from .compensation_repo import CompensationRepository
 from .concurrency_repo import ConcurrencyRepository
 from .dispatch_repo import DispatchRepository
 from .factory_plan_repo import FactoryPlanRepository
+from .fulfillment_repo import FulfillmentRepository
 from .full_plan_repo import FullPlanRepository
 from .models import Pedido
 from .order_core_repo import OrderCoreRepository
+from .order_events_repo import OrderEventsRepository
+from .rma_repo import RmaRepository
 from .schema import inicializar_esquema_pedidos
 from .stock_flow_repo import StockFlowRepository
 
@@ -67,6 +73,12 @@ class OrderStore:
             audit_fn=_audit_cb,
         )
         self.chat_repo = ChatRepository(self._connect, lookup_order_fn=_lookup_cb)
+        self.chat_analytics_repo = ChatAnalyticsRepository(self._connect)
+        self.events_repo = OrderEventsRepository(self._connect)
+        self.compensation_repo = CompensationRepository(self._connect)
+        self.fulfillment_repo = FulfillmentRepository(self._connect)
+        self.backorder_repo = BackorderRepository(self._connect)
+        self.rma_repo = RmaRepository(self._connect)
         self.order_core_repo = OrderCoreRepository(
             self._connect,
             audit_fn=_audit_cb,
@@ -126,6 +138,39 @@ class OrderStore:
     listar_mensajes_chat = DelegadoAtributo("chat_repo", ChatRepository)
     contar_mensajes_no_leidos = DelegadoAtributo("chat_repo", ChatRepository)
     marcar_mensajes_leidos = DelegadoAtributo("chat_repo", ChatRepository)
+
+    # --- Analítica Conversacional del Chatbot (ChatAnalyticsRepository) ---
+    registrar_evento_chatbot = DelegadoAtributo("chat_analytics_repo", ChatAnalyticsRepository)
+    actualizar_feedback_chatbot = DelegadoAtributo("chat_analytics_repo", ChatAnalyticsRepository)
+    obtener_metricas_chatbot = DelegadoAtributo("chat_analytics_repo", ChatAnalyticsRepository)
+
+    # --- Eventos Atómicos por Pedido y Monitor SLA (OrderEventsRepository) ---
+    listar_eventos_pedido = DelegadoAtributo("events_repo", OrderEventsRepository)
+    listar_pedidos_estancados = DelegadoAtributo("events_repo", OrderEventsRepository)
+
+    # --- Cola de Reconciliación Cross-DB (CompensationRepository) ---
+    registrar_compensacion_pendiente = DelegadoAtributo("compensation_repo", CompensationRepository)
+    listar_compensaciones_pendientes = DelegadoAtributo("compensation_repo", CompensationRepository)
+    marcar_compensacion_resuelta = DelegadoAtributo("compensation_repo", CompensationRepository)
+    reintentar_compensacion_pendiente = DelegadoAtributo("compensation_repo", CompensationRepository)
+
+    # --- Envíos Parciales y Cancelación por Línea (FulfillmentRepository) ---
+    obtener_lineas_pedido = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
+    crear_envio_parcial = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
+    listar_envios_pedido = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
+    avanzar_estado_envio = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
+    cancelar_linea_pedido = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
+
+    # --- Backorders y Asignación FIFO (BackorderRepository) ---
+    registrar_backorder = DelegadoAtributo("backorder_repo", BackorderRepository)
+    listar_backorders = DelegadoAtributo("backorder_repo", BackorderRepository)
+    listar_backorders_demorados = DelegadoAtributo("backorder_repo", BackorderRepository)
+    actualizar_backorder = DelegadoAtributo("backorder_repo", BackorderRepository)
+    aplicar_asignacion_fifo_backorders = DelegadoAtributo("backorder_repo", BackorderRepository)
+
+    # --- Inspección de Devoluciones RMA (RmaRepository) ---
+    registrar_inspeccion_rma = DelegadoAtributo("rma_repo", RmaRepository)
+    listar_inspecciones_rma = DelegadoAtributo("rma_repo", RmaRepository)
 
     # --- Gestión de Clientes (ClientRepository) ---
     listar_clientes = DelegadoAtributo("client_repo", ClientRepository)
@@ -244,6 +289,8 @@ class OrderStore:
         "order_core_repo", OrderCoreRepository
     )
     anular_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)
+    consolidar_estado_pedido_reservado = DelegadoAtributo("order_core_repo", OrderCoreRepository)
+    registrar_devolucion_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     eliminar_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     obtener_items_sin_coincidencia = DelegadoAtributo(
         "order_core_repo", OrderCoreRepository

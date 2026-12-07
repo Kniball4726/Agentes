@@ -47,6 +47,13 @@ def _construir_placeholder_vacio(interfaz: Any, total_pedidos: int, termino: str
     return ft.Container(padding=30, alignment=ft.Alignment.CENTER, content=contenido)
 
 
+def _abrir_backorders_desde_historial(interfaz: Any) -> None:
+    """Abre la cola FIFO de backorders pendientes respetando permisos SoD."""
+    from .dlg_backorders import mostrar_backorders_pendientes
+
+    mostrar_backorders_pendientes(interfaz)
+
+
 def _construir_fila_superior_busqueda(
     interfaz: Any,
     colores: Any,
@@ -90,6 +97,13 @@ def _construir_fila_superior_busqueda(
                 icon=ft.Icons.QR_CODE_SCANNER,
                 style=estilo_btn_accion,
                 on_click=on_escaner_qr,
+            ),
+            ft.Button(
+                "Backorders",
+                icon=ft.Icons.HOURGLASS_TOP,
+                tooltip="Ver cola FIFO de faltantes y backorders pendientes",
+                style=estilo_btn_accion,
+                on_click=lambda _e: _abrir_backorders_desde_historial(interfaz),
             ),
         ],
         spacing=6,

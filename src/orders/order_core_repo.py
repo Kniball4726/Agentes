@@ -7,10 +7,12 @@ import logging
 import sqlite3
 from typing import Callable
 
-from ..core.exceptions import OrderStoreError
+from ..core.exceptions import OrderStoreError, OrderValidationError
 from .dispatch_repo import _COLUMNAS_SELECT_PEDIDO
 from .models import LOGISTICA_OPCIONES, Pedido, clasificar_canal_pedido
+from .order_events_repo import registrar_auditoria_en_tx, registrar_evento_pedido_en_tx
 from .protocols import AuditLogFn, OrderConnectFn
+from .state_machine import derivar_estado_ciclo, validar_transicion_oms
 
 logger = logging.getLogger("stockagent.orders.core")
 
@@ -63,6 +65,11 @@ class OrderCoreRepository:
             entregado_at=(row["entregado_at"] if "entregado_at" in claves else "") or "",
             entregado_por=(row["entregado_por"] if "entregado_por" in claves else "") or "",
             canal=(row["canal"] if "canal" in claves else "") or "",
+            estado_ciclo=derivar_estado_ciclo(
+                row["estado"],
+                (row["estado_despacho"] if "estado_despacho" in claves else "armado") or "armado",
+                (row["estado_ciclo"] if "estado_ciclo" in claves else "") or "",
+            ),
         )
 
     def obtener_fila_pedido(
@@ -103,8 +110,10 @@ class OrderCoreRepository:
         numero_guia: str = "",
         items_sin_coincidencia: list[tuple[str, str]] | None = None,
         canal: str = "",
+        estado_ciclo: str = "armado",
+        rol: str = "",
     ) -> Pedido:
-        """Valida e inserta un nuevo pedido junto a sus ítems y registro de auditoría."""
+        """Valida e inserta un nuevo pedido junto a sus ítems, evento OMS y auditoría atómica."""
         nota_pedido = nota_pedido.strip()
         numero_pedido = numero_pedido.strip()
         cliente = cliente.strip()
@@ -114,6 +123,9 @@ class OrderCoreRepository:
         fecha_retiro = fecha_retiro.strip()
         archivo_descuento = archivo_descuento.strip()
         archivo_hash = archivo_hash.strip()
+        ciclo_inicial = (estado_ciclo or "armado").strip().lower()
+        if ciclo_inicial not in ("reservado", "armado", "en_backorder"):
+            raise ValueError(f"Estado de ciclo inicial inválido: '{estado_ciclo}'.")
         canal_normalizado = clasificar_canal_pedido(
             tipo_archivo=tipo_archivo,
             cliente=cliente,
@@ -141,8 +153,9 @@ class OrderCoreRepository:
                     INSERT INTO pedidos (
                         nota_pedido, numero_pedido, cliente, bultos, logistica, armador,
                         tipo_archivo, nombre_archivo, agregado, articulos_descontados, resumen_items,
-                        fecha_retiro, archivo_descuento, archivo_hash, numero_guia, items_sin_coincidencia, canal
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        fecha_retiro, archivo_descuento, archivo_hash, numero_guia, items_sin_coincidencia,
+                        canal, estado_ciclo
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         nota_pedido,
@@ -162,28 +175,41 @@ class OrderCoreRepository:
                         (numero_guia or "").strip(),
                         json.dumps(items_sin_coincidencia or [], ensure_ascii=False),
                         canal_normalizado,
+                        ciclo_inicial,
                     ),
                 )
                 nuevo_id = cursor.lastrowid
                 if items:
                     connection.executemany(
                         """
-                        INSERT INTO pedido_items (pedido_id, codigo, descripcion, cantidad)
-                        VALUES (?, ?, ?, ?)
+                        INSERT INTO pedido_items (pedido_id, codigo, descripcion, cantidad, cantidad_solicitada, estado_linea)
+                        VALUES (?, ?, ?, ?, ?, 'pendiente')
                         """,
-                        [(nuevo_id, str(cod).strip(), str(desc).strip(), int(cant)) for cod, desc, cant in items],
+                        [(nuevo_id, str(cod).strip(), str(desc).strip(), int(cant), int(cant)) for cod, desc, cant in items],
                     )
+                accion_audit = "RESERVAR_PEDIDO" if ciclo_inicial == "reservado" else "CARGAR_PEDIDO"
+                registrar_evento_pedido_en_tx(
+                    connection,
+                    pedido_id=int(nuevo_id),
+                    nota_pedido=nota_pedido,
+                    tipo_evento="CREACION",
+                    estado_anterior="",
+                    estado_nuevo=ciclo_inicial,
+                    usuario=armador,
+                    rol=rol,
+                    motivo=f"Canal {canal_normalizado} ({bultos} bulto(s))",
+                )
+                registrar_auditoria_en_tx(
+                    connection,
+                    usuario=armador,
+                    accion=accion_audit,
+                    detalle=f"Remito {nota_pedido} cargado para '{cliente}' ({bultos} bulto(s), {logistica}) [{ciclo_inicial}]",
+                )
                 row = self.obtener_fila_pedido(connection, nuevo_id)
         except sqlite3.IntegrityError as error:
             raise ValueError(f"La nota de pedido '{nota_pedido}' ya fue registrada previamente.") from error
 
-        ped_res = self.map_pedido(row)
-        self._audit(
-            usuario=armador,
-            accion="CARGAR_PEDIDO",
-            detalle=f"Remito {ped_res.nota_pedido} cargado para '{ped_res.cliente}' ({ped_res.bultos} bulto(s), {ped_res.logistica})",
-        )
-        return ped_res
+        return self.map_pedido(row)
 
     def buscar_pedido_por_hash(self, archivo_hash: str) -> Pedido | None:
         """Busca un pedido activo por el hash SHA-256 del archivo origen."""
@@ -244,21 +270,144 @@ class OrderCoreRepository:
             row = self.obtener_fila_pedido(connection, pedido_id)
         return self.map_pedido(row) if row is not None else None
 
-    def anular_pedido(self, pedido_id: int, motivo: str = "", usuario: str = "Sistema") -> None:
-        """Marca un pedido como anulado (borrado lógico) y registra el motivo en auditoría."""
+    def anular_pedido(
+        self,
+        pedido_id: int,
+        motivo: str = "",
+        usuario: str = "Sistema",
+        rol: str = "",
+    ) -> None:
+        """Valida transición OMS, marca el pedido como anulado y registra evento + auditoría atómicamente."""
         with self._connect() as connection, connection:
-            row = connection.execute("SELECT nota_pedido FROM pedidos WHERE id = ?", (pedido_id,)).fetchone()
-            remito = row["nota_pedido"] if row else f"ID {pedido_id}"
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT nota_pedido, estado, estado_despacho, estado_ciclo FROM pedidos WHERE id = ?",
+                (pedido_id,),
+            ).fetchone()
+            if row is None:
+                raise OrderStoreError(f"No se encontró el pedido con ID {pedido_id}.")
+            remito = str(row["nota_pedido"] or f"ID {pedido_id}")
+            ciclo_actual = derivar_estado_ciclo(
+                row["estado"],
+                row["estado_despacho"] or "armado",
+                row["estado_ciclo"] or "",
+            )
+            validar_transicion_oms(ciclo_actual, "anulado", rol=rol, motivo=motivo)
+
             connection.execute("DELETE FROM pedidos_bloqueos WHERE pedido_id = ?", (pedido_id,))
             connection.execute(
-                "UPDATE pedidos SET estado = 'anulado' WHERE id = ?",
+                "UPDATE pedido_envios SET estado_envio = 'cancelado' WHERE pedido_id = ? AND estado_envio IN ('pendiente', 'armado')",
                 (pedido_id,),
             )
-        self._audit(
-            usuario=usuario,
-            accion="ANULAR_PEDIDO",
-            detalle=f"Remito {remito} anulado. Motivo: {motivo.strip() or 'Sin especificar'}",
-        )
+            connection.execute(
+                "UPDATE pedido_backorders SET estado = 'cancelado', cantidad_pendiente = 0 WHERE pedido_id = ? AND estado IN ('pendiente', 'parcialmente_asignado')",
+                (pedido_id,),
+            )
+            connection.execute(
+                "UPDATE pedidos SET estado = 'anulado', estado_ciclo = 'anulado' WHERE id = ?",
+                (pedido_id,),
+            )
+            motivo_txt = motivo.strip() or "Sin especificar"
+            registrar_evento_pedido_en_tx(
+                connection,
+                pedido_id=int(pedido_id),
+                nota_pedido=remito,
+                tipo_evento="ANULACION",
+                estado_anterior=ciclo_actual,
+                estado_nuevo="anulado",
+                usuario=usuario,
+                rol=rol,
+                motivo=motivo_txt,
+            )
+            registrar_auditoria_en_tx(
+                connection,
+                usuario=usuario,
+                accion="ANULAR_PEDIDO",
+                detalle=f"Remito {remito} anulado ({ciclo_actual} → anulado). Motivo: {motivo_txt}",
+            )
+
+    def consolidar_estado_pedido_reservado(
+        self,
+        pedido_id: int,
+        usuario: str = "Sistema",
+        rol: str = "",
+        motivo: str = "",
+    ) -> Pedido:
+        """Transiciona atómicamente un pedido de `reservado` a `armado` tras consolidar su reserva."""
+        with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = self.obtener_fila_pedido(connection, pedido_id)
+            if row is None:
+                raise OrderStoreError(f"No se encontró el pedido con ID {pedido_id}.")
+            ped = self.map_pedido(row)
+            validar_transicion_oms(ped.estado_ciclo, "armado", rol=rol, motivo=motivo)
+            connection.execute(
+                "UPDATE pedidos SET estado_ciclo = 'armado', estado_despacho = 'armado' WHERE id = ?",
+                (pedido_id,),
+            )
+            motivo_txt = (motivo or "Reserva consolidada en descuento físico").strip()
+            registrar_evento_pedido_en_tx(
+                connection,
+                pedido_id=int(pedido_id),
+                nota_pedido=ped.nota_pedido,
+                tipo_evento="CONSOLIDACION_RESERVA",
+                estado_anterior=ped.estado_ciclo,
+                estado_nuevo="armado",
+                usuario=usuario,
+                rol=rol,
+                motivo=motivo_txt,
+            )
+            registrar_auditoria_en_tx(
+                connection,
+                usuario=usuario,
+                accion="CONSOLIDAR_PEDIDO",
+                detalle=f"Remito {ped.nota_pedido}: {ped.estado_ciclo} → armado ({motivo_txt})",
+            )
+            row_act = self.obtener_fila_pedido(connection, pedido_id)
+            return self.map_pedido(row_act)
+
+    def registrar_devolucion_pedido(
+        self,
+        pedido_id: int,
+        motivo: str,
+        usuario: str,
+        rol: str = "administrador",
+    ) -> Pedido:
+        """Registra devolución formal RMA (`despachado`/`entregado` → `devuelto`) exclusiva de administrador."""
+        motivo_limpio = (motivo or "").strip()
+        if not motivo_limpio:
+            raise OrderValidationError("Debes indicar un motivo obligatorio para registrar la devolución.")
+        with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = self.obtener_fila_pedido(connection, pedido_id)
+            if row is None:
+                raise OrderStoreError(f"No se encontró el pedido con ID {pedido_id}.")
+            ped = self.map_pedido(row)
+            validar_transicion_oms(ped.estado_ciclo, "devuelto", rol=rol, motivo=motivo_limpio)
+            connection.execute("DELETE FROM pedidos_bloqueos WHERE pedido_id = ?", (pedido_id,))
+            connection.execute(
+                "UPDATE pedidos SET estado_ciclo = 'devuelto' WHERE id = ?",
+                (pedido_id,),
+            )
+            registrar_evento_pedido_en_tx(
+                connection,
+                pedido_id=int(pedido_id),
+                nota_pedido=ped.nota_pedido,
+                tipo_evento="DEVOLUCION_RMA",
+                estado_anterior=ped.estado_ciclo,
+                estado_nuevo="devuelto",
+                usuario=usuario,
+                rol=rol,
+                motivo=motivo_limpio,
+            )
+            registrar_auditoria_en_tx(
+                connection,
+                usuario=usuario,
+                accion="DEVOLVER_PEDIDO",
+                detalle=f"Remito {ped.nota_pedido}: {ped.estado_ciclo} → devuelto (RMA). Motivo: {motivo_limpio}",
+            )
+            row_act = self.obtener_fila_pedido(connection, pedido_id)
+            return self.map_pedido(row_act)
 
     def eliminar_pedido(
         self,
@@ -411,6 +560,7 @@ class OrderCoreRepository:
             return pedido_actual
 
         with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 """
                 UPDATE pedidos
@@ -419,18 +569,29 @@ class OrderCoreRepository:
                 """,
                 (nuevo_cliente, nuevo_num_pedido, nuevo_bultos, nueva_logistica, nueva_fecha_retiro, nuevo_numero_guia, pedido_id),
             )
+            detalle_cambios = "; ".join(cambios)
+            registrar_evento_pedido_en_tx(
+                connection,
+                pedido_id=int(pedido_id),
+                nota_pedido=pedido_actual.nota_pedido,
+                tipo_evento="MODIFICACION",
+                estado_anterior=pedido_actual.estado_ciclo,
+                estado_nuevo=pedido_actual.estado_ciclo,
+                usuario=usuario,
+                motivo=detalle_cambios,
+            )
+            registrar_auditoria_en_tx(
+                connection,
+                usuario=usuario,
+                accion="MODIFICAR_PEDIDO",
+                detalle=f"Pedido #{pedido_actual.nota_pedido} modificado: {detalle_cambios}",
+            )
 
         if nuevo_cliente and self._register_client is not None:
             try:
                 self._register_client(nuevo_cliente)
             except Exception as exc:
                 logger.warning("No se pudo registrar automáticamente cliente '%s': %s", nuevo_cliente, exc)
-
-        self._audit(
-            usuario=usuario,
-            accion="MODIFICAR_PEDIDO",
-            detalle=f"Pedido #{pedido_actual.nota_pedido} modificado: " + "; ".join(cambios),
-        )
 
         with self._connect() as connection:
             row_act = self.obtener_fila_pedido(connection, pedido_id)

@@ -24,7 +24,7 @@ class TestOrdersDbIndexesMigration(unittest.TestCase):
         cursor = self.connection.execute("PRAGMA user_version")
         version = cursor.fetchone()[0]
         self.assertEqual(version, ORDERS_SCHEMA_VERSION)
-        self.assertEqual(version, 4)
+        self.assertEqual(version, 8)
 
         # Consultar índices creados en sqlite_master
         indices_rows = self.connection.execute(
@@ -44,6 +44,17 @@ class TestOrdersDbIndexesMigration(unittest.TestCase):
             "idx_cierres_jornada_created",
             "idx_cierres_jornada_usuario",
             "idx_cierres_mercado_created",
+            "idx_chat_bot_eventos_created",
+            "idx_chat_bot_eventos_rol_resultado",
+            "idx_chat_bot_eventos_intencion",
+            "idx_pedido_eventos_pedido",
+            "idx_pedidos_sla_estancados",
+            "idx_tx_compensaciones_estado",
+            "idx_pedido_envios_pedido",
+            "idx_pedido_envio_items_envio",
+            "idx_pedido_backorders_fifo",
+            "idx_pedido_backorders_pedido",
+            "idx_pedido_devoluciones_rma_pedido",
         }
         for idx in indices_esperados:
             self.assertIn(idx, nombres_indices, f"El índice {idx} debe existir en el esquema SQLite.")
@@ -93,7 +104,7 @@ class TestOrdersDbIndexesMigration(unittest.TestCase):
         inicializar_esquema_pedidos(self.connection)
 
         cursor = self.connection.execute("PRAGMA user_version")
-        self.assertEqual(cursor.fetchone()[0], 4)
+        self.assertEqual(cursor.fetchone()[0], ORDERS_SCHEMA_VERSION)
 
 
 if __name__ == "__main__":

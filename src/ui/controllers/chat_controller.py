@@ -1,20 +1,24 @@
-"""Controlador independiente para el chat asistente flotante y comandos rápidos."""
+"""Controlador independiente para el chat asistente flotante, acciones en burbujas y handoff."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 import flet as ft
 
 from ...auth import USER_ROLES
-from ...chat import obtener_mensaje_bienvenida
+from ...chat import ChatQuickAction, obtener_mensaje_bienvenida
 from ..components import crear_ventana_chat_flotante, procesar_mensaje_chat_agente
+from ..help.button_help_catalog import resolver_accion_boton
+
+logger = logging.getLogger(__name__)
 
 
 class ChatAssistantController:
-    """Gestiona visibilidad, formato de burbujas, comandos rápidos y envío al agente."""
+    """Gestiona visibilidad, burbujas interactivas, comandos rápidos, handoff y envío al agente."""
 
     def __init__(
         self,
@@ -77,9 +81,12 @@ class ChatAssistantController:
     def limpiar_chat(self, _evento: ft.Event | None = None) -> None:
         self._host.conversacion.controls.clear()
         self._host._mensajes_bot_no_leidos = 0
+        estado = getattr(self._host, "_chat_conversation_state", None)
         usuario = getattr(self._host, "usuario_actual", None)
         rol_actual = usuario.role if usuario else "operador"
         nom_actual = usuario.username if usuario else ""
+        if estado is not None and hasattr(estado, "reset"):
+            estado.reset(username=nom_actual, role=rol_actual)
         self.escribir_chat(
             "Agente",
             f"Conversación reiniciada.\n\n{obtener_mensaje_bienvenida(rol_actual, nom_actual)}",
@@ -111,6 +118,23 @@ class ChatAssistantController:
         else:
             self._host.page.update()
 
+    def preparar_handoff_chat_equipo(self, destinatario: str, borrador: str) -> None:
+        """Abre Chat Equipo, preselecciona destinatario sugerido y precarga borrador editable."""
+        self.cambiar_pestana_chat("equipo")
+        selector = getattr(self._host, "selector_destinatario_equipo", None)
+        if selector is not None:
+            opciones_keys = {getattr(opt, "key", None) for opt in (selector.options or [])}
+            selector.value = destinatario if destinatario in opciones_keys else "Todos"
+        entrada_eq = getattr(self._host, "entrada_chat_equipo", None)
+        if entrada_eq is not None:
+            entrada_eq.value = borrador
+            try:
+                entrada_eq.focus()
+            except Exception:
+                pass
+        if getattr(self._host, "page", None) is not None:
+            self._host.page.update()
+
     def crear_ventana_chat_flotante(self) -> ft.Container:
         return crear_ventana_chat_flotante(self._host)
 
@@ -119,7 +143,70 @@ class ChatAssistantController:
             self.crear_ventana_chat_flotante()
         return self._host.ventana_chat_flotante  # type: ignore[return-value]
 
-    def escribir_chat(self, emisor: str, mensaje: str) -> None:
+    def _ejecutar_accion_burbuja(self, accion: ChatQuickAction) -> None:
+        if accion.action_type in ("command", "confirm", "cancel"):
+            self.ejecutar_comando_rapido(accion.payload)
+            return
+        if accion.action_type == "escalate_draft":
+            self.preparar_handoff_chat_equipo(accion.destinatario or "Todos", accion.payload)
+            return
+        if accion.action_type == "open_help_center":
+            from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
+
+            mostrar_centro_ayuda_interactiva(self._host)
+            return
+        if accion.action_type == "open_button":
+            usuario = getattr(self._host, "usuario_actual", None)
+            rol = usuario.role if usuario else "consulta"
+            cb = resolver_accion_boton(self._host, accion.payload, rol)
+            if callable(cb):
+                cb()
+                return
+            from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
+
+            mostrar_centro_ayuda_interactiva(self._host)
+
+    def _construir_fila_feedback(self, evento_id: int) -> ft.Row:
+        estado_lbl = ft.Text("¿Fue útil?", size=10, color=self._host.secundario)
+        fila = ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+
+        def _votar(valor: str) -> None:
+            try:
+                store = getattr(self._host, "order_store", None)
+                if store is not None and hasattr(store, "actualizar_feedback_chatbot"):
+                    store.actualizar_feedback_chatbot(evento_id, valor)
+            except Exception as exc:
+                logger.warning("No se pudo guardar feedback del chatbot: %s", exc)
+            estado_lbl.value = "Gracias por tu valoración (Útil)" if valor == "util" else "Gracias, lo registraremos para mejorar"
+            fila.controls = [estado_lbl]
+            if getattr(self._host, "page", None) is not None:
+                self._host.page.update()
+
+        fila.controls = [
+            estado_lbl,
+            ft.IconButton(
+                icon=ft.Icons.THUMB_UP_ALT_OUTLINED,
+                icon_size=14,
+                tooltip="Respuesta útil",
+                on_click=lambda _e: _votar("util"),
+            ),
+            ft.IconButton(
+                icon=ft.Icons.THUMB_DOWN_ALT_OUTLINED,
+                icon_size=14,
+                tooltip="No resolvió mi consulta",
+                on_click=lambda _e: _votar("no_util"),
+            ),
+        ]
+        return fila
+
+    def escribir_chat(
+        self,
+        emisor: str,
+        mensaje: str,
+        *,
+        actions: Sequence[ChatQuickAction] = (),
+        evento_id: int | None = None,
+    ) -> None:
         modo_oscuro = bool(getattr(self._host, "modo_oscuro", True))
         from ..design import colores_de
 
@@ -130,18 +217,31 @@ class ChatAssistantController:
         else:
             color = ft.Colors.CYAN_200 if modo_oscuro else ft.Colors.TEAL_900
             bgcolor = ft.Colors.BLUE_GREY_800 if modo_oscuro else ft.Colors.GREY_100
+
+        contenido: list[ft.Control] = [
+            ft.Text(emisor, size=10, weight=ft.FontWeight.BOLD, color=color),
+            ft.Text(mensaje, size=12, color=self._host.texto),
+        ]
+
+        if emisor != "Tú" and actions:
+            botones_accion = [
+                ft.OutlinedButton(
+                    content=ft.Text(acc.label, size=11),
+                    on_click=lambda _e, a=acc: self._ejecutar_accion_burbuja(a),
+                )
+                for acc in actions
+            ]
+            contenido.append(ft.Row(botones_accion, wrap=True, spacing=6, run_spacing=4))
+
+        if emisor != "Tú" and evento_id is not None:
+            contenido.append(self._construir_fila_feedback(evento_id))
+
         self._host.conversacion.controls.append(
             ft.Container(
                 bgcolor=bgcolor,
                 border_radius=10,
                 padding=10,
-                content=ft.Column(
-                    [
-                        ft.Text(emisor, size=10, weight=ft.FontWeight.BOLD, color=color),
-                        ft.Text(mensaje, size=12, color=self._host.texto),
-                    ],
-                    spacing=3,
-                ),
+                content=ft.Column(contenido, spacing=4),
             )
         )
 

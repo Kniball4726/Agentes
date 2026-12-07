@@ -37,6 +37,7 @@ class OrderDispatch {
   final String logistica;
   final String armador;
   final String estadoDespacho;
+  final String estadoCiclo;
   final String createdAt;
   final String despachadoAt;
   final String despachadoPor;
@@ -57,6 +58,7 @@ class OrderDispatch {
     this.logistica = '',
     this.armador = '',
     required this.estadoDespacho,
+    this.estadoCiclo = '',
     required this.createdAt,
     this.despachadoAt = '',
     this.despachadoPor = '',
@@ -72,6 +74,11 @@ class OrderDispatch {
   bool get isArmado => estadoDespacho.toLowerCase() == 'armado';
   bool get isDespachado => estadoDespacho.toLowerCase() == 'despachado';
   bool get isEntregado => estadoDespacho.toLowerCase() == 'entregado';
+  String get estadoCicloEfectivo =>
+      estadoCiclo.trim().isNotEmpty ? estadoCiclo.trim().toLowerCase() : estadoDespacho.trim().toLowerCase();
+  bool get isEnBackorder => estadoCicloEfectivo == 'en_backorder';
+  bool get isParcialmenteDespachado => estadoCicloEfectivo == 'parcialmente_despachado';
+  bool get isDevuelto => estadoCicloEfectivo == 'devuelto';
   bool get hasGuia => numeroGuia.trim().isNotEmpty;
   bool get hasCanal => canal.trim().isNotEmpty;
   bool get isCerrado => cierreId != null || cierreMercadoId != null;
@@ -87,6 +94,9 @@ class OrderDispatch {
       logistica: json['logistica']?.toString() ?? '',
       armador: json['armador']?.toString() ?? '',
       estadoDespacho: json['estado_despacho']?.toString() ?? 'armado',
+      estadoCiclo: json['estado_ciclo']?.toString() ??
+          json['estado_despacho']?.toString() ??
+          'armado',
       createdAt: json['created_at']?.toString() ?? '',
       despachadoAt: json['despachado_at']?.toString() ?? '',
       despachadoPor: json['despachado_por']?.toString() ?? '',
@@ -113,6 +123,7 @@ class OrderDispatch {
       'logistica': logistica,
       'armador': armador,
       'estado_despacho': estadoDespacho,
+      'estado_ciclo': estadoCicloEfectivo,
       'created_at': createdAt,
       'despachado_at': despachadoAt,
       'despachado_por': despachadoPor,

@@ -12,8 +12,8 @@
    - [Parámetros de Línea de Comandos y Variables de Entorno](#parámetros-de-línea-de-comandos-y-variables-de-entorno)
    - [Progressive Web App (PWA) y Arquitectura Resiliente Offline-First](#progressive-web-app-pwa-y-arquitectura-resiliente-offline-first)
 2. [Manual de Usuario por Roles](#2-manual-de-usuario-por-roles)
-   - [Centro de Documentación y Botón "Manual de Uso" (SOPs por Botón)](#centro-de-documentación-y-botón-manual-de-uso-en-la-barra-lateral)
-   - [Gestión de Perfil de Usuario ("Mi Perfil")](#gestión-de-perfil-de-usuario-mi-perfil)
+   - [Centro de Documentación y Botón &#34;Manual de Uso&#34; (SOPs por Botón)](#centro-de-documentación-y-botón-manual-de-uso-en-la-barra-lateral)
+   - [Gestión de Perfil de Usuario (&#34;Mi Perfil&#34;)](#gestión-de-perfil-de-usuario-mi-perfil)
    - [Autenticación, Seguridad y Bloqueo de Cuentas](#autenticación-seguridad-y-bloqueo-de-cuentas)
    - [Rol Master (`Auditoria`)](#rol-master-auditoria)
    - [Rol Picker](#rol-picker--preparación-de-pedidos-recepción-express-y-despachos)
@@ -35,7 +35,7 @@
    - [Compilación del Ejecutable (`.exe`)](#compilación-del-ejecutable-exe)
    - [Despliegue e Implementación en Red Local (Servidor LAN sobre HTTPS)](#despliegue-e-implementación-en-red-local-servidor-lan-sobre-https)
    - [Acceso Remoto Seguro desde Fuera de la Oficina (Tailscale VPN)](#acceso-remoto-seguro-desde-fuera-de-la-oficina-tailscale-vpn)
-   - [Instalación del Certificado SSL para Eliminar "No es Seguro"](#instalación-del-certificado-ssl-para-eliminar-no-es-seguro)
+   - [Instalación del Certificado SSL para Eliminar &#34;No es Seguro&#34;](#instalación-del-certificado-ssl-para-eliminar-no-es-seguro)
    - [Protección Integral Contra Ataques Maliciosos y Seguridad del Sistema](#protección-integral-contra-ataques-maliciosos-y-seguridad-del-sistema)
    - [Batería de Pruebas Unitarias y Aseguramiento de Calidad](#batería-de-pruebas-unitarias-y-aseguramiento-de-calidad)
 6. [Ecosistema Móvil Nativo (Flutter - Android e iOS)](#6-ecosistema-móvil-nativo-flutter---android-e-ios)
@@ -62,6 +62,7 @@ StockAgent opera sobre una arquitectura híbrida de alto rendimiento:
 ### Formas de Inicio y Detención
 
 1. **Servidor Web Seguro en Red sobre HTTPS (Activo por defecto — Recomendado):**
+
    * Doble clic en `iniciar_servidor_web.bat` o desde terminal:
      ```powershell
      python main.py --host 0.0.0.0 --port 8550
@@ -75,29 +76,29 @@ StockAgent opera sobre una arquitectura híbrida de alto rendimiento:
      ```powershell
      python main.py --http --host 0.0.0.0 --port 8550
      ```
-
 2. **Ejecución Silenciosa en Segundo Plano:**
-   * Doble clic en `iniciar_en_segundo_plano.vbs`: arranca el servidor sin abrir ventana de comandos ni consola en pantalla. El control queda disponible en el icono del System Tray.
 
+   * Doble clic en `iniciar_en_segundo_plano.vbs`: arranca el servidor sin abrir ventana de comandos ni consola en pantalla. El control queda disponible en el icono del System Tray.
 3. **Inicio Automático con Windows:**
+
    * `scripts/operacion/configurar_inicio_automatico.bat`: registra StockAgent para que el servidor inicie automáticamente en segundo plano cada vez que se enciende o reinicia la PC.
    * `scripts/operacion/desactivar_inicio_automatico.bat`: remueve el inicio automático cuando ya no se requiera.
-
 4. **Detención Rápida y Limpieza de Procesos:**
+
    * Doble clic en `detener_servidor.bat`: libera el puerto 8550 y finaliza de inmediato tanto ejecutables nativos `StockAgent.exe` como procesos Python ejecutando `main.py`, filtrando PIDs de sistema para un apagado limpio en segundos.
    * O bien, clic derecho en el icono de la bandeja del sistema $\to$ **"Cerrar y detener servidor"**.
-
 5. **Modo Escritorio Monopuesto:**
+
    ```powershell
    python main.py --desktop
    ```
-
 6. **Modo Automático por Consola (Headless):**
+
    ```powershell
    python main.py --auto
    ```
-
 7. **Modo Simulación (Dry-Run):**
+
    ```powershell
    python main.py --dry-run
    ```
@@ -126,27 +127,28 @@ Al arrancar el servidor web, StockAgent incorpora un controlador de bandeja del 
 
 StockAgent permite parametrizar su ejecución tanto por flags de consola como mediante variables de entorno del sistema:
 
-| Parámetro CLI | Variable de Entorno | Valor por Defecto | Descripción |
-| :--- | :--- | :--- | :--- |
-| `--host <IP>` | `STOCKAGENT_HOST` | `0.0.0.0` | Dirección IP de escucha del servidor web. |
-| `--port <N>` | `STOCKAGENT_PORT` | `8550` | Puerto TCP de servicio. |
-| `--https` | `STOCKAGENT_HTTPS=1` | Activo | Fuerza el protocolo seguro HTTPS/TLS. |
-| `--http` | `STOCKAGENT_HTTPS=0` | Desactivado | Desactiva HTTPS y ejecuta en HTTP plano. |
-| `--ssl-cert <RUTA>` | `STOCKAGENT_SSL_CERT` | Autogenerado | Ruta personalizada al certificado X.509 (`.crt` / `.pem`). |
-| `--ssl-key <RUTA>` | `STOCKAGENT_SSL_KEY` | Autogenerado | Ruta personalizada a la clave privada (`.key` / `.pem`). |
+| Parámetro CLI          | Variable de Entorno                | Valor por Defecto  | Descripción                                                                            |
+| :---------------------- | :--------------------------------- | :----------------- | :-------------------------------------------------------------------------------------- |
+| `--host <IP>`         | `STOCKAGENT_HOST`                | `0.0.0.0`        | Dirección IP de escucha del servidor web.                                              |
+| `--port <N>`          | `STOCKAGENT_PORT`                | `8550`           | Puerto TCP de servicio.                                                                 |
+| `--https`             | `STOCKAGENT_HTTPS=1`             | Activo             | Fuerza el protocolo seguro HTTPS/TLS.                                                   |
+| `--http`              | `STOCKAGENT_HTTPS=0`             | Desactivado        | Desactiva HTTPS y ejecuta en HTTP plano.                                                |
+| `--ssl-cert <RUTA>`   | `STOCKAGENT_SSL_CERT`            | Autogenerado       | Ruta personalizada al certificado X.509 (`.crt` / `.pem`).                          |
+| `--ssl-key <RUTA>`    | `STOCKAGENT_SSL_KEY`             | Autogenerado       | Ruta personalizada a la clave privada (`.key` / `.pem`).                            |
 | `--inactividad <MIN>` | `STOCKAGENT_INACTIVIDAD_MINUTOS` | `720` (12 horas) | Minutos de inactividad antes de cerrar sesión (`0` desactiva el cierre automático). |
-| `--desktop` | — | Desactivado | Inicia en ventana nativa de escritorio (Flet App). |
-| `--hide-console` | `STOCKAGENT_HIDE_CONSOLE=1` | Desactivado | Oculta la consola de Windows al arrancar. |
-| `--no-browser` | `STOCKAGENT_NO_BROWSER=1` | Desactivado | Evita abrir automáticamente el navegador al iniciar. |
-| `--no-tray` | `STOCKAGENT_NO_TRAY=1` | Desactivado | Desactiva el icono en la bandeja del sistema. |
-| `--auto` / `--all` | — | Desactivado | Ejecuta el procesamiento de lotes por consola sin interfaz. |
-| `--dry-run` | — | Desactivado | Simula el procesamiento sin modificar archivos ni bases de datos. |
+| `--desktop`           | —                                 | Desactivado        | Inicia en ventana nativa de escritorio (Flet App).                                      |
+| `--hide-console`      | `STOCKAGENT_HIDE_CONSOLE=1`      | Desactivado        | Oculta la consola de Windows al arrancar.                                               |
+| `--no-browser`        | `STOCKAGENT_NO_BROWSER=1`        | Desactivado        | Evita abrir automáticamente el navegador al iniciar.                                   |
+| `--no-tray`           | `STOCKAGENT_NO_TRAY=1`           | Desactivado        | Desactiva el icono en la bandeja del sistema.                                           |
+| `--auto` / `--all`  | —                                 | Desactivado        | Ejecuta el procesamiento de lotes por consola sin interfaz.                             |
+| `--dry-run`           | —                                 | Desactivado        | Simula el procesamiento sin modificar archivos ni bases de datos.                       |
 
 ---
 
 ### Progressive Web App (PWA) y Arquitectura Resiliente Offline-First
 
 StockAgent opera como una **Progressive Web App (PWA)** completa de alta resiliencia para terminales móviles y puestos de depósito:
+
 * **Instalación con 1 Clic:** Desde Google Chrome, Microsoft Edge o navegadores móviles (Android/iOS), se puede presionar el botón "Instalar aplicación" en la barra de direcciones para ejecutar StockAgent como aplicación de escritorio/móvil independiente sin barras del navegador.
 * **Manifiesto Web (`assets/manifest.json`):** Configurado con el tema corporativo Ultratech (`#D32F2F`), modo de visualización `standalone`, orientación horizontal/vertical adaptativa y accesos directos (*shortcuts*) directos al escáner de códigos de barra (`/scanner.html`) y al panel principal.
 * **Iconografía Multi-Resolución:** Iconos oficiales en 192x192, 512x512 y versiones maskable para Android y Windows en `assets/icons/`.
@@ -187,27 +189,28 @@ Para asegurar que cada miembro del equipo cuente con asistencia inmediata y docu
 
 * **Estructura Normalizada por Procedimientos Operativos Estándar (SOP - Botón a Botón):**
   A partir de la versión **v3.0.0** (actualizada a **v3.3.0** en manuales operativos de rol y **v2.3.0** en el Compendio Maestro ISO/BPMN), cada manual se estructura de manera modular y exhaustiva con **Fichas de Procedimiento Oficiales** que cubren los comandos reales habilitados en el menú lateral de cada rol. Cada ficha contiene:
+
   1. **Encabezado y Metadatos:** Nombre del comando, icono del sistema, sección de pertenencia y atajo de teclado (`Ctrl + K` / `F2`).
   2. **Propósito y Alcance (Qué hace):** Definición clara del objetivo operativo o administrativo en el flujo de trabajo.
   3. **Requisitos y Perfil Autorizado:** Precondiciones, rol con permisos y reglas de segregación de funciones (*Separation of Duties - SoD*).
   4. **Procedimiento Paso a Paso (Cómo se hace):** Guía secuencial numerada desde la invocación del comando hasta la confirmación de la tarea.
   5. **Salidas y Documentos Emitidos:** Impacto transaccional en SQLite, archivos emitidos (PDF, Excel, Word), etiquetas QR y notificaciones.
   6. **Manejo de Errores, Excepciones y Buenas Prácticas:** Advertencias de seguridad, prevención de bloqueos y acciones correctivas.
-
 * **Control de Versiones y Responsabilidad Documental Institucional:**
   Todos los manuales PDF generados incorporan en su portada formal dos tablas de control de calidad bajo normas ISO/UPEL:
+
   * **Tabla 1 (Control Documental):**
     * **Elaborado por:** `Gregory Rodriguez`
-    * **Revisado por:** ` ` *(Espacio en blanco reservado para firma de supervisión institucional)*
-    * **Aprobado por:** ` ` *(Espacio en blanco reservado para firma de gerencia o dirección general)*
+    * **Revisado por:**  *(Espacio en blanco reservado para firma de supervisión institucional)*
+    * **Aprobado por:**  *(Espacio en blanco reservado para firma de gerencia o dirección general)*
   * **Tabla 2 (Historial de Versiones y Trazabilidad):**
     * `v1.0.0`: Versión inicial monolítica con arquitectura LAN y persistencia SQLite.
     * `v2.0.0`: Segregación estricta de funciones IAM (SoD), credenciales cifradas y PWA offline.
     * `v3.0.0`: Reestructuración integral botón a botón por fichas SOP para cada rol, módulo de auditoría de cierres descendente para administradores y visor documental Zero-Cache.
     * `v3.1.0` / `v2.2.0`: Arquitectura completamente modular (`src/` + `Documentacion/pdf_engine/` + `Documentacion/procedimientos/`), endurecimiento HTTPS por defecto, Firewall en perfil privado, cifrado DPAPI/Fernet en secretos, enlaces con token HMAC `?dt=`, Swagger deshabilitado por defecto y segregación SoD por roles.
     * `v3.3.0` / `v2.3.0`: Sistema completo de diseño de tarjetas 100% responsivas (`src/ui/design/responsive.py`) para móvil/tablet/PC, incorporación documental integral del **Rol Despachador**, baja diferenciada de pedidos (**Desarmar** lógico vs. **Eliminar** físico sin doble restitución de stock) y refactorización modular final (`pedidos_edicion`, `pedidos_baja`, `usuarios_modales`, `despacho_acciones`, `cierre/cierres_admin_cards`).
-
 * **Manuales Oficiales Generados (10 PDFs / 6 Roles):**
+
   * **Manual del Operador (`Manual_Operador.pdf`):** Cubre la botonera rápida de carga y los comandos del operador: *Cargar / Armar Pedido*, *Gestión de Clientes*, *Descontar Mercado Libre*, *Descontar Mercado Full*, *Ingreso de Fábrica*, *Historial de Pedidos*, *Imprimir Descuento*, *Inventario en Vivo (Escáner)*, *Cierre de Jornada*, *Centro de Reportes / Abrir informe*, *Compartir por correo*, *WhatsApp Web* y *Manual de Uso*.
   * **Manual del Picker (`Manual_Picker.pdf`):** Alineado estrictamente con su menú lateral acotado por SoD: *Descontar Mercado Libre*, *Descontar Mercado Full*, *Ingreso de Mercadería*, *Ingreso de Fábrica*, *Egreso de Mercadería*, *Paleta de Comandos F2*, *Chat Interno* y *Manual de Uso* (acceso HTTPS `?dt=`).
   * **Manual del Despachador (`Manual_Despachador.pdf`):** Especializado en expedición y control de muelle: *Consola de Despacho de Pedidos*, *Escaneo de Rótulos QR Bulto a Bulto (`i/N`)*, *Despacho Manual con Confirmación de Bultos*, *App Móvil con Cola FIFO y Persistencia Offline*, *Modo Lector Láser / Modo Claro Alto Contraste*, *Chat Interno* y *Manual de Uso*.
@@ -216,11 +219,32 @@ Para asegurar que cada miembro del equipo cuente con asistencia inmediata y docu
   * **Manual de Consulta (`Manual_Consulta.pdf`):** Cubre los comandos de solo lectura: *Centro de Reportes / Abrir informe*, *Historial de Pedidos (solo lectura)*, *Compartir por correo*, *WhatsApp Web* y *Manual de Uso*.
   * **Manual General e Imprimible (`Manual_General.pdf` / `Manual_Maestro_Imprimible.pdf`):** Compendio institucional completo de 12 capítulos ISO/UPEL con diagramas BPMN, infraestructura HTTPS/PKI/Firewall, gestión del cambio SGC y la matriz SoD unificada.
   * **Manual Clásico de Uso (`Manual_de_Uso_StockAgent.pdf`) y Presentación Ejecutiva (`Presentacion_Ejecutiva_StockAgent.pdf`):** Documentos generales e institucionales compilados automáticamente.
-
 * **Ayuda Interactiva por Botón (Modo Inspector `?` y Centro de Ayuda por Rol):**
+
   * **Modo Inspector (`?` en el encabezado desktop y móvil):** Al activarlo, cualquier clic sobre un botón del menú lateral, barra horizontal o acceso rápido despliega su ficha interactiva paso a paso (propósito, procedimiento, resultado y reglas SoD) con botón directo **"Ejecutar ahora"** sin disparar la acción por accidente.
   * **Centro de Ayuda Interactiva:** Accesible desde *HERRAMIENTAS -> Ayuda Interactiva (Botones)* o desde la Paleta de Comandos (`F2` / `Ctrl+K`), filtrado estrictamente por rol SoD y acompañado de tooltips descriptivos en el menú.
+* **Asistente Bot Estructurado y Chat de Equipo con *Handoff* Contextual (Feature `005`):**
+
+  * **Matriz SoD *allow-list* (`src/chat/intent_registry.py`):** Fuente única de verdad para permisos por rol, `/ayuda`, chips rápidos y cobertura completa de comandos (`/stock` con ubicación física de estantería, `/full`, `/fabrica`, `/backup` aislado Prod/QA, `/metricas_bot` para `administrador` y `master`).
+  * **Motor local ponderado + *Grounding* en Centro de Ayuda:** Responde preguntas de procedimiento (*"¿cómo...?"*) citando fichas autorizadas por rol, solicita confirmación explícita antes de `/simular`, mantiene estado multi-turno (hasta 5 turnos) y aplica *fallback* en 4 capas anti-bucle.
+  * **Escalamiento limpio y Analítica Conversacional (`PRAGMA user_version = 5`):** Al escalar, precarga un borrador editable con contexto (rol, SKU/`#pedido`, últimas consultas) en el **Chat de Equipo**; registra métricas locales de reconocimiento, fallback, escalamiento y valoración `👍/👎` visibles vía `/metricas_bot` y en *Métricas y Rendimiento*.
+* **Blindaje Transaccional OMS, Eventos Atómicos y Monitor SLA (Feature `006` · `PRAGMA user_version = 6`):**
+
+  * **Máquina de estados formal (`src/orders/state_machine.py`):** Valida transiciones del ciclo completo (`reservado -> armado -> despachado -> entregado`, más `anulado` pre-despacho y devolución formal RMA `devuelto` exclusiva de `administrador` con motivo obligatorio).
+  * **Línea de tiempo atómica (`pedido_eventos`) y reconciliación cross-DB (`tx_compensaciones_pendientes`):** Cada cambio de estado registra evento + auditoría dentro de la misma transacción `BEGIN IMMEDIATE`; extiende la idempotencia offline a **7 días** y persiste compensaciones fallidas para reintento seguro (`administrador`/`master`).
+  * **Alertas SLA QA-safe (`> 48 h` configurable):** `src/alertas_programadas.py` opera estrictamente sobre `get_data_dir()` (Prod o QA) e informa pedidos estancados en correo diario, `/api/v1/despacho/estancados` y comando `/estancados` del asistente bot.
+* **Split Shipments, Cancelación Parcial por Línea y Backorders FIFO (Feature `007` · `PRAGMA user_version = 7`):**
+
+  * **Envíos parciales (`pedido_envios` / `pedido_envio_items`):** Permite despachar un pedido en múltiples envíos con bultos y guía independientes (`parcialmente_despachado -> despachado`) sin sobre-asignar cantidades ni romper el escaneo QR existente.
+  * **Cancelación parcial por línea (`operador`/`administrador`):** Anula unidades aún no despachadas con motivo obligatorio, restituyendo exactamente el saldo físico (o reduciendo backorder) y bloqueando unidades ya despachadas (que requieren RMA `devuelto`).
+  * **Cola de Backorders con asignación FIFO automática (`src/core/backorder_allocator.py`):** Al cerrar ingresos de fábrica o ingresos rápidos, asigna automáticamente el stock entrante por prioridad (`urgente > alta > normal`) y orden de llegada (`created_at ASC`) sin requerir fecha de vencimiento, crea reserva + envío pendiente y notifica en Chat de Equipo. Incluye alerta SLA `> 72 h`, botón **Backorders** en Historial, comando `/backorders` y endpoints REST v1 protegidos por SoD estricto (`require_exact_roles`).
+* **Backorder 1-Clic en Carga, Inspección RMA y Alineación App Móvil OMS (Feature `008` · `PRAGMA user_version = 8`):**
+
+  * **Flujo 1-clic ante faltantes (`src/core/order_partial_tx.py`):** En la alerta preventiva de quiebre al cargar un pedido, el `operador` puede elegir **"Armar disponible + Backorder faltante"**: descuenta únicamente el disponible neto (sin generar negativo), crea **Envío #1** y encola el faltante en `pedido_backorders` con rollback compensatorio automático.
+  * **Inspección de Devoluciones RMA por línea (`src/orders/rma_repo.py` + `dlg_rma_inspeccion.py`):** Exclusiva de `administrador` (UI y `POST /api/v1/despacho/pedidos/{id}/rma-inspeccion`), clasifica cada SKU devuelto en **Vendible** (reingresa a stock comercial), **Cuarentena** (zona `CUARENTENA` sin inflar stock vendible) y **Merma** (descarte auditado) en `pedido_devoluciones_rma`.
+  * **App Móvil Flutter alineada (`stockagent_mobile/`):** Incorpora `oms_models.dart`, `api_oms_extension.dart`, detalle de **Envíos Parciales** con avance de estado + **Línea de Tiempo OMS** + resumen RMA en `dispatch_tab.dart`, y panel **Monitor OMS** (`oms_alerts_sheet.dart`) con pestañas **Estancados (> 48h)** y **Backorders FIFO** filtradas por SoD.
 * **Visualización Dinámica e Inmediata Protegida por Token y Control Granular SoD (Zero-Cache):**
+
   * **Modo Web / Red Local:** El servidor expone los endpoints protegidos `/documentacion/{archivo}`, `/documentos/ver` y `/descargas/informes/{archivo}` con verificación de sesión/API Key o token HMAC firmado (`?v=timestamp&dt=<token>`), **política granular por rol SoD** (`src/api/v1/documentos_acl.py` — `Manual_Master.pdf` exclusivo de `master`, `master` aislado de documentos operativos, `Productos.xlsx` exclusivo de `administrador`, `auditoria_exports/` bloqueado en visor general) y **aislamiento estricto por ambiente activo (Producción vs. QA Sandbox)**. Cada vez que la documentación se regenera, los cambios se reflejan de inmediato sin caché (`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`).
   * **Modo Escritorio Nativo:** Abre el documento PDF directamente en el visor predeterminado del sistema operativo (Edge, Adobe Acrobat, Chrome, etc.).
   * **Autogeneración Desatendida:** Si algún archivo PDF no estuviese presente en el disco, el sistema lo compila automáticamente mediante `generar_todos_los_manuales()`.
@@ -244,24 +268,27 @@ Todos los usuarios autenticados, sin distinción de su rol, tienen acceso a su v
 StockAgent incorpora estrictas medidas de seguridad para proteger la integridad de los datos de inventario:
 
 1. **Inicio de Sesión Flexible:**
-   * Los usuarios pueden iniciar sesión ingresando indistintamente su **nombre de usuario** (ej. `Desarrollo`, `operario1`) o su **dirección de correo electrónico** (ej. `admin@ultratech.com`), con comparación insensible a mayúsculas y minúsculas (`COLLATE NOCASE`).
 
+   * Los usuarios pueden iniciar sesión ingresando indistintamente su **nombre de usuario** (ej. `Desarrollo`, `operario1`) o su **dirección de correo electrónico** (ej. `admin@ultratech.com`), con comparación insensible a mayúsculas y minúsculas (`COLLATE NOCASE`).
 2. **Protección contra Fuerza Bruta y Bloqueo Preventivo:**
+
    * El sistema tolera hasta **5 intentos fallidos consecutivos** dentro de una ventana de **15 minutos**.
    * Al fallar cada intento, el sistema informa con precisión la cantidad de intentos restantes:
      > *"Usuario o contraseña incorrectos (3 intento(s) restante(s))."*
+     >
    * Al quinto intento fallido, la cuenta se bloquea automáticamente por **15 minutos**:
      > *"Cuenta bloqueada temporalmente por seguridad. Intentá de nuevo en 15 min."*
+     >
    * El mensaje indica en tiempo real los minutos restantes de espera antes de habilitar nuevos intentos.
-
 3. **Política de Cambio Obligatorio de Contraseña:**
+
    * Los usuarios iniciales con clave temporal (la del master generada o definida en el primer arranque; la antigua `master1713` queda prohibida) o aquellos cuya clave haya sido restablecida por un administrador están obligados a definir una nueva clave segura (mínimo 10 caracteres) antes de acceder a las funciones del sistema.
    * La nueva contraseña no puede coincidir con la clave por defecto del sistema.
-
 4. **Desbloqueo Administrativo Inmediato:**
-   * Tanto el usuario Master como los Administradores pueden desbloquear manualmente cualquier cuenta bloqueada desde la tabla de **Gestión de Usuarios**, limpiando los contadores e historial de fallos sin necesidad de esperar el transcurso de los 15 minutos.
 
+   * Tanto el usuario Master como los Administradores pueden desbloquear manualmente cualquier cuenta bloqueada desde la tabla de **Gestión de Usuarios**, limpiando los contadores e historial de fallos sin necesidad de esperar el transcurso de los 15 minutos.
 5. **Sesión Continua durante la Jornada (Inactividad de 12 Horas):**
+
    * Para evitar interrupciones o pérdida de contexto durante el trabajo diario en depósito, la sesión de usuario se mantiene abierta de forma continua durante **12 horas** (720 minutos) de inactividad.
    * Puede ajustarse con el parámetro `--inactividad <minutos>` o la variable de entorno `STOCKAGENT_INACTIVIDAD_MINUTOS` (establecer en `0` desactiva completamente el cierre de sesión por inactividad).
 
@@ -326,6 +353,7 @@ Diseñado específicamente para el personal de preparación y movimiento físico
 Pensado para jefes de depósito, encargados de logística y gerencia. Posee control total sobre la operación del depósito y supervisión estratégica en tiempo real, complementado por su **Botonera Operativa Optimizada** y el nuevo **Centro de Control Ejecutivo y Analítica 360°**:
 
 #### 1. Botonera Operativa Principal del Administrador (Orden Oficial de Comandos)
+
 * `[📊 Gestionar inventario]`: Visor consolidado de existencias en tiempo real con semáforo de disponibilidad (Normal/Bajo/Crítico), filtros rápidos por SKU/descripción y reorden.
 * `[📥 Planificar ingreso de fábrica]`: Carga y estructuración de remitos provenientes de planta industrial, asignación de tandas y control de cantidades esperadas.
 * `[🚚 Planificar mercado full]`: Armado y estructuración de tandas de preparación y despacho masivo hacia bodegas de Mercado Envíos Full.
@@ -336,7 +364,9 @@ Pensado para jefes de depósito, encargados de logística y gerencia. Posee cont
 * `[➕ Entrada / ➖ Salida]`: Botonera dúo express ubicada inmediatamente debajo de Sincronizar para movimientos rápidos de mercadería con justificación tipificada obligatoria.
 
 #### 2. Centro de Control Ejecutivo y Analítica 360° en Tiempo Real
+
 El panel principal del Administrador prescinde de las tarjetas estáticas tradicionales para maximizar el espacio vertical disponible, desplegando un centro de mando en vivo con actualización reactiva ante cada despacho:
+
 * **Fila Superior de KPIs en Vivo:**
   * **Entradas Hoy:** Total de unidades ingresadas por fábrica o ajustes positivos.
   * **Salidas Hoy:** Total de unidades descontadas por ventas y despachos.
@@ -353,6 +383,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   * **Radar de Reposición (Stock Crítico):** Monitor prioritario de productos en `AGOTADO` o `QUIEBRE`, indicando stock actual y cantidad sugerida a comprar (`Pedir: +X`).
 
 #### 3. Aislamiento de Ambientes (Producción vs QA Sandbox)
+
 * **Qué hace:** Permite alternar de forma segura entre el ambiente productivo real y un entorno de pruebas aislado (QA Sandbox).
 * **Cómo opera:**
   * En modo QA, el sistema conmuta automáticamente hacia `data_qa/` y `Descuentos_QA/`, utilizando bases de datos independientes con datos sintéticos sembrados.
@@ -361,13 +392,15 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   * Controlable desde el botón **'Ambientes'** en la barra superior o mediante el script `iniciar_qa.bat`.
 
 #### 1. Gestión de Usuarios Operativos
+
 * **Qué hace:** Permite crear, modificar datos de perfil (nombre y email), restablecer contraseñas, desbloquear cuentas y activar o desactivar accesos para roles `Operador` y `Consulta`. Protege la jerarquía del sistema ocultando la cuenta `Master`.
-* **Cómo se hace:** 
+* **Cómo se hace:**
   1. En la barra superior, hacer clic en el botón de **Gestión de Usuarios** (icono de usuarios).
   2. Para crear una cuenta, completar el nombre de usuario, nombre completo, correo electrónico, contraseña y seleccionar el rol (`Operador` o `Consulta`), luego presionar **"Crear Usuario"**.
   3. Para modificar o dar de baja, ubicar al usuario en la tabla y utilizar los botones de edición de datos, cambio de contraseña, desbloqueo de cuenta o el interruptor para activar/desactivar el acceso.
 
 #### 2. Panel de Métricas y Rendimiento (Dashboard Ejecutivo)
+
 * **Qué hace:** Proporciona visibilidad ejecutiva del depósito mediante tarjetas KPI (total pedidos, bultos procesados, promedio de bultos/pedido y cierres realizados), porcentajes de distribución de envíos por empresa de transporte, productividad por operario/armador y ranking Top 10 de productos con mayor salida. Incluye selector de rango de fechas (`Desde` y `Hasta`).
 * **Cómo se hace:**
   1. Hacer clic en la pestaña o botón **"Métricas y Rendimiento"** (Dashboard).
@@ -375,6 +408,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   3. Presionar **"Actualizar"** para refrescar los datos en cualquier momento de la jornada.
 
 #### 3. Historial de Pedidos: Consulta, Reimpresión de Comprobantes, Modificación y Desarmado
+
 * **Qué hace:** Permite buscar, supervisar y gestionar en detalle todos los pedidos cargados en el sistema (remito, N° de pedido, cliente, logística, bultos, armador y estado de despacho). Faculta a los usuarios para:
   1. **Consulta y Reimpresión del Comprobante Cargado:** Cada pedido presenta un badge interactivo con el ícono de formato del archivo original (PDF, Excel o Word/DOCX). Al hacer clic o presionar el botón de impresora (`🖨️`), el sistema abre o descarga de inmediato el documento para su revisión o reimpresión directa.
   2. **Detalle Completo del Pedido:** Presionando el botón de información (`ℹ️`) se accede a un modal con los datos logísticos, estado de despacho, enlace al informe de descuento asociado, lista de artículos descontados y acceso a rótulos con QR.
@@ -389,6 +423,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   5. **Para Anular un Pedido:** Presionar el botón rojo **"Anular"** (icono de cancelar), ingresar el motivo y confirmar.
 
 #### 4. Cierres de Operarios: Auditoría de Cierres de Turno de Operarios (Descendente)
+
 * **Qué hace:** Proporciona al Administrador una vista centralizada, completa y ordenada de forma **estrictamente cronológica descendente** (del cierre más reciente al más antiguo) de todas las jornadas operativas cerradas por los operarios de depósito. Resuelve la necesidad de supervisión y trazabilidad post-despacho mediante:
   * **Tarjetas KPI Consolidadas:** Resumen global en cabecera con *Total Cierres*, *Pedidos Totales*, *Unidades Descontadas* y *Bultos Despachados*.
   * **Buscador y Filtrado en Tiempo Real:** Permite localizar de inmediato cualquier cierre por ID, responsable/operario, fecha (`AAAA-MM-DD` o `DD/MM/AAAA`) o rango temporal.
@@ -401,6 +436,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   4. Utilizar los botones directos para visualizar la **Hoja de Ruta**, abrir el consolidado **PDF**, descargar el archivo **Excel** o despachar el informe por **Email**.
 
 #### 4. Copias de Seguridad y Respaldo Espejo en Red / Nube (NAS / Drive / OneDrive)
+
 * **Qué hace:** Genera un respaldo íntegro comprimido `.zip` en la carpeta `data/backups/`, resguardando las bases SQLite (`pedidos.sqlite3`, `usuarios.sqlite3`, `productos.sqlite3`), usuarios, notificaciones y el catálogo maestro `Productos.xlsx`. Mantiene automáticamente una rotación de las últimas 30 copias.
 * **Espejo en Red o Nube Secundario:** Permite configurar y verificar con 1 clic (`Probar y Guardar Espejo`) una carpeta secundaria externa (ej. `\\NAS\Backups_Deposito` o `C:\Users\...\Google Drive\Backups`). Cada respaldo generado se copia atómicamente a dicha ruta para máxima resiliencia ante fallos de disco local.
 * **Cómo se hace:**
@@ -408,6 +444,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   2. El sistema notificará la generación exitosa del respaldo indicando el nombre del archivo y la fecha/hora exacta.
 
 #### 5. Gestión de Catálogo de Productos (`Productos.xlsx`)
+
 * **Qué hace:** Administra la base de datos maestra de artículos: altas de nuevos productos, edición de descripciones, códigos, precios y definición de umbrales de **Stock Mínimo** y **Stock Máximo** para alertas tempranas de desabastecimiento.
 * **Cómo se hace:**
   1. Dirigirse a la pestaña **"Gestionar Productos"**.
@@ -415,6 +452,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   3. Para dar de alta un producto, presionar **"Nuevo Producto"**, completar la ficha técnica y confirmar. El archivo maestro se actualiza automáticamente preservando una copia previa.
 
 #### 6. Ajuste de Stock y Entrada de Fábrica
+
 * **Qué hace:** Procesa remitos o planillas de recepción de mercadería provenientes de fábrica (`.xlsx`, `.xls` o `.pdf`) sumando las cantidades al inventario disponible, o permite realizar ajustes manuales por mermas, roturas o sobrantes.
 * **Cómo se hace:**
   1. Acceder a **"Ajustar Stock / Entrada Fábrica"**.
@@ -423,6 +461,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   4. Revisar la previsualización del impacto y presionar **"Confirmar Entrada / Ajuste"**.
 
 #### 7. Descuento Mercado Libre (Pistoleo en Vivo y DOCX) y Mercado Full
+
 * **Qué hace:** Procesa ventas y paquetes de Mercado Libre bajo dos modalidades complementarias:
   * **Modo Escáner / Pistoleo en Vivo:** Permite registrar y empacar producto por producto con pistola lectora de códigos de barras (reconociendo códigos EAN-13 de empaque o SKU interno) con feedback auditivo inmediato, control de cantidades en pantalla y confirmación atómica al cerrar el paquete.
   * **Modo Archivo (.docx):** Procesa comprobantes `.docx` o formatos Full emparejando descripciones con los códigos del catálogo y descontando las unidades del stock general con validación antiduplicados (SHA-256).
@@ -432,6 +471,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   3. **Opción B (Archivo DOCX):** Cambiar a la pestaña "Cargar Archivo (.docx)", seleccionar el comprobante, revisar el reporte previo y presionar **"Confirmar y Descontar"**.
 
 #### 8. Comparativa de Stock Físico
+
 * **Qué hace:** Contrasta una planilla de recuento físico realizada en las estanterías del depósito contra las existencias registradas en el sistema, clasificando cada producto como `COINCIDE`, `FALTANTE` o `SOBRANTE`.
 * **Cómo se hace:**
   1. Abrir la herramienta **"Comparativa de Stock Físico"**.
@@ -440,6 +480,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   4. Inspeccionar la tabla comparativa con las diferencias cuantitativas y exportar el reporte a Excel o PDF.
 
 #### 9. Generar Pedido a Fábrica (Excel de Reposición)
+
 * **Qué hace:** Analiza los artículos cuyo stock actual está por debajo del stock mínimo configurado y genera una planilla formal de pedido a proveedores calculando la cantidad sugerida para alcanzar el nivel óptimo.
 * **Cómo se hace:**
   1. Entrar en la sección de reposición (o invocar el comando `/reposicion` en el chat).
@@ -448,6 +489,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   4. Presionar **"Generar Pedido a Fábrica"** para exportar la planilla Excel oficial de compra.
 
 #### 10. Estadísticas de Salida y Rotación
+
 * **Qué hace:** Procesa el histórico de movimientos para entregar curvas de rotación ABC, promedios de consumo diario/semanal y detección de artículos de baja demanda o alta demanda.
 * **Cómo se hace:**
   1. Navegar a **"Estadísticas y Rotación"**.
@@ -455,6 +497,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   3. Presionar **"Calcular Estadísticas"** para visualizar los gráficos y tablas de rotación.
 
 #### 11. Descuento Mercado Libre Full (Administrador y Operador)
+
 * **Qué hace:** Procesa planillas oficiales de despacho de Mercado Libre Full (`.xlsx` o `.xls`), cotejando artículos contra el catálogo activo, comprobando saldos y descontando existencias en bloque de forma atómica y consistente con `Productos.xlsx`.
 * **Cómo se hace:**
   1. Ingresar a **"Descontar Mercado Full"** desde la barra lateral.
@@ -464,6 +507,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
 * **Segregación SoD:** La función de **Restauración de Documentos (Rollback de Lotes)** ha sido retirada del menú del Administrador y delegada con exclusividad al rol **Master** para salvaguardar la inmutabilidad de los registros operativos y evitar reversiones documentales accidentales.
 
 #### 12. Informes Rápidos (Apertura, Correo con Adjuntos y WhatsApp Web)
+
 * **Qué hace:** Permite seleccionar, inspeccionar y enviar los reportes oficiales generados (PDF de cierre, planillas Excel, hojas de ruta de choferes o pedidos a fábrica) por correo electrónico con los **archivos físicamente adjuntos** (vía Simple MAPI o envío directo SMTP) o compartirlos por WhatsApp Web.
 * **Cómo se hace:**
   1. En el menú lateral o tras finalizar un cierre/pedido, hacer clic en **"Compartir por correo"**.
@@ -477,6 +521,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   4. Para compartir por WhatsApp, presionar **"WhatsApp Web"** (abre el navegador con el mensaje de resumen listo y el archivo seleccionado en el Explorador).
 
 #### 13. Buscador Rápido Global y Paleta de Comandos (`Ctrl + K` / `F2`)
+
 * **Qué hace:** Proporciona una ventana modal flotante ultrarrápida accesible desde cualquier pantalla del sistema presionando `Ctrl + K`, `F2` o el botón de lupa en la barra superior.
 * **Búsqueda Unificada en Tiempo Real:**
   * **Productos:** Localiza artículos por código, descripción o código de barras, mostrando stock disponible y ubicación en estantería (con copia rápida al portapapeles).
@@ -485,6 +530,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   * **Acciones y Módulos:** Salto inmediato a *Cargar Pedido*, *Inventario Escáner*, *Cierre de Jornada*, *Métricas* o *Backups*.
 
 #### 14. Asistente Virtual Inteligente y Chat de Comunicación Interna
+
 * **Qué hace:** Provee una ventana flotante de doble propósito: un asistente virtual interactivo para consultas y diagnósticos rápidos de inventario, y un **canal de comunicación interna (Chat de Equipo)** que permite a operarios, administradores y encargados enviarse mensajes en tiempo real (tanto al canal general como mensajes privados directos entre usuarios), persistidos en SQLite y sincronizados entre todas las sesiones abiertas.
 * **Cómo se hace:**
   1. Hacer clic en el botón flotante **"Asistente"** en la esquina inferior derecha (el botón muestra un indicador numérico en rojo cuando existen mensajes de equipo no leídos).
@@ -496,6 +542,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
      * O desde la pestaña del **Bot**, escribir directamente: `/msg @usuario tu mensaje aquí` o `/msg aviso para todos` y el asistente registrará y enviará el mensaje inmediatamente.
 
 #### 14. Supervisión y Reimpresión de Rótulos de Bulto con Código QR (Formato A4 y Rollo Térmico 100x150 mm)
+
 * **Qué hace:** Genera rótulos de despacho tanto para hojas **A4 estándar (10 por hoja)** como para **impresoras térmicas de etiquetas autoadhesivas continuas (Zebra, Xprinter, etc.)**:
   * **Rótulos Térmicos Continuos (Rollos 100x150 mm / 4"x6"):** Genera un PDF continuo de alta resolución donde cada bulto del pedido (`Bulto X de Y`) conforma una página exacta sin sobrantes de papel. Incluye nombre del cliente en tipografía extra-grande (`15pt bold`), N° de pedido, cuadro destacado de bulto, datos de transporte, N° de guía/tracking y código QR vectorizado para lectura con pistola o celular.
   * **Aprovechamiento Integral de Hoja A4:** Para pedidos individuales con menos de 10 bultos (o cuando la última página de un pedido con múltiples bultos no llena los 10 casilleros), el sistema **completa automáticamente los espacios vacíos** repitiendo proporcionalmente los rótulos del pedido. Esto evita el desperdicio de planchas adhesivas y garantiza que toda hoja A4 impresa se utilice al 100%.
@@ -506,6 +553,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   3. **Para Lote Completo:** Filtrar los pedidos deseados en el buscador y presionar el botón **"Rótulos A4 (Lote)"** en la barra superior. El sistema abrirá el PDF con todas las hojas A4 combinadas listas para imprimir.
 
 #### 15. Archivado Histórico de Comprobantes
+
 * **Qué hace:** Mantiene limpio y optimizado el almacenamiento del servidor organizando comprobantes de pedidos antiguos (PDF, Excel, Word) en subcarpetas cronológicas `data/historico/YYYY/MM/`. Permite seleccionar un umbral de antigüedad (30, 60, 90 o 180 días) y moverlos en bloque sin romper el acceso: el buscador del Historial de Pedidos localiza automáticamente cualquier documento tanto en la carpeta activa como en las subcarpetas del histórico.
 * **Cómo se hace:**
   1. En el menú lateral de Administrador (o Master), seleccionar **"Archivado Histórico"**.
@@ -513,6 +561,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   3. Seleccionar el rango de antigüedad a archivar y presionar **"Iniciar Archivado Histórico"**. El sistema reportará la cantidad exacta de comprobantes clasificados.
 
 #### 16. Alertas Proactivas en Tiempo Real por Telegram Bot
+
 * **Qué hace:** Conecta el servidor StockAgent con la API oficial de Telegram para despachar notificaciones automáticas inmediatas a los administradores o grupos de depósito ante eventos críticos:
   * **Quiebres de Stock:** Notificación instantánea cuando un producto llega a 0 unidades o cae por debajo de su umbral mínimo de seguridad.
   * **Alertas de Seguridad:** Aviso de bloqueo preventivo de cuenta tras 5 intentos fallidos de inicio de sesión por sospecha de fuerza bruta.
@@ -524,6 +573,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   4. Activar o desactivar individualmente los tipos de alerta deseados mediante los interruptores dedicados y presionar **"Guardar Configuración"**.
 
 #### 17. Sincronización Total con Excel (Consola Bidireccional e Integridad de Catálogo)
+
 * **Qué hace:** Proporciona una consola modal interactiva (`⚡ Sincronizar`) para la sincronización atómica bidireccional entre la base de datos SQLite y la planilla maestra `Productos.xlsx`. Permite volcar existencias hacia Excel o importar modificaciones directas de la planilla hacia la base de datos.
   * **Regla de Integridad de Catálogo (Desactivación Automática):** Aquellos productos registrados en la base de datos que ya no figuren en `Productos.xlsx` se marcan automáticamente como **Inactivos** (`active = 0`). De este modo, la planilla Excel define con total autoridad el catálogo operativo vigente, sin eliminar registros para no romper el histórico ni la trazabilidad de auditoría. Si un producto inactivo vuelve a figurar en `Productos.xlsx`, el sistema lo reactiva (`active = 1`) automáticamente.
 * **Cómo se hace:**
@@ -534,6 +584,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
      * **`📥 Importar Cambios de Excel a Sistema`:** Lee la planilla `Productos.xlsx`, incorpora/actualiza productos en SQLite y desactiva automáticamente los productos que no figuren en el archivo.
 
 #### 18. Conector Oficial Mercado Libre API (Sincronización Desatendida)
+
 * **Qué hace:** Permite consultar y sincronizar en tiempo real las órdenes de compra pagadas desde la API REST oficial de Mercado Libre (`/orders/search`), eliminando la necesidad de descargar archivos Word (.docx) o planillas manualmente.
   * **Emparejamiento Inteligente:** Asocia automáticamente los artículos comprados priorizando el **SKU del vendedor** (`seller_sku`) para 100% de precisión y, en caso de no poseerlo, ejecuta matching semántico aproximado del título contra el catálogo.
   * **Comprobación de Stock en Tiempo Real:** Informa si existe stock suficiente antes del descuento o alerta sobre productos en quiebre.
@@ -545,6 +596,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   4. Revisar la previsualización del stock, tildar las órdenes a procesar y presionar **"Descontar Seleccionadas"**.
 
 #### 19. Radar de Consumo Anómalo y Detección de Desvíos de Demanda
+
 * **Qué hace:** Aplica análisis estadístico continuo sobre el historial de movimientos de inventario (`stock_movements`) para alertar preventivamente sobre tres tipos de riesgos críticos de demanda:
   * **Picos Anómalos Diarios:** Identifica artículos cuya salida en el día supera la media histórica habitual en más de 2 desviaciones estándar ($C_{\text{hoy}} > \mu + 2\sigma$), permitiendo detectar de inmediato errores de tipeo o picos extraordinarios de compra.
   * **Descuentos Masivos Individuales:** Detecta cualquier remito o pedido individual que consuma de golpe el 50% o más del stock total disponible del producto.
@@ -556,6 +608,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
   4. Presionar **"Notificar por Telegram"** para despachar de inmediato un reporte de advertencia al canal de gerencia/depósito.
 
 #### 20. Mapa de Calor y Matriz de Rotación de Picking (Slotting)
+
 * **Qué hace:** Aplica análisis de Pareto ABC y modelado espacial del depósito para optimizar los recorridos de los operarios y minimizar la fatiga ergonómica:
   * **Clasificación ABC (Pareto 75/15/10):** Agrupa automáticamente los productos en Clase A (*Fast Movers*, alta frecuencia de picking), Clase B (*Medium Movers*) y Clase C (*Slow Movers* / reposición lenta).
   * **Mapa de Calor 2D (Warehouse Heatmap):** Modela visualmente las 48 ubicaciones estándar del depósito (Racks A, B, C y D × Módulos 1-4 × Niveles 1-3) asignando colores térmicos dinámicos según el volumen de picks:
@@ -583,6 +636,7 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
 Diseñado para el personal de preparación de pedidos, empaquetado y despacho en el depósito. Su interfaz está optimizada para la agilidad operativa:
 
 * **⚡ Botonera Dúo Express (Entrada Rápida y Salida Rápida):**
+
   - **Ubicación Permanente Superior:** Dos botones accesibles en la parte superior del menú (por fuera de las categorías tipo acordeón) para que el operario registre movimientos inmediatos con un solo clic.
   - **Entrada Rápida (Verde):** Permite ingresar mercadería escaneando el código de barras o ingresando el SKU, seleccionando obligatoriamente un motivo tipificado (Enum): `Devolución de Cliente`, `Movimiento Interno`, `Sobrante de Inventario / Ajuste` o `Muestra / Ingreso Especial`.
   - **Salida Rápida (Ámbar):** Permite dar de baja productos por `Rotura / Merma / Dañado`, `Muestra Comercial / Exhibición`, `Consumo / Uso Interno`, `Devolución a Proveedor` o `Faltante / Ajuste de Inventario`.
@@ -590,8 +644,8 @@ Diseñado para el personal de preparación de pedidos, empaquetado y despacho en
   - **Tarjeta en Vivo y Proyección:** Muestra el nombre del artículo, código SKU, código de barras, stock actual y el nuevo saldo proyectado en tiempo real.
   - **Ajuste Rápido de Cantidades:** Stepper `[-]` / `[+]` y botones de incremento rápido `+1`, `+5`, `+10` y `+50`.
   - **Trazabilidad Forense Total:** Impacto atómico en SQLite y `Productos.xlsx`, registro en el historial `stock_movements` y auditoría inmutable en `logs_auditoria` con el nombre identificador del operario y las observaciones ingresadas.
-
 * **Carga y Armado de Pedidos en Tiempo Real:**
+
   * Formulario rápido para procesar comprobantes individuales (PDF de remito o Excel de canje).
   * **Campo de Cliente con Buscador y Alta Automática:** Actúa como buscador interactivo en vivo al escribir un nombre; muestra sugerencias coincidentes y si el cliente no aparece, se da de alta automáticamente en el sistema sin interrumpir la carga.
   * Selector de **Logística Estandarizada** (`Domicilio`, `Centro de distribución`, `Transporte`, `Comisionista`, `Mabel`, `Canje`).
@@ -600,16 +654,20 @@ Diseñado para el personal de preparación de pedidos, empaquetado y despacho en
   * **Descuento Ágil sin Generación de Documentos Individuales:** Cada descuento impacta en el stock y queda registrado en la jornada sin generar archivos PDF o Excel individuales en disco. El documento formal se genera únicamente en el Cierre como un consolidado general.
   * **Protección Antiduplicados (SHA-256):** Bloquea automáticamente la carga si el archivo binario ya fue procesado con anterioridad.
 * **Generación de Rótulos de Bulto Compactos (10 por Hoja A4 sin Desperdicio):**
+
   * Botón directo en cada pedido y botón en lote en el Historial para imprimir etiquetas de despacho en formato estándar A4 (10 por página, disposición 2x5).
   * **Llenado Inteligente de Hoja A4:** Llena siempre los 10 espacios de la hoja A4 sin dejar cuadrículas en blanco mediante replicación proporcional de los bultos del pedido.
   * **Nombre del Cliente Extra Grande y en Negrita:** Resaltado en tipografía grande (`13.5pt bold`) para máxima legibilidad en el depósito, concatenado automáticamente con el número de pedido (ej: `Gregory Rodriguez Nro 3`), con el mismo o mayor impacto visual que el recuadro de `BULTO X DE Y`.
   * Genera una etiqueta por cada bulto (`Bulto 1 de N`, `Bulto 2 de N`) con datos del remito, cliente, transporte, nombre identificador del armador y código QR escaneable por celular o lector.
 * **Descuento Mercado Libre (DOCX):**
+
   * Carga y descuento de remitos de Mercado Libre en formato `.docx`, con previsualización del impacto y protección contra archivos duplicados (sin generación de documentos individuales innecesarios).
 * **Descuento Mercado Libre Full:**
+
   * Habilitado directamente en el menú lateral del operario mediante **"Descontar Mercado Full"**.
   * Permite al personal de depósito procesar de forma inmediata planillas de despacho Full de Mercado Libre, validando la disponibilidad de stock y descontando al instante en SQLite y `Productos.xlsx` sin requerir asistencia o intervención de la administración.
 * **Ingreso de Fábrica (Escáner Rápido y Lotes Múltiplos de 12):**
+
   * Habilitado directamente en el menú lateral del operario mediante **"Ingreso de Fábrica"** dentro de la sección *CONTROL DE DEPÓSITO*.
   * **Lectura Continua con Pistola o SKU:** Reconocimiento instantáneo de códigos de barra (EAN-13) y SKUs de catálogo con autofoco y feedback auditivo (`bip` de éxito o tono de error).
   * **Botonera de Lotes Múltiplos de 12:** Botones de acceso directo rápido `[ 12 ]`, `[ 24 ]`, `[ 36 ]`, `[ 48 ]`, `[ 60 ]`, `[ 120 ]` para preconfigurar el tamaño de caja/bulto recibido de fábrica sin teclear números.
@@ -617,6 +675,7 @@ Diseñado para el personal de preparación de pedidos, empaquetado y despacho en
   * **Tabla Dinámica con Ajuste por Bulto y Unidad:** Cada fila escaneada dispone de controles rápidos `[-12]`, `[-1]`, `[+1]`, `[+12]` y `[🗑]` para sumar o restar cajas o unidades sueltas directamente en la lista.
   * **Protección Estricta de Inventario (SoD):** El rol operador opera exclusivamente en modo de suma atómica al stock (la opción de sobrescribir stock queda oculta), garantizando que no se altere el inventario total ante errores operativos.
 * **Historial de Pedidos:**
+
   * **Despacho Masivo en Lote:** Casillas de verificación (checkboxes) por pedido y botón de 1 clic `Seleccionar Visibles` con barra flotante de acciones:
     - `[ Despachar Seleccionados ]`: Cambia en lote a estado **DESPACHADO** todos los pedidos tildados al subir al transporte.
     - `[ Marcar como Entregados ]`: Cambia en bloque a estado **ENTREGADO**.
@@ -636,6 +695,7 @@ Diseñado para el personal de preparación de pedidos, empaquetado y despacho en
   * **Multi-Ubicación por Zona y Lotes FEFO (`dlg_ubicaciones_lotes.py`):** Desde las fichas de stock o app móvil permite consultar bins (`picking`, `pulmon`, `pallet`, `recepcion`, `cuarentena`), ejecutar traslados bin-a-bin acompañando lotes FEFO y consumir lotes próximos a vencer.
   * Visualización de estados de despacho (`Armado` $\to$ `Despachado` $\to$ `Entregado`) y acceso directo a reimprimir rótulos de bulto.
 * **Cierre de Jornada Discriminado por Canales y Consolidado Admin (SQLite-First):**
+
   * Agrupa directamente desde SQLite (`cierres_jornada`, `pedidos` y `stock_movements`) todos los movimientos del turno sin requerir el archivo `Productos.xlsx`.
   * **Cálculo Exacto sin Doble Descuento:** Al consolidar los pedidos ya descontados en tiempo real, el motor calcula con precisión el stock previo y el saldo vigente en SQLite.
   * **Reporte del Operario en 3 Canales (`Cierre_Descuento_*.pdf` y `.xls`):** Muestra **únicamente los productos que tuvieron movimiento**, discriminados en 3 columnas de salida (**Mayoristas** [PDF + Canjes + Salidas Rápidas], **Mercado Libre** y **Full**) más **Ingresos**.
@@ -646,6 +706,7 @@ Diseñado para el personal de preparación de pedidos, empaquetado y despacho en
   * Prepara el borrador de correo electrónico automático para notificar a la administración.
   * **Resetea los contadores del panel principal a 0** para dejar el sistema listo para el próximo turno.
 * **Asistente Virtual y Chat de Comunicación de Equipo:**
+
   * Botones rápidos y comandos contextuales: `/stock <código>`, `/pedidos`, `/cierre`, `/mercadolibre`, `/ayuda`.
   * Canal de comunicación interno directo con compañeros y administración (`/equipo` y `/msg @usuario`). Permite enviar avisos operativos (faltantes de bultos, mercadería recibida o prioridades de despacho) con avisos de mensajes no leídos.
 
@@ -679,34 +740,34 @@ Perfil restringido de solo lectura para auditoría externa, vendedores o supervi
 
 La siguiente matriz detalla de forma oficial la distribución de responsabilidades y segregación de funciones (*Separation of Duties - SoD*) implementada en StockAgent:
 
-| Módulo / Funcionalidad | Rol Master (`Auditoria`) | Rol Administrador | Rol Operador | Rol Picker | Rol Despachador | Rol Consulta | Justificación y Regla SoD |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Carga de Pedidos (Remitos / Canjes)** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Solo lectura | Master, Picker y Despachador desacoplados de la carga administrativa de pedidos/clientes. |
-| **Descuento Mercado Libre (Pistoleo / DOCX)** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Solo lectura | Preparación y despacho ágil online habilitado en depósito. |
-| **Descuento Mercado Full (Excel)** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Solo lectura | Operadores, Pickers y Administradores procesan envíos a fulfillment. |
-| **Sincronización Mercado Libre (API REST)** | ❌ Denegado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Solo lectura | **SoD Administrativo:** Sincronización de ventas por API reservada a administradores (credenciales bajo Master). |
-| **Modificar Pedido Preparado** | ❌ Denegado | ❌ Solo Lectura | ✅ **Exclusivo** | ❌ Denegado | ❌ Denegado | ❌ Solo lectura | **Exclusividad Operador:** Evita colisiones de empaque entre operarios, pickers, despachadores y supervisores. |
-| **Desarmar / Eliminar Pedido y Restituir Stock** | ❌ Denegado | ✅ Diálogo baja | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Botones rápidos en tarjetas/listas reservados a Operador; Desarmar (lógico) y Eliminar (físico) devuelven stock sin duplicar. |
-| **Módulo Despacho (QR Bultos / Entregas)** | ❌ Denegado | ❌ Solo Lectura | ❌ Denegado | ❌ Denegado | ✅ **Exclusivo** | ❌ Denegado | **SoD Muelle:** Despachador verifica bultos `i/N`, consolida reservas activas y avanza estados; Administrador inspecciona despachos en solo lectura. |
-| **Multi-Ubicación, Traslados y Lotes FEFO** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ✅ Habilitado | 🔍 Consulta móvil | ❌ Solo lectura | Asignación por zona (`picking`/`pulmon`/`pallet`), traslado bin-a-bin, registro/consumo FEFO y alertas de caducidad. |
-| **Ola de Picking y Reservas de Stock** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Solo lectura | Reserva atómica contra Disponible Neto (`pedido` / `ola_picking`), consolidación FEFO y liberación sin doble devolución. |
-| **Consulta / Historial y Reimpresión** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ✅ Lectura/Reimp. | ✅ Habilitado | Picker no accede al historial; Despachador y Consulta no editan datos comerciales. |
-| **Rótulos de Bulto con QR (A4 y Térmico)** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Emisión de etiquetas de despacho continuas (100x150 mm) o planchas A4. |
-| **Cierre de Jornada y Hojas de Ruta** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Consolidación diaria de pedidos y emisión de hojas de ruta de transporte. |
-| **Cierres de Operarios (Auditoría Descendente)** | ❌ Denegado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Auditoría centralizada, desglose de pedidos y regeneración de hojas de ruta previas. |
-| **Movimientos Rápidos (Ingreso / Egreso Stock)** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | Entradas/egresos ágiles con justificación tipificada y auditoría inmediata. |
-| **Ingreso de Fábrica (Recepción de Stock)** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | Escáner rápido con lotes y steppers +/-; Administrador puede además procesar archivos y sobrescribir. |
-| **Inventario en Vivo (Escáner PC y Celular)** | ❌ Denegado | ✅ Habilitado | ✅ Habilitado | ❌ En sidebar web | ❌ Denegado | ❌ Denegado | Relevamiento físico de estanterías con cámara móvil o lector industrial. |
-| **Gestión de Catálogo (`Productos.xlsx`)** | ❌ Denegado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Altas, bajas, modificación de códigos, precios y umbrales mínimos/máximos. |
-| **Comparativa Stock Físico / Pedido Fábrica** | ❌ Denegado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Conciliación masiva y cálculo automático de reposición para gerencia. |
-| **Métricas, Heatmap y Radar de Anomalías** | ❌ Denegado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Inteligencia operativa, slotting ABC y detección estadística Z-score. |
-| **Sincronización Total con Excel (Flush)** | ❌ Denegado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Volcado masivo y atómico desde SQLite hacia `Productos.xlsx`. |
-| **Gestión de Cuentas (Op., Pick., Disp. y Cons.)** | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Creación, reseteo de claves y desbloqueo de usuarios operativos. |
-| **Gestión de Cuentas (Administrador)** | ✅ **Exclusivo** | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Solo Master puede promover, editar o dar de baja cuentas Administrador. |
-| **Auditoría Forense, API Keys y Salud Servidor** | ✅ **Exclusivo** | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | **SoD Estricto:** Imparcialidad técnica; el Administrador no audita sus propias operaciones. |
-| **Configuración Telegram, SMTP y ML Credenciales** | ✅ **Exclusivo** | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Custodia exclusiva de secretos cifrados (DPAPI / Fernet). |
-| **Copias de Seguridad (Backups .zip)** | ✅ Habilitado | ✅ Habilitado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Generación de respaldos comprimidos de las 3 bases SQLite y el catálogo. |
-| **Restauración de Documentos (Rollback Lotes)** | ✅ **Exclusivo** | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | ❌ Denegado | Reversión histórica de lotes restringida exclusivamente al perfil Master. |
+| Módulo / Funcionalidad                                   | Rol Master (`Auditoria`) | Rol Administrador |      Rol Operador      |    Rol Picker    |    Rol Despachador    |  Rol Consulta  | Justificación y Regla SoD                                                                                                                                   |
+| :-------------------------------------------------------- | :------------------------: | :---------------: | :--------------------: | :---------------: | :--------------------: | :-------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Carga de Pedidos (Remitos / Canjes)**             |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |    ❌ Denegado    |      ❌ Denegado      | ❌ Solo lectura | Master, Picker y Despachador desacoplados de la carga administrativa de pedidos/clientes.                                                                    |
+| **Descuento Mercado Libre (Pistoleo / DOCX)**       |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |   ✅ Habilitado   |      ❌ Denegado      | ❌ Solo lectura | Preparación y despacho ágil online habilitado en depósito.                                                                                                |
+| **Descuento Mercado Full (Excel)**                  |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |   ✅ Habilitado   |      ❌ Denegado      | ❌ Solo lectura | Operadores, Pickers y Administradores procesan envíos a fulfillment.                                                                                        |
+| **Sincronización Mercado Libre (API REST)**        |        ❌ Denegado        |   ✅ Habilitado   |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      | ❌ Solo lectura | **SoD Administrativo:** Sincronización de ventas por API reservada a administradores (credenciales bajo Master).                                      |
+| **Modificar Pedido Preparado**                      |        ❌ Denegado        |  ❌ Solo Lectura  | ✅ **Exclusivo** |    ❌ Denegado    |      ❌ Denegado      | ❌ Solo lectura | **Exclusividad Operador:** Evita colisiones de empaque entre operarios, pickers, despachadores y supervisores.                                         |
+| **Desarmar / Eliminar Pedido y Restituir Stock**    |        ❌ Denegado        | ✅ Diálogo baja |     ✅ Habilitado     |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Botones rápidos en tarjetas/listas reservados a Operador; Desarmar (lógico) y Eliminar (físico) devuelven stock sin duplicar.                             |
+| **Módulo Despacho (QR Bultos / Entregas)**         |        ❌ Denegado        |  ❌ Solo Lectura  |      ❌ Denegado      |    ❌ Denegado    | ✅ **Exclusivo** |   ❌ Denegado   | **SoD Muelle:** Despachador verifica bultos `i/N`, consolida reservas activas y avanza estados; Administrador inspecciona despachos en solo lectura. |
+| **Multi-Ubicación, Traslados y Lotes FEFO**        |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |   ✅ Habilitado   |   🔍 Consulta móvil   | ❌ Solo lectura | Asignación por zona (`picking`/`pulmon`/`pallet`), traslado bin-a-bin, registro/consumo FEFO y alertas de caducidad.                                  |
+| **Ola de Picking y Reservas de Stock**              |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |   ✅ Habilitado   |      ❌ Denegado      | ❌ Solo lectura | Reserva atómica contra Disponible Neto (`pedido` / `ola_picking`), consolidación FEFO y liberación sin doble devolución.                             |
+| **Consulta / Historial y Reimpresión**             |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |    ❌ Denegado    |   ✅ Lectura/Reimp.   |  ✅ Habilitado  | Picker no accede al historial; Despachador y Consulta no editan datos comerciales.                                                                           |
+| **Rótulos de Bulto con QR (A4 y Térmico)**        |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Emisión de etiquetas de despacho continuas (100x150 mm) o planchas A4.                                                                                      |
+| **Cierre de Jornada y Hojas de Ruta**               |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Consolidación diaria de pedidos y emisión de hojas de ruta de transporte.                                                                                  |
+| **Cierres de Operarios (Auditoría Descendente)**   |        ❌ Denegado        |   ✅ Habilitado   |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Auditoría centralizada, desglose de pedidos y regeneración de hojas de ruta previas.                                                                       |
+| **Movimientos Rápidos (Ingreso / Egreso Stock)**   |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |   ✅ Habilitado   |      ❌ Denegado      |   ❌ Denegado   | Entradas/egresos ágiles con justificación tipificada y auditoría inmediata.                                                                               |
+| **Ingreso de Fábrica (Recepción de Stock)**       |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     |   ✅ Habilitado   |      ❌ Denegado      |   ❌ Denegado   | Escáner rápido con lotes y steppers +/-; Administrador puede además procesar archivos y sobrescribir.                                                     |
+| **Inventario en Vivo (Escáner PC y Celular)**      |        ❌ Denegado        |   ✅ Habilitado   |     ✅ Habilitado     | ❌ En sidebar web |      ❌ Denegado      |   ❌ Denegado   | Relevamiento físico de estanterías con cámara móvil o lector industrial.                                                                                 |
+| **Gestión de Catálogo (`Productos.xlsx`)**      |        ❌ Denegado        |   ✅ Habilitado   |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Altas, bajas, modificación de códigos, precios y umbrales mínimos/máximos.                                                                               |
+| **Comparativa Stock Físico / Pedido Fábrica**     |        ❌ Denegado        |   ✅ Habilitado   |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Conciliación masiva y cálculo automático de reposición para gerencia.                                                                                    |
+| **Métricas, Heatmap y Radar de Anomalías**        |        ❌ Denegado        |   ✅ Habilitado   |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Inteligencia operativa, slotting ABC y detección estadística Z-score.                                                                                      |
+| **Sincronización Total con Excel (Flush)**         |        ❌ Denegado        |   ✅ Habilitado   |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Volcado masivo y atómico desde SQLite hacia `Productos.xlsx`.                                                                                             |
+| **Gestión de Cuentas (Op., Pick., Disp. y Cons.)** |       ✅ Habilitado       |   ✅ Habilitado   |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Creación, reseteo de claves y desbloqueo de usuarios operativos.                                                                                            |
+| **Gestión de Cuentas (Administrador)**             |   ✅ **Exclusivo**   |    ❌ Denegado    |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Solo Master puede promover, editar o dar de baja cuentas Administrador.                                                                                      |
+| **Auditoría Forense, API Keys y Salud Servidor**   |   ✅ **Exclusivo**   |    ❌ Denegado    |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | **SoD Estricto:** Imparcialidad técnica; el Administrador no audita sus propias operaciones.                                                          |
+| **Configuración Telegram, SMTP y ML Credenciales** |   ✅ **Exclusivo**   |    ❌ Denegado    |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Custodia exclusiva de secretos cifrados (DPAPI / Fernet).                                                                                                    |
+| **Copias de Seguridad (Backups .zip)**              |       ✅ Habilitado       |   ✅ Habilitado   |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Generación de respaldos comprimidos de las 3 bases SQLite y el catálogo.                                                                                   |
+| **Restauración de Documentos (Rollback Lotes)**    |   ✅ **Exclusivo**   |    ❌ Denegado    |      ❌ Denegado      |    ❌ Denegado    |      ❌ Denegado      |   ❌ Denegado   | Reversión histórica de lotes restringida exclusivamente al perfil Master.                                                                                  |
 
 ---
 
@@ -741,19 +802,20 @@ sequenceDiagram
 StockAgent incorpora en la cabecera permanente de navegación 4 accesos directos prioritarios para el operario (y perfiles de gestión), ubicados por fuera de los acordeones habituales para resolver las tareas operativas más repetitivas del depósito con máxima agilidad:
 
 1. **Ingreso Rápido (`+` Stock Verde):**
+
    * **Propósito:** Registrar entradas inmediatas por devoluciones de clientes, transferencias entre sucursales, compras locales de urgencia o ajustes de inventario positivos.
    * **Motivo Obligatorio:** Menú desplegable con tipificaciones operativas (`Devolución de Cliente`, `Transferencia Interna`, `Ajuste de Inventario`, `Devolución de Garantía`).
    * **Modo Pistoleo Continuo (Hands-Free):** Al activar este interruptor, el operador puede pistolear productos sucesivamente con el escáner de mano. El sistema reconoce el código de barras, confirma la transacción con señal sonora de éxito, actualiza el saldo en tiempo real y devuelve el foco al campo de texto de forma automática, sin requerir clics ni confirmaciones manuales.
-
 2. **Salida Rápida (`-` Stock Rojo):**
+
    * **Propósito:** Registrar egresos inmediatos por roturas/mermas de depósito, consumo interno, muestras comerciales entregadas a clientes, devoluciones a proveedor o ajustes negativos.
    * **Motivo Obligatorio:** Selector desplegable con opciones trazables (`Rotura / Merma`, `Consumo Interno`, `Muestra Comercial`, `Ajuste de Inventario`, `Devolución a Proveedor`).
    * **Seguridad y Validación:** Comprueba que exista existencia disponible suficiente antes de asentar el descuento atómico.
-
 3. **Cargar Pedido (`📄+` Azul):**
-   * **Propósito:** Acceso de un clic para abrir la ventana modal de carga de remitos mayoristas o armado manual de pedidos, parsear archivos PDF o escanear comprobantes de preparación.
 
+   * **Propósito:** Acceso de un clic para abrir la ventana modal de carga de remitos mayoristas o armado manual de pedidos, parsear archivos PDF o escanear comprobantes de preparación.
 4. **Descontar Mercado Libre (`🛍️` Amarillo Oro):**
+
    * **Propósito:** Acceso instantáneo para escanear y procesar etiquetas y órdenes de compra de Mercado Libre con descuento atómico del inventario maestro.
 
 Todos los movimientos impactan inmediatamente en `Productos.xlsx`, registran trazabilidad completa en la base de datos transaccional SQLite y despachan webhooks asíncronos para notificar a sistemas satélite.
@@ -764,14 +826,14 @@ Todos los movimientos impactan inmediatamente en `Productos.xlsx`, registran tra
 
 En la parte superior del panel de control se encuentran las tarjetas de métricas en vivo:
 
-| Tarjeta | Descripción | Fuente de Datos |
-| :--- | :--- | :--- |
-| **Pedidos descontados** | Cantidad de remitos y facturas en formato PDF procesados en la jornada activa. | SQLite `pedidos` (`tipo_archivo = 'pdf'` y `cierre_id IS NULL`) |
-| **Canjes** | Cantidad de planillas de canje en formato Excel procesadas en la jornada activa. | SQLite `pedidos` (`tipo_archivo = 'excel'` y `cierre_id IS NULL`) |
-| **Mercado Libre** | Cantidad de pedidos de Mercado Libre (.docx) procesados en la jornada activa. | SQLite `pedidos` (`tipo_archivo = 'docx'` y `cierre_id IS NULL`) |
-| **Total jornada** | Total consolidado de pedidos procesados que aguardan el Cierre de Jornada. | Suma acumulada de pedidos pendientes de cierre |
-| **Informes** | Total de reportes oficiales disponibles para descarga o visualización. | Archivos generados en `Descuentos/` |
-| **Quiebres de stock** *(Admin)* | Artículos que han alcanzado stock cero o negativo, requiriendo reposición urgente. | Análisis de stock en `Productos.xlsx` |
+| Tarjeta                                 | Descripción                                                                         | Fuente de Datos                                                         |
+| :-------------------------------------- | :----------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
+| **Pedidos descontados**           | Cantidad de remitos y facturas en formato PDF procesados en la jornada activa.       | SQLite `pedidos` (`tipo_archivo = 'pdf'` y `cierre_id IS NULL`)   |
+| **Canjes**                        | Cantidad de planillas de canje en formato Excel procesadas en la jornada activa.     | SQLite `pedidos` (`tipo_archivo = 'excel'` y `cierre_id IS NULL`) |
+| **Mercado Libre**                 | Cantidad de pedidos de Mercado Libre (.docx) procesados en la jornada activa.        | SQLite `pedidos` (`tipo_archivo = 'docx'` y `cierre_id IS NULL`)  |
+| **Total jornada**                 | Total consolidado de pedidos procesados que aguardan el Cierre de Jornada.           | Suma acumulada de pedidos pendientes de cierre                          |
+| **Informes**                      | Total de reportes oficiales disponibles para descarga o visualización.              | Archivos generados en `Descuentos/`                                   |
+| **Quiebres de stock** *(Admin)* | Artículos que han alcanzado stock cero o negativo, requiriendo reposición urgente. | Análisis de stock en `Productos.xlsx`                                |
 
 ### Panel en Tiempo Real: Pedidos Preparados e Informes de la Jornada
 
@@ -816,7 +878,7 @@ Debajo del formulario de carga, el panel principal organiza la operativa en dos 
       - 🎵 *Beep agudo (880 Hz):* Confirmación de pedido descontado, rótulo generado o despacho en lote exitoso.
       - ⚠️ *Beep grave descendente:* Advertencia preventiva de stock insuficiente, remito duplicado o error de escaneo.
 12. **Prompt Instantáneo de Rótulos A4 y Térmicos Continuos:** Al confirmar un pedido con éxito, el sistema despliega el diálogo de confirmación y permite elegir entre `[ Imprimir Rótulos A4 ]` o `[ Rótulo Térmico Rollo (100x150 mm) ]` con un solo clic.
-11. **Regresión y Devolución Automática de Stock (Desarme y Anulación):** Si un pedido es desarmado o cancelado porque no saldrá del depósito, el sistema recupera automáticamente sus artículos y cantidades desde `pedido_items` y restituye el stock en tiempo real en SQLite y en `Productos.xlsx`, registrando la trazabilidad en auditoría forense.
+13. **Regresión y Devolución Automática de Stock (Desarme y Anulación):** Si un pedido es desarmado o cancelado porque no saldrá del depósito, el sistema recupera automáticamente sus artículos y cantidades desde `pedido_items` y restituye el stock en tiempo real en SQLite y en `Productos.xlsx`, registrando la trazabilidad en auditoría forense.
 
 ### Módulo de Inventario en Vivo con Escáner Móvil y PC
 
@@ -843,6 +905,7 @@ StockAgent incorpora un sistema interactivo de relevamiento físico de stock en 
 ### Ciclo de Cierre de Jornada y Reseteo de Contadores
 
 Cuando finaliza el turno de despacho:
+
 1. El operador ingresa a **"Cierre de Jornada"**.
 2. El sistema presenta dos pestañas de trabajo:
    * **Pendientes:** Muestra la lista de todos los pedidos acumulados en la jornada con el total de artículos y bultos pendientes de cierre.
@@ -869,9 +932,11 @@ Para garantizar una experiencia ágil, robusta y sin inconsistencias en entornos
 * **Libre navegación en múltiples pestañas:** Los usuarios pueden tener abiertas varias pestañas para consultar stock, revisar el catálogo o ver el historial de forma simultánea.
 * **Bloqueo atómico al procesar:** Cuando una pestaña dispara un descuento o procesamiento, el sistema activa un bloqueo global transitorio (`PROCESAMIENTO_GLOBAL_ACTIVO`). Si otra pestaña o terminal intenta procesar en ese mismo instante, se le notifica amablemente:
   > *"Hay una operación de procesamiento de stock en curso desde otra sesión o pestaña. Por seguridad en los archivos, espera a que finalice."*
+  >
 * **Single Instance Robusto y Libre de Bloqueos:** Tanto `main.py` como `iniciar_servidor_web.bat` verifican el estado del puerto mediante sondeo TCP directo (`socket.create_connection`), descartando falsos positivos provocados por conexiones cerradas en estado `TIME_WAIT` o `CLOSE_WAIT`. Si ya existe una instancia respondiendo en el puerto 8550, abre inmediatamente el navegador predeterminado hacia ella y finaliza el lanzador en menos de 0.05 segundos sin colgar la consola; en caso contrario, inicia el servicio web y el icono del System Tray con enlace local y de red LAN.
 
 ### 4.2 Fase 1: Feedback Háptico/Acústico, Badges Dinámicos y Toasts Colaborativos
+
 * **Motor Web Audio API Polifónico (`audio_manager.py`):** Síntesis pura en el navegador cliente sin descargar archivos `.mp3` ni bloqueos de red. Emite tonos sinusoidales limpios y armónicos:
   * *Éxito / Escaneo válido:* 880 Hz / 1200 Hz (`sine`, 0.12s) para agilizar el ritmo de pistoleo.
   * *Error / Ítem inexistente:* 220 Hz / 150 Hz (`sawtooth`, 0.25s) para alerta inmediata.
@@ -880,11 +945,13 @@ Para garantizar una experiencia ágil, robusta y sin inconsistencias en entornos
 * **Toasts Colaborativos:** Notificaciones contextuales (`SnackBar`) que alertan al personal de almacén sobre eventos concurrentes (despachos confirmados, bloqueos o sincronizaciones).
 
 ### 4.3 Fase 2: Concurrencia Avanzada, Soft-Locking, Idempotencia y Deshacer
+
 * **Soft-Locking con Concesión Temporal (Lease/TTL):** En la base de datos `pedidos.sqlite3` (`pedidos_bloqueos`), cuando un operario o administrador edita un pedido, se genera una concesión temporal de 5 minutos con su usuario y sesión. Si otro puesto intenta editarlo en paralelo, se le notifica quién lo tiene en edición y cuándo expira el bloqueo, evitando colisiones sin bloqueos permanentes o huérfanos.
 * **Idempotencia Criptográfica (`transacciones_procesadas`):** Registro de claves de idempotencia SHA-256 para cada remito o comprobante procesado. En caso de micro-cortes de red LAN o doble clic accidental, el sistema detecta la transacción repetida y retorna el comprobante previo sin duplicar descuentos de stock.
 * **Deshacer Último Escaneo (Undo):** En el módulo de escaneo de Mercado Libre, el operario cuenta con el botón `[ ↩️ Deshacer Último ]`, permitiendo revertir inmediatamente la última lectura errónea sin desarmar ni re-escanear el lote completo.
 
 ### 4.4 Inter-Fase: Docking Adaptativo del Sidebar y Paleta de Comandos F2 / Ctrl+K
+
 * **Docking Multi-Posición (`docking_manager.py`):** El panel de navegación lateral puede anclarse libremente en 5 configuraciones según el flujo físico de trabajo o la orientación de pantalla del operario:
   * `left`: Barra lateral izquierda clásica.
   * `right`: Lateral derecho (ideal para terminales táctiles con mano derecha dominante).
@@ -894,6 +961,7 @@ Para garantizar una experiencia ágil, robusta y sin inconsistencias en entornos
 * **Paleta de Comandos Rápida (F2 / Ctrl+K):** Menú rápido flotante con filtro en tiempo real que mapea y expone todos los módulos, botones y funciones permitidas para el rol activo (`Master`, `Administrador`, `Operador`, `Picker` o `Consulta`), navegable 100% por teclado.
 
 ### 4.5 Fase 3: Optimización de Rendimiento, Paginación, Caché SKU y Demonio Heartbeat
+
 * **Paginación Inteligente del Historial:** La tabla de pedidos soporta paginación en servidor (`page_size = 10, 25, 50, 100`), evitando caídas de rendimiento o saturación de DOM cuando existen miles de comprobantes archivados.
 * **Caché en Memoria de Códigos de Barra y SKU:** `StockManager` indexa en memoria las tablas de productos y equivalencias EAN-13/SKU, logrando tiempos de respuesta de `< 1 ms` por pistoleo de escáner.
 * **Demonio Heartbeat de Conectividad LAN (`network_heartbeat.py`):** Tarea asíncrona en segundo plano que sondea la base de datos SQLite cada 12 segundos, computa la latencia de red y actualiza un semáforo visual en el encabezado:
@@ -902,6 +970,7 @@ Para garantizar una experiencia ágil, robusta y sin inconsistencias en entornos
   * 🔴 **Rojo (>200 ms o timeout):** Pérdida de enlace con notificación persistente para prevenir operaciones inconsistentes.
 
 ### 4.6 Fase 4: Ergonomía Móvil "Thumb Zone", Cola de Escaneo Offline y Desacoplamiento Nativo
+
 * **Barra de Navegación "Thumb Zone" Móvil (`mobile_nav.py`):** En resoluciones móviles (< 768px), la interfaz conmuta automáticamente a una barra inferior `ft.NavigationBar` situada en la zona ergonómica del pulgar, dando acceso con 1 toque a los 5 destinos críticos: Pedidos, Escanear ML, Fábrica, Cierre y Chat.
 * **Buffer de Escaneo Offline y Despacho en Lote (`colaOffline`):** En el cliente móvil Flutter (`stockagent_mobile`), los escaneos en zonas muertas de Wi-Fi de depósito se almacenan en un buffer local seguro con vibración háptica; al restablecerse la conectividad, el banner de advertencia ofrece sincronizar el lote completo mediante el endpoint batch `/api/v1/despacho/escanear-lote`.
 * **Herramientas de Despliegue Rápido de PWA y Móvil:**
@@ -1024,102 +1093,104 @@ StockAgent/
 ├── requirements.txt                   # Dependencias de producción
 └── requirements-build.txt             # Dependencias de compilación
 ```
+
 #### Refactorización Modular de la Arquitectura (Eliminación de Código Monolítico)
 
 Para garantizar un código limpio, desacoplado, mantenible y escalable bajo estándares de ingeniería de software, los archivos que concentraban múltiples responsabilidades fueron refactorizados y modularizados en paquetes cohesivos:
 
 1. **Modularización de Operaciones de Stock (`src/ui/dialogs/`):**
+
    * El diálogo histórico monolítico `dlg_stock_ops.py` (anteriormente con más de 1,470 líneas) fue descompuesto en submódulos especializados e independientes:
      - **`dlg_pedido_fabrica.py`:** Modal de armado y emisión de pedidos de reposición hacia fábrica (`generar_pedido_fabrica`).
      - **`dlg_ingreso_fabrica.py`:** Recepción con remito de planta e incremento de inventario (`mostrar_ingreso_fabrica`).
      - **`dlg_mercado_full.py`:** Descuento masivo y generación de planillas de despacho a bodegas de fulfillment (`mostrar_descuento_mercado_full`).
      - **`dlg_stock_fisico.py`:** Conteo ciego para operarios/pickers y comparativa de discrepancias para administradores (`mostrar_stock_fisico_operario`, `mostrar_comparativa_stock_fisico_admin`).
      - **`dlg_stock_ops.py` (Fachada):** Mantiene retrocompatibilidad del 100% re-exportando las funciones con idénticas firmas y contratos.
-
 2. **Modularización del Ciclo de Cierre y Hoja de Ruta (`src/ui/dialogs/cierre/`):**
+
    * El diálogo `dlg_cierre.py` (anteriormente con más de 1,140 líneas) fue refactorizado en el nuevo paquete `src/ui/dialogs/cierre/`:
      - **`hoja_ruta.py`:** Resolución y generación documental de la Hoja de Ruta de transporte (`resolver_archivos_cierre`, `gestionar_hoja_ruta_cierre`).
      - **`dlg_cierre_operario.py`:** Asistente interactivo de cierre de turno del operario con cálculo de estadísticas y emisión de comprobantes (`mostrar_dialogo_cierre_jornada`).
      - **`dlg_cierres_admin.py`:** Consola de auditoría de cierres descendente para administradores y desglose modal de pedidos (`mostrar_detalle_pedidos_cierre`, `mostrar_dialogo_cierres_operarios`).
      - **`dlg_cierre.py` (Fachada):** Re-exporta limpiamente todas las funciones hacia el resto de la aplicación.
-
 3. **Modularización de Navegación y Sidebar (`src/ui/components/`):**
+
    * El componente `sidebar.py` (anteriormente con más de 1,030 líneas) fue modularizado en:
      - **`sidebar_sections.py`:** Definición de la estructura de datos `SeccionMenu` y generador de secciones dinámicas según el rol autenticado (`obtener_secciones_rol`).
      - **`sidebar_horizontal.py`:** Barra superior horizontal para pantallas panorámicas y modos de visualización compactos (`construir_sidebar_horizontal_controls`).
      - **`window_manager.py`:** Funciones de adaptación dimensional de pantalla, centrado de diálogos y cálculos responsive.
      - **`sidebar.py`:** Sidebar vertical optimizado y ensamblador principal.
-
 4. **Nuevos Módulos Especializados e Integraciones API:**
+
    * **`src/ui/dialogs/dlg_ver_stock.py`:** Visor de inventario en tiempo real con filtrado instantáneo por SKU/descripción, semáforo visual de stock mínimo y refresco dinámico.
    * **`src/ui/dialogs/dlg_informes.py`:** Gestor centralizado de reportes generados con selector interactivo, vista previa y descarga segura multiplataforma.
    * **`src/ui/dialogs/dlg_api.py`:** Consola Master para la administración de la API REST local, visor interactivo Swagger UI, gestión y revocación de API Keys, y monitoreo de sesiones activas.
+5. **Subpaquete de Dominio de Stock (`src/stock/`):**
 
-1. **Subpaquete de Dominio de Stock (`src/stock/`):**
    * **`models.py`:** Define las estructuras de datos inmutables (`RegistroDescuento`, `ReporteStock`).
    * **`reports.py`:** Encapsula la lógica de renderizado y dibujo visual tanto en binario de Excel 97-2003 (`.xls` vía `xlwt`) como en documentos PDF vectoriales (`ReportLab`), separando los detalles de formato de la lógica de negocio.
    * **`replenishment.py`:** Implementa los cálculos de reposición y generación estilizada de pedidos a fábrica según puntos de quiebre y stock máximo.
    * **`physical_inventory.py`:** Administra la reconciliación entre inventario digital e inventario físico relevado por operarios, con generación de documentos unificados de doble solapa (diferencias y catálogo consolidado).
+6. **Subpaquete de Interfaz de Usuario (`src/ui/`):**
 
-2. **Subpaquete de Interfaz de Usuario (`src/ui/`):**
    * **`theme.py`:** Centraliza las constantes cromáticas institucionales (`ROJO`, `FONDO`, `SUPERFICIE`, `TEXTO`, `SECUNDARIO`, `BORDE`).
    * **`components/`:** Desacopla la barra superior adaptable (`header.py`), el drawer de navegación móvil/escritorio (`sidebar.py`), el panel de indicadores y línea de tiempo (`panels.py`) y la ventana flotante de mensajería (`floating_chat.py`).
    * **`dialogs/`:** Divide las pantallas modales por dominio funcional específico (`dlg_auth.py`, `dlg_clientes.py`, `dlg_usuarios.py`, `dlg_pedidos.py`, `dlg_historial_pedidos.py`, `dlg_productos.py`, `dlg_escaner.py`, `dlg_cierre.py`, `dlg_email.py`, `dlg_analytics.py`, `dlg_stock_ops.py`, `dlg_smtp.py`, `dlg_backup.py`, `dlg_inventario_vivo.py`).
+7. **Modularización Frontend Web (`assets/`):**
 
-3. **Modularización Frontend Web (`assets/`):**
    * **Separación de Responsabilidades:** Se eliminaron scripts y estilos embebidos en línea.
    * **Estructura Modular:** El escáner web de inventario se descompuso en tres capas independientes:
      - `assets/scanner.html`: Marcado semántico HTML5 puro.
      - `assets/css/scanner.css`: Hoja de estilos con variables CSS, animaciones de escaneo y layout responsive.
      - `assets/js/scanner.js`: Lógica de cámara WebRTC, detección de códigos de barra (`BarcodeDetector`), sintetizador de audio (Web Audio API) y puente de mensajería con la ventana padre de Flet.
+8. **Compatibilidad Inversa al 100%:**
 
-4. **Compatibilidad Inversa al 100%:**
    * Tanto `InterfazFlet` como `StockManager` actúan como fachadas limpias que delegan en sus respectivos submódulos, preservando intactos todos los nombres de métodos, firmas de parámetros y contratos de API. Ningún script externo, test ni empaquetado de PyInstaller requiere modificaciones.
+9. **Desacoplamiento de Servidor e Infraestructura de Red (`src/server_app/`):**
 
-5. **Desacoplamiento de Servidor e Infraestructura de Red (`src/server_app/`):**
    * Se desacopló íntegramente la capa de servidor web de `src/flet_gui.py` hacia el paquete canónico `src/server_app/`, reduciendo `flet_gui.py` y eliminando código monolítico para facilitar su testeo unitario.
    * **Servicios Encapsulados:** Gestión del ciclo de vida ASGI / Starlette / Uvicorn (`__init__.py`), middleware CORS/cabeceras de seguridad y tracking activo (`middleware.py`), resolución automática de IPs LAN y Tailscale (`network_utils.py`), rutas protegidas de documentación/informes con HMAC `?dt=` (`protected_docs_routes.py`), parcheo Flet (`flet_patch.py`), endpoints PWA/escáner y distribución OTA APK (`static_routes.py`).
+10. **Especialización Modular de Diálogos (`dlg_quiebre.py` y `dlg_restaurar.py`):**
 
-6. **Especialización Modular de Diálogos (`dlg_quiebre.py` y `dlg_restaurar.py`):**
-   * **`src/ui/dialogs/dlg_quiebre.py`:** Módulo autónomo para el cálculo y presentación interactiva de alertas de quiebre de stock tras la carga de comprobantes o cierres.
-   * **`src/ui/dialogs/dlg_restaurar.py`:** Módulo especializado en la previsualización y ejecución atómica del rollback documental, protegido mediante validación estricta de permisos para acceso exclusivo del rol Master.
+    * **`src/ui/dialogs/dlg_quiebre.py`:** Módulo autónomo para el cálculo y presentación interactiva de alertas de quiebre de stock tras la carga de comprobantes o cierres.
+    * **`src/ui/dialogs/dlg_restaurar.py`:** Módulo especializado en la previsualización y ejecución atómica del rollback documental, protegido mediante validación estricta de permisos para acceso exclusivo del rol Master.
+11. **Optimización Fast-Path (SQLite-First) y Concurrencia Robusta:**
 
-7. **Optimización Fast-Path (SQLite-First) y Concurrencia Robusta:**
-   * **Carga Inmediata de Catálogo:** `StockManager` comprueba de forma atómica si SQLite ya posee la importación inicial (`is_template_imported()`). De ser así, recupera el catálogo y los metadatos de columnas en `< 2 ms`, sin instanciar `openpyxl` ni bloquear el archivo `Productos.xlsx` en disco.
-   * **Cierre Seguro de Descriptores en Parsers (`src/parsers/`):** Se encapsuló la lectura de libros en `canjes_parser.py`, `mercado_full_parser.py` y `factory_parser.py` bajo bloques `try ... finally: wb.close()` garantizando la liberación inmediata de manejadores de archivo en Windows.
-   * **Protección de Auditoría Concurrente:** `ProductStore.enrich_latest_movements()` incluye guardas atómicas para evitar sobreescrituras accidentales de metadatos cuando múltiples operarios descuentan inventario en paralelo.
+    * **Carga Inmediata de Catálogo:** `StockManager` comprueba de forma atómica si SQLite ya posee la importación inicial (`is_template_imported()`). De ser así, recupera el catálogo y los metadatos de columnas en `< 2 ms`, sin instanciar `openpyxl` ni bloquear el archivo `Productos.xlsx` en disco.
+    * **Cierre Seguro de Descriptores en Parsers (`src/parsers/`):** Se encapsuló la lectura de libros en `canjes_parser.py`, `mercado_full_parser.py` y `factory_parser.py` bajo bloques `try ... finally: wb.close()` garantizando la liberación inmediata de manejadores de archivo en Windows.
+    * **Protección de Auditoría Concurrente:** `ProductStore.enrich_latest_movements()` incluye guardas atómicas para evitar sobreescrituras accidentales de metadatos cuando múltiples operarios descuentan inventario en paralelo.
+12. **Arquitectura Modular de Descuento Mercado Libre (`dlg_mercadolibre_descuento.py`):**
 
-8. **Arquitectura Modular de Descuento Mercado Libre (`dlg_mercadolibre_descuento.py`):**
-   * **Separación en Componentes Autónomos:** Se desacopló la lógica de Mercado Libre desde `dlg_stock_ops.py` en dos clases especializadas e independientes:
-     - `MercadoLibreScannerComponent`: Gestiona el buffer en memoria de escaneo en vivo con pistola de códigos de barras (EAN-13 o SKU), feedback acústico (Web Audio API / winsound), validación de quiebres en tiempo real y el ciclo de vida del despacho atómico.
-     - `MercadoLibreDocxComponent`: Administra la detección de comprobantes `.docx` en disco, la subida asistida desde la PC, la deducción criptográfica contra duplicados y la previsualización de coincidencias de catálogo.
-   * **Contrato Estable y Fachada:** `mostrar_descuento_mercado_libre` actúa como ensamblador de la vista dual de pestañas (`ft.Tabs`), re-exportándose transparentemente desde `dlg_stock_ops.py` y `src/ui/dialogs/__init__.py` para preservar 100% la compatibilidad con todas las vistas y pruebas unitarias existentes.
+    * **Separación en Componentes Autónomos:** Se desacopló la lógica de Mercado Libre desde `dlg_stock_ops.py` en dos clases especializadas e independientes:
+      - `MercadoLibreScannerComponent`: Gestiona el buffer en memoria de escaneo en vivo con pistola de códigos de barras (EAN-13 o SKU), feedback acústico (Web Audio API / winsound), validación de quiebres en tiempo real y el ciclo de vida del despacho atómico.
+      - `MercadoLibreDocxComponent`: Administra la detección de comprobantes `.docx` en disco, la subida asistida desde la PC, la deducción criptográfica contra duplicados y la previsualización de coincidencias de catálogo.
+    * **Contrato Estable y Fachada:** `mostrar_descuento_mercado_libre` actúa como ensamblador de la vista dual de pestañas (`ft.Tabs`), re-exportándose transparentemente desde `dlg_stock_ops.py` y `src/ui/dialogs/__init__.py` para preservar 100% la compatibilidad con todas las vistas y pruebas unitarias existentes.
+13. **Desacoplamiento Modular de Componentes UI (`src/ui/components/`):**
 
-9. **Desacoplamiento Modular de Componentes UI (`src/ui/components/`):**
-   * **`audio_manager.py`:** Encapsula la síntesis Web Audio API en el navegador del cliente y la invocación nativa en Windows (`winsound`), aislando el feedback auditivo sin dependencias de archivos estáticos.
-   * **`network_heartbeat.py`:** Implementa el demonio asíncrono de sondeo LAN (12 segundos), cálculo de latencia de red, semáforos visuales (verde/amarillo/rojo) y dispatch de notificaciones colaborativas.
-   * **`mobile_nav.py`:** Desacopla la lógica de la barra de navegación "Thumb Zone" para dispositivos móviles, gestionando sus 5 destinos y el enrutamiento visual.
-   * **`docking_manager.py`:** Orquesta la adaptación reactiva del layout de pantalla completa según las 5 orientaciones de docking del sidebar (`left`, `right`, `top`, `bottom`, `hidden`).
-   * **`print_labels.py`:** Centraliza el renderizado y apertura de documentos PDF de rótulos con código QR para impresión en rollo térmico continuo (100x150 mm) y hojas estándar A4.
+    * **`audio_manager.py`:** Encapsula la síntesis Web Audio API en el navegador del cliente y la invocación nativa en Windows (`winsound`), aislando el feedback auditivo sin dependencias de archivos estáticos.
+    * **`network_heartbeat.py`:** Implementa el demonio asíncrono de sondeo LAN (12 segundos), cálculo de latencia de red, semáforos visuales (verde/amarillo/rojo) y dispatch de notificaciones colaborativas.
+    * **`mobile_nav.py`:** Desacopla la lógica de la barra de navegación "Thumb Zone" para dispositivos móviles, gestionando sus 5 destinos y el enrutamiento visual.
+    * **`docking_manager.py`:** Orquesta la adaptación reactiva del layout de pantalla completa según las 5 orientaciones de docking del sidebar (`left`, `right`, `top`, `bottom`, `hidden`).
+    * **`print_labels.py`:** Centraliza el renderizado y apertura de documentos PDF de rótulos con código QR para impresión en rollo térmico continuo (100x150 mm) y hojas estándar A4.
+14. **Refactorización y Desacoplamiento Modular del Dashboard (`src/ui/dashboard_presenter.py`):**
 
-10. **Refactorización y Desacoplamiento Modular del Dashboard (`src/ui/dashboard_presenter.py`):**
     * Se extrajo toda la lógica de presentación, conteo en tiempo real, renderizado de auditoría forense para el rol Master, armado de tarjetas de pedidos preparados y listado de comprobantes generados hacia `dashboard_presenter.py`.
     * La clase `InterfazFlet` queda reducida a un orquestador limpio y reactivo, eliminando más de 300 líneas de código monolítico y mejorando la testeabilidad unitaria.
+15. **Botonera Dúo Express y Movimientos Rápidos de Stock (`dlg_movimientos_rapidos.py`):**
 
-11. **Botonera Dúo Express y Movimientos Rápidos de Stock (`dlg_movimientos_rapidos.py`):**
     * **Entrada Rápida y Salida Rápida:** Dos accesos superiores inmediatos fuera de las categorías tipo acordeón para operadores, administradores y master.
     * **Justificación Tipificada (Enums Obligatorios):**
       - `MotivoIngresoRapido`: `Devolución de Cliente`, `Movimiento Interno`, `Sobrante de Inventario / Ajuste`, `Muestra / Ingreso Especial`.
       - `MotivoSalidaRapida`: `Rotura / Merma / Dañado`, `Muestra Comercial / Exhibición`, `Consumo / Uso Interno`, `Devolución a Proveedor`, `Faltante / Ajuste de Inventario`.
     * **Impacto Transaccional Inmediato:** Actualización concurrente de inventario en SQLite (`products`), catálogo en memoria, sincronización con `Productos.xlsx`, registro en `stock_movements` y auditoría forense inmutable en `logs_auditoria`.
+16. **Persistencia Desacoplada de Preferencias (`src/ui/user_preferences.py`):**
 
-12. **Persistencia Desacoplada de Preferencias (`src/ui/user_preferences.py`):**
     * Módulo independiente para guardar y recuperar preferencias de interfaz por usuario (modo oscuro/claro, orientación del docking del menú, sección abierta por defecto), evitando referencias circulares entre el Sidebar y los diálogos modales.
+17. **Indicadores Reactivos de Tareas Pendientes (`●`):**
 
-13. **Indicadores Reactivos de Tareas Pendientes (`●`):**
     * Puntos rojos dinámicos en los títulos de categoría del menú acordeón y en la barra horizontal, que alertan inmediatamente al operario o supervisor sobre pedidos pendientes de cierre o tareas pendientes.
+18. **Jerarquía Unificada de Errores y Excepciones de Dominio (`src/core/exceptions.py`):**
 
-14. **Jerarquía Unificada de Errores y Excepciones de Dominio (`src/core/exceptions.py`):**
     * Creación del paquete `src/core/` con una estructura tipificada de excepciones de negocio e infraestructura para eliminar capturas genéricas silenciosas:
       - `StockAgentError`: Raíz de todas las excepciones de la plataforma.
       - `DomainError`, `InfrastructureError`, `ValidationError`: Clasificación de nivel superior.
@@ -1129,14 +1200,14 @@ Para garantizar un código limpio, desacoplado, mantenible y escalable bajo est�
       - `DocumentError` (`ParserError`, `ReportError`, `PrintJobError`).
       - `NetworkError` (`HeartbeatError`, `DatabaseConnectionError`).
     * Cada excepción transporta código de error estandarizado (`code`), código de respuesta HTTP (`status_code`) y diccionario de metadatos contextuales (`context`) para auditoría forense inmediata.
+19. **Modularización Integral del Dominio de Usuarios y Seguridad (`src/auth/`):**
 
-15. **Modularización Integral del Dominio de Usuarios y Seguridad (`src/auth/`):**
     * Deconstrucción completa de la lógica de autenticación y permisos en el paquete canónico `src/auth/`:
       - **`models.py`:** Entidades inmutables `User`, `ApiKey`, `UserRole` y tuplas de autorización `USER_ROLES`.
       - **`password.py`:** Módulo criptográfico aislado con hashing `PBKDF2-HMAC-SHA256`, sal aleatoria de 16 bytes (32 caracteres hexadecimales), `600,000` iteraciones (`PASSWORD_ITERATIONS`) y verificación segura contra ataques de temporización (`hmac.compare_digest`).
       - **`store.py`:** Repositorio transaccional `UserStore` en SQLite WAL, gestión de intentos fallidos, bloqueo preventivo y preferencias de interfaz.
+20. **Modularización Integral del Dominio de Pedidos y Auditoría (`src/orders/`):**
 
-16. **Modularización Integral del Dominio de Pedidos y Auditoría (`src/orders/`):**
     * Modularización del dominio de pedidos y auditoría en el paquete canónico `src/orders/` mediante composición explícita de repositorios e inyección de dependencias (`protocols.py`):
       - **`models.py`:** Modelos de datos `Pedido`, `Cliente`, `MensajeChat`, `LogAuditoria`, `CierreJornada`.
       - **`protocols.py`:** Contratos estructurales y callbacks tipados (`OrderConnectFn`, `MapPedidoFn`, `AuditLogFn`, `LookupOrderFn`, `OrderAuditableProtocol`) para desacoplar los sub-repositorios.
@@ -1149,55 +1220,57 @@ Para garantizar un código limpio, desacoplado, mantenible y escalable bajo est�
       - **`order_core_repo.py` (`OrderCoreRepository`) y `factory_plan_closure.py`:** Encapsulan el CRUD núcleo de pedidos e ítems y las rutinas compartidas de recálculo y cierre parcial/final de planes de fábrica.
       - **`channel_report_repo.py`, `factory_plan_repo.py`, `full_plan_repo.py` y `stock_flow_repo.py`:** Repositorios dedicados para reportes por canal, planes de fábrica, planes Full y balance diario de stock.
       - **`store.py` (`OrderStore`):** Repositorio central que compone los **11 sub-repositorios** mediante delegación explícita 1 a 1, gestiona transacciones atómicas y migraciones del esquema SQLite.
+21. **Patrón de Composición Pura e Inyección de Dependencias en GUI (`src/ui/protocols.py` + `src/ui/controllers/`):**
 
-17. **Patrón de Composición Pura e Inyección de Dependencias en GUI (`src/ui/protocols.py` + `src/ui/controllers/`):**
     * Desacoplamiento completo de `InterfazFlet` (`src/flet_gui.py`) reemplazando la herencia de mixins por composición explícita y contratos `typing.Protocol` + `AppDependencies` (`src/ui/protocols.py`):
       - **`ResponsiveController` (`responsive_controller.py`):** Detección de dispositivos móviles y tablets, dimensiones adaptables de ancho/alto, control del ciclo de vida del drawer y adaptación reactiva a redimensionamientos.
       - **`DocumentViewerService` (`document_viewer_service.py`):** Visualización de informes, generación dinámica de manuales de rol en PDF, exploración de carpetas del sistema y compartición por correo o WhatsApp.
       - **`SessionSyncService` (`session_sync_service.py`):** Sincronización colaborativa entre pestañas/terminales LAN, recarga de estado/catálogo, toasts contextuales e insignias dinámicas.
       - **`DialogCoordinator` (`dialog_coordinator.py`):** Despacho centralizado y apertura de todos los modales de la plataforma e impresión de rótulos térmicos y A4.
       - **`AuthController`, `BatchController`, `ChatController`, `FileTransferService` y `ThemeController`:** Completan los 9 controladores independientes ensamblados en `InterfazFlet`.
+22. **Desacoplamiento Integral y Limpieza de Puentes Legacy (`src/`):**
 
-18. **Desacoplamiento Integral y Limpieza de Puentes Legacy (`src/`):**
     * **`src/server_app/`:** Divide el servidor web en parcheo Flet (`flet_patch.py`), CORS/cabeceras HTTP (`middleware.py`), resolución IP LAN/Tailscale (`network_utils.py`), rutas protegidas de documentación/informes con token `?dt=` (`protected_docs_routes.py`) y rutas estáticas PWA/OTA (`static_routes.py`).
     * **`src/labels/`, `src/parsers/`, `src/integrations/`, `src/chat/`, `src/cli/`, `src/tray/` (`service.py`, `tray_controller.py`, `net_and_images.py`):** Cada dominio opera en su paquete canónico con importaciones directas desde módulos, scripts y tests, habiéndose eliminado todas las fachadas puente redundantes de la raíz de `src/` y el antiguo directorio `src/ui/mixins/`.
     * **`src/inventory/` y `src/stock/`:** Incluyen `catalog_loader.py`, `discount_engine.py`, `excel_sync.py`, `template_sync.py`, `report_styles.py`, `reports_stock.py`, `reports_ops.py`, `xls_exporter.py`, `pdf_exporter.py`, `manifest_pdf.py` y `reportes_service.py`.
     * **`src/integrations/`, `src/cli/` y `src/warehouse_slotting.py`:** Se extrajeron `mercado_libre_auth.py` (OAuth 2.0, cifrado de tokens y búsqueda), `cli/admin_flows.py` (flujos administrativos CLI) y `stock/slotting_models.py` (constantes de racks, dataclasses y heurística).
     * **Descomposición de Diálogos Extensos (`src/ui/` y `src/ui/dialogs/`):** `shell_builder.py` desacopla la cáscara UI de `flet_gui.py`; cada archivo extenso fue dividido en módulos cohesivos sin monolitos (`admin_flow_widgets`, `sidebar_quick_actions`, `pedidos_crear_modales`, `historial_cards`, `quiebre_banner`, `cierre/cierre_mercado_cards`, `analytics_widgets`, `analytics_rotacion`, `mercadolibre_api_cards`).
     * **`Documentacion/pdf_engine/` y `Documentacion/procedimientos/`:** Estructuran de forma modular la generación de manuales PDF e instructivos de procedimientos (`VERSION_SOP_ACTUAL = "v2.4.0"`, `VERSION_PROC_ACTUAL = "3.4.0"`).
+23. **SQLite-First, Cierre Determinístico y Reportes por Canal (`Mejoras 1–6`):**
 
-19. **SQLite-First, Cierre Determinístico y Reportes por Canal (`Mejoras 1–6`):**
     * **Cierre Discriminado en 3 Canales y Consolidado Admin (`reports_movements_common.py`, `reports_movements_canales.py`, `reports_movements.py`):** Operario recibe únicamente productos movidos en 3 columnas (Mayoristas, Mercado Libre y Full + Ingresos); Administración recibe el consolidado sumado por producto.
     * **Ciclo Determinístico SQLite (`src/core/sqlite_utils.py`):** Uso uniforme de `sqlite_connection` con `contextlib.closing()`, modo WAL y claves foráneas activas en toda apertura de SQLite en `src/` y `scripts/`, verificado mediante `tests/test_sqlite_closing.py`.
     * **Arquitectura Acíclica (`src/core` ↔ `src/products` / `src/products/schema.py`):** Eliminación completa de dependencias circulares en arranque e importación diferida hacia dominio de productos e inventario, respaldada por `tests/test_sqlite_first_architecture.py`.
+24. **Modularización del Formulario Principal de Carga de Pedidos (`pedidos_crear_componentes.py` + `pedidos_crear.py`):**
 
-20. **Modularización del Formulario Principal de Carga de Pedidos (`pedidos_crear_componentes.py` + `pedidos_crear.py`):**
     * Se eliminó el diseño monolítico previo de más de 415 líneas en `src/ui/dialogs/pedidos_crear.py`, segregando responsabilidades en componentes autónomos y testeables:
       - **`SelectorClientePedido` (`pedidos_crear_componentes.py`):** Componente reactivo para búsqueda en vivo, lista de sugerencias con autocompletado inteligente y alta automática de clientes nuevos sin fricción.
       - **`SelectorComprobantePedido` (`pedidos_crear_componentes.py`):** Gestor desacoplado de subida y transferencia de archivos (.pdf, .xlsx, .docx), validación preventiva anti-duplicados por hash criptográfico SHA-256 y auto-extracción de metadatos del remito.
       - **`SelectorFechaRetiroPedido` (`pedidos_crear_componentes.py`):** Componente modular con control de calendario (`ft.DatePicker`), TextField interactivo y botón de borrado de fecha.
       - **`pedidos_crear.py` (Orquestador Liviano):** Reduce el código a un ensamblador declarativo y limpio, delegando la visualización de quiebres en `pedidos_crear_modales.py` y garantizando compatibilidad 100% con la suite de pruebas.
+25. **Cierre Multidía y Gestión de Lotes en Mercado Envíos Full (`full_plan_closure.py` + `full_plan_repo.py`):**
 
-21. **Cierre Multidía y Gestión de Lotes en Mercado Envíos Full (`full_plan_closure.py` + `full_plan_repo.py`):**
     * Soporte para preparación escalonada de envíos Full que abarquen múltiples jornadas de trabajo:
       - **Cierres Parciales Diarios:** `registrar_cierre_parcial_mercado_full` descuenta exclusivamente las unidades nuevas pickeadas (`delta = pickeada - descontada`), registrando cada lote en `cierres_parciales_full` y evitando dobles descuentos.
       - **Cierre Definitivo:** `registrar_cierre_final_mercado_full` descuenta cualquier remanente pendiente y marca el plan como completado, permitiendo el cierre aun cuando el avance sea parcial (< 100%).
       - **Integración UI Picking y Despacho:** Modales dedicados en `dlg_cierre_full_plan.py` y acciones accesibles desde `DialogCoordinator` y `InterfazFlet` tanto para rol `picker` como `operador`.
+26. **Sistema de Tarjetas 100% Responsivas y Refactorización Modular Final (`src/ui/design/responsive.py` + `src/ui/dialogs/`):**
 
-22. **Sistema de Tarjetas 100% Responsivas y Refactorización Modular Final (`src/ui/design/responsive.py` + `src/ui/dialogs/`):**
     * **Tarjetas y Grillas Adaptables (`src/ui/design/responsive.py`):** Centraliza `_bool_estricto`, `ancho_viewport`, `es_viewport_estrecho`, `resolver_columnas_grilla`, `grilla_tarjetas_responsiva`, `fila_cabecera_responsiva`, `barra_chips_responsiva` y `par_accion_tarjeta` junto con `ResponsiveController` (breakpoints dinámicos `< 768 px`, `900 px` y `928 px`) para adaptar KPIs, paneles de flujo, tarjetas de historial, cierres, despacho y modales en móvil, tablet y escritorio.
     * **Descomposición Final de Monolitos y Deduplicación:**
       - `pedidos_gestion.py` dividido en `pedidos_edicion.py` (soft-locking y edición), `pedidos_baja.py` (anulación, desarmado lógico y eliminación física `eliminar_pedido` con restitución sin duplicar) y fachada `pedidos_gestion.py`.
       - `dlg_usuarios.py` dividido en `usuarios_modales.py` (tarjetas responsivas y sub-modales de edición/reseteo) y orquestador `dlg_usuarios.py`.
       - `cierre/dlg_cierres_admin.py` dividido en `cierre/cierres_admin_cards.py` (tarjetas, métricas y modal de detalle) y `dlg_cierres_admin.py`.
       - `dlg_modulo_despacho.py` complementado con `despacho_acciones.py` y `despacho_componentes.py`; `src/orders/dispatch_repo.py` refactorizado en helpers focalizados para el escaneo QR bulto a bulto; limpieza transversal de imports/código muerto y deduplicación de `safe_focus` en `_shared.py`.
-23. **Multi-Ubicación Zonificada, Trazabilidad FEFO, Reservas y Refactorización Modular Final (`src/products/`, `src/core/`, `pedidos_baja_ops.py`, `stockagent_mobile/`):**
+27. **Multi-Ubicación Zonificada, Trazabilidad FEFO, Reservas y Refactorización Modular Final (`src/products/`, `src/core/`, `pedidos_baja_ops.py`, `stockagent_mobile/`):**
+
     * **Desacoplamiento de `src/products/`:** El módulo `locations_lots_repo.py` (antes 944 líneas) se dividió en `locations_repo.py` (`WarehouseLocationsRepository`), `lots_fefo_repo.py` (`FefoLotsRepository`) y fachada delgada `locations_lots_repo.py` usando `DelegadoAtributo`. `ProductStore` (`src/products/store.py`) sustituye los métodos *forwarding* repetitivos por descriptores declarativos `DelegadoAtributo`, integrando además `StockReservationsRepository` (`reservations_repo.py`).
     * **Reservas de Pedidos / Olas y Baja sin Doble Devolución:** `src/core/stock_order_tx.py` coordina carga de pedidos con *"Solo reservar stock"*, consolidación automática al despachar y liberación limpia de reservas desde `pedidos_baja_ops.py` (lógica transaccional extraída de `pedidos_baja.py`) en anulación, desarmado y eliminación.
     * **Migraciones Versionadas, ASGI Único y App Escritorio Offline:** `src/core/sqlite_migrations.py` gestiona versiones incrementales mediante `PRAGMA user_version` (`PRODUCTS_SCHEMA_VERSION = 4`, `ORDERS_SCHEMA_VERSION = 4`, `AUTH_SCHEMA_VERSION = 3`); el servidor unifica FastAPI y Flet bajo un mismo punto de montaje ASGI (`flet.fastapi.app`) con ejecución offline de escritorio (`assets_dir` + `no_cdn=True`).
     * **Modularización de Cliente Móvil (`stockagent_mobile/lib/`):** `ApiWarehouseExtension` extraído a `services/api_warehouse_extension.dart` (`part` de `api_service.dart`) y `ProductWarehouseSheet` descompuesto en `widgets/warehouse/product_zones_tab.dart` (`ProductZonesTab`) y `widgets/warehouse/product_fefo_tab.dart` (`ProductFefoTab`).
     * **Manuales Operativos Actualizados:** Guías SOP/POE por rol regeneradas en `Documentacion/` (`VERSION_PROC_ACTUAL = "3.4.0"`, `VERSION_SOP_ACTUAL = "v2.4.0"`).
-24. **Modularización Integral de Diálogos (< 300 líneas), SQLite v4 y Optimización Móvil/LAN (`v2.0.5`):**
+28. **Modularización Integral de Diálogos (< 300 líneas), SQLite v4 y Optimización Móvil/LAN (`v2.0.5`):**
+
     * **Modularización Estricta de la UI:** El 100% de los diálogos `dlg_*.py` en `src/ui/dialogs/` operan estrictamente por debajo de las 300 líneas, abstrayendo componentes auxiliares (`cierre_full_views.py`, `movimientos_rapidos_cards.py`, `control_ingreso_fabrica_views.py`, `ingreso_fabrica_views.py`, `despacho_vista_builder.py`, `heatmap_tabs_views.py`, `usuarios_form_builder.py`, `cierres_admin_cards.py`, `email_composer_views.py`).
     * **Índices Compuestos y Parciales (SQLite v4):** Migración idempotente del motor de órdenes (`ORDERS_SCHEMA_VERSION = 4`) con `idx_pedidos_despacho_compuesto` e índice parcial `idx_pedidos_pendientes_cierre` para acelerar consultas concurrentes y cierres de turno.
     * **Sincronización Móvil y Despacho:** Soporte de número de guía, canal de venta e inmutabilidad en `OrderDispatch` (`stockagent_mobile/`), visualizándose en tarjetas y detalles del cliente Flutter.
@@ -1406,6 +1479,7 @@ Para empaquetar la aplicación en un `.exe` independiente para Windows:
    ```powershell
    .\scripts\build\crear_exe.bat
    ```
+
    *(Si existe `StockAgent.spec` compila vía PyInstaller; en su ausencia utiliza automáticamente `flet pack main.py` incluyendo `flet_web`, `uvicorn`, `fastapi`, `starlette`, `websockets` y `reportlab`.)*
 3. El resultado se generará en `dist\StockAgent.exe`, acompañado automáticamente de `Descuentos\Productos.xlsx`, la carpeta `assets\`, los manuales `Documentacion\*.pdf` y los scripts de red/cliente (`iniciar_servidor_web.bat`, `crear_acceso_directo_cliente.bat`, `instalar_certificado.bat`, `configurar_firewall_red.bat`, entre otros).
 
@@ -1414,13 +1488,16 @@ Para empaquetar la aplicación en un `.exe` independiente para Windows:
 ### Despliegue e Implementación en Red Local (Servidor LAN sobre HTTPS)
 
 #### Paso 1: Habilitar el puerto en el Firewall de Windows (en la PC Servidor)
+
 1. En la máquina principal (servidor), ejecuta por única vez como **Administrador**:
    ```powershell
    .\scripts\operacion\configurar_firewall_red.bat
    ```
+
    Esto crea la regla `"StockAgent Web (Puerto 8550)"` acotada estrictamente al perfil **`Private` (Red Privada)** para tráfico TCP entrante en el puerto `8550` y elimina reglas amplias heredadas (`"StockAgent Python"`).
 
 #### Paso 2: Iniciar el Servidor HTTPS
+
 1. Ejecuta `iniciar_servidor_web.bat` (o `python main.py`).
 2. Al iniciar por primera vez, el sistema creará automáticamente la carpeta `data/certs/` con:
    - `data/certs/stockagent.crt` (Certificado público X.509 autofirmado con las IPs de la PC)
@@ -1430,24 +1507,30 @@ Para empaquetar la aplicación en un `.exe` independiente para Windows:
    - Desde otras PCs, notebooks, tablets o celulares en la red WiFi/LAN: `https://192.168.X.X:8550`
 
 #### Paso 3: Compartir Acceso Directo con Otras PCs en la Red Local
+
 Para evitar que los operarios deban recordar la IP o escribirla manualmente en el navegador:
+
 1. En la PC cliente de la misma LAN (o generando el acceso y copiándolo), ejecuta:
    ```powershell
    .\scripts\operacion\crear_acceso_directo_cliente.bat 192.168.X.X 8550
    ```
+
    *(Si se ejecuta sin argumentos utiliza `192.168.1.100:8550`. Por defecto apunta a `https://`; para entornos locales aislados sin TLS admite `--http`.)*
 2. El script crea en el Escritorio el enlace `StockAgent.url` y, si detecta Chrome o Edge instalados, el acceso directo tipo aplicación `StockAgent - Deposito.lnk` (`--app=URL`).
 3. Para evitar la advertencia inicial del certificado autofirmado en navegadores Chrome/Edge, ejecuta también `scripts\operacion\instalar_certificado.bat` como Administrador en el equipo cliente.
 
 #### Paso 3: Primer ingreso desde los navegadores (Certificado Autofirmado)
+
 Dado que el certificado es generado localmente por la propia empresa (sin depender de un dominio público en internet), la primera vez que ingreses desde un navegador verás el aviso estándar *"La conexión no es privada"* (`NET::ERR_CERT_AUTHORITY_INVALID`):
+
 - **Acceso Rápido (Bypass temporal en Chrome / Edge / Brave / Opera):**
   1. Haz clic en **"Configuración avanzada"** (o *"Advanced"*).
   2. Haz clic en el enlace inferior **"Continuar a 127.0.0.1 (no seguro)"** o **"Continuar a 192.168.X.X (no seguro)"**.
   3. El navegador recordará la excepción y toda la sesión viajará cifrada de forma segura con TLS/HTTPS.
-- **Solución Definitiva (Candado seguro sin advertencias):** Ver la sección siguiente [Instalación del Certificado SSL para Eliminar "No es Seguro"](#instalación-del-certificado-ssl-para-eliminar-no-es-seguro).
+- **Solución Definitiva (Candado seguro sin advertencias):** Ver la sección siguiente [Instalación del Certificado SSL para Eliminar &#34;No es Seguro&#34;](#instalación-del-certificado-ssl-para-eliminar-no-es-seguro).
 
 #### Paso 4: Primer inicio de sesión y configuración de seguridad
+
 1. Ingresa con el usuario Master (`Auditoria`) y la clave de `STOCKAGENT_MASTER_PASSWORD`, o la clave aleatoria generada en `data/PRIMER_INICIO_MASTER.txt` si no la definiste.
 2. El sistema te solicitará por única vez **definir tu nueva contraseña segura** (mínimo 10 caracteres) debido a la política de cambio obligatorio de clave inicial.
 3. Configura tu perfil personal en **Mi Perfil** (nombre y apellido y correo electrónico).
@@ -1461,6 +1544,7 @@ Dado que el certificado es generado localmente por la propia empresa (sin depend
 Para que Google Chrome, Microsoft Edge y Mozilla Firefox muestren el **candado de seguridad verde/activo** sin mostrar la pantalla de *"La conexión no es privada"*:
 
 #### Opción 1: Instalación Automática con 1 Clic (Recomendado en Windows)
+
 1. En la máquina (servidor o cliente donde se acceda), haz clic derecho sobre el archivo:
    ```text
    scripts\operacion\instalar_certificado.bat
@@ -1470,10 +1554,12 @@ Para que Google Chrome, Microsoft Edge y Mozilla Firefox muestren el **candado d
 4. Reinicia tu navegador y navega a `https://127.0.0.1:8550` (o la IP local `https://192.168.X.X:8550`). El sitio cargará de inmediato con el **candado seguro**.
 
 #### Opción 2: Instalación Manual en Windows (Google Chrome, Microsoft Edge, Brave)
+
 1. Localiza el certificado público generado en la máquina servidor:
    ```text
    data\certs\stockagent.crt
    ```
+
    *(Si vas a configurar una 2da PC cliente, copia este archivo `stockagent.crt` a dicha máquina por red o pendrive).*
 2. Haz **doble clic** sobre `stockagent.crt`.
 3. Presiona el botón **"Instalar certificado..."**.
@@ -1488,7 +1574,9 @@ Para que Google Chrome, Microsoft Edge y Mozilla Firefox muestren el **candado d
 6. **Cierra todas las ventanas de Chrome / Edge** y vuelve a abrirlo navegando a `https://127.0.0.1:8550` (o la IP local `https://192.168.X.X:8550`). El sitio cargará de inmediato con el **candado seguro**.
 
 #### Opción 3: En Mozilla Firefox
+
 Firefox posee su propio almacén de certificados independiente del sistema operativo:
+
 1. En Firefox, ingresa a **Ajustes** (Configuración) → **Privacidad y seguridad**.
 2. Desplázate hacia abajo hasta la sección **Seguridad / Certificados** y haz clic en **"Ver certificados..."**.
 3. En la pestaña **Autoridades**, haz clic en **"Importar..."**.
@@ -1502,6 +1590,7 @@ Firefox posee su propio almacén de certificados independiente del sistema opera
 StockAgent permite acceder y operar de forma remota desde cualquier PC, notebook, tablet o teléfono móvil fuera del depósito o la oficina (por ejemplo, desde el hogar o de viaje) sin necesidad de estar conectado a la misma red Wi-Fi o cable.
 
 #### ¿Por qué usar Tailscale y NO abrir puertos en el módem/router?
+
 * ❌ **Abrir puertos en el router (Port Forwarding):** Expone tu computadora a escaneos masivos en Internet, ataques automatizados de fuerza bruta, bots y potenciales vulnerabilidades de ransomware.
 * ✅ **Tailscale (Malla VPN WireGuard de Cero Configuración):**
   - **Cero puertos abiertos:** Tu router permanece completamente cerrado al exterior; StockAgent es 100% invisible para el resto de Internet.
@@ -1510,6 +1599,7 @@ StockAgent permite acceder y operar de forma remota desde cualquier PC, notebook
   - **Detección Automática en StockAgent:** Al iniciar `iniciar_servidor_web.bat`, el sistema detecta de forma nativa tu dirección Tailscale (`100.x.y.z`) y la expone en la consola y en el menú del System Tray para copiarla con un solo clic.
 
 #### Configuración Paso a Paso de Tailscale:
+
 1. **En la PC Servidor (donde corre StockAgent):**
    - Descarga e instala Tailscale desde [tailscale.com](https://tailscale.com/download/windows).
    - Inicia sesión con tu cuenta preferida (Google, Microsoft o Apple).
@@ -1523,6 +1613,7 @@ StockAgent permite acceder y operar de forma remota desde cualquier PC, notebook
      ```text
      https://100.x.y.z:8550
      ```
+
      *(Sustituye `100.x.y.z` por la IP Tailscale real de la PC servidora).*
    - Toda la información de stock, remitos, clientes y pedidos se sincronizará de forma inmediata y en tiempo real.
 
@@ -1554,6 +1645,7 @@ La API REST v1 y el servidor web (`src/server_app/`) han sido blindados con cont
 ### Impresión Térmica Directa al Spooler de Windows
 
 Para eliminar demoras en la línea de despacho de bultos:
+
 * **Detección Automática de Impresoras:** Consulta nativa al subsistema `Win32_Printer` de Windows mediante CIM/PowerShell para listar impresoras térmicas conectadas (Zebra, Honeywell, Sato, Xprinter).
 * **Envío Directo al Spooler:** Despacho transparente del PDF de etiquetas (100x150 mm) a la cola de impresión física sin abrir visores externos.
 * **Configurable por Operario:** Activación en un clic desde el diálogo de Preferencias de Usuario con fallback automático al visor tradicional si la impresora estuviera fuera de línea.
@@ -1563,6 +1655,7 @@ Para eliminar demoras en la línea de despacho de bultos:
 ### Gestor de Webhooks y Automatización de Eventos Salientes
 
 Permite integrar StockAgent con ERPs externos, canales de Discord/Slack o servidores de monitoreo:
+
 * **Eventos Soportados:**
   * `QUIEBRE_STOCK`: Disparado cuando un producto alcanza saldo crítico o se agota durante el despacho o arqueo.
   * `CIERRE_JORNADA`: Notifica la finalización del turno con el consolidado de pedidos, bultos y archivos de hoja de ruta generados.
@@ -1602,6 +1695,7 @@ El proyecto cuenta con una cobertura integral de pruebas unitarias y de integrac
 * **Total de pruebas:** `86` módulos en `tests/test_*.py` (`545 passed, 23 subtests passed, 0 failed` sobre la batería completa ejecutada con `pytest`).
 
 #### Suites Destacadas Recientes
+
 * `tests/test_fase4_reservations_multiloc_fefo.py`, `tests/test_etapa_a_ui_fefo_multiloc.py`, `tests/test_etapa_b_order_reservations.py`, `tests/test_etapa_c_despacho_api_and_mobile_contract.py`, `tests/test_ola_picking.py`: Cobertura integral de multi-ubicación (`picking`, `pulmon`, `pallet`, etc.), lotes y alertas FEFO, reservas de stock en carga de pedidos/olas de picking, consolidación automática al despachar, liberación sin doble devolución y contrato Flutter móvil (`warehouse_fefo.dart` / `api_warehouse_extension.dart` / `widgets/warehouse/`).
 * `tests/test_modular_refactoring.py`, `tests/test_ci_and_lockfile.py`, `tests/test_app_paths.py`, `tests/test_product_store.py`: Verificación de composición declarativa `DelegadoAtributo` en `ProductStore` / `LocationsLotsRepository`, re-exportación compatible en `pedidos_baja_ops` / `pedidos_baja`, balanceo sintáctico Dart/CI (`stockagent_mobile/lib` y `test`) y migraciones `PRAGMA user_version`.
 * `tests/test_responsive_cards.py`, `tests/test_rol_despachador.py`, `tests/test_pedido_eliminar_desarmar.py`: Cobertura completa de tarjetas responsivas (`src/ui/design/responsive.py`), control de muelle QR/manual para Rol Despachador y baja diferenciada (`Desarmar` lógico vs. `Eliminar` físico sin doble devolución de stock).
@@ -1615,6 +1709,7 @@ El proyecto cuenta con una cobertura integral de pruebas unitarias y de integrac
 * `tests/test_etiquetas_exactas.py`, `tests/test_reportes_service.py`, `tests/test_user_preferences.py`, `tests/test_env_config.py`, `tests/test_e2e_reparaciones.py`, `tests/test_nuevas_mejoras_operativas.py`: Rótulos exactos, servicio de reportes, preferencias UI, carga `.env`, compatibilidad de fachadas y mejoras operativas E2E.
 
 #### Módulos de Prueba Adicionales
+
 21. `tests/test_realtime_stock_and_cierre.py`:
     - Descuento en tiempo real en SQLite y sincronización instantánea con celdas de `Productos.xlsx`.
     - Restitución y regresión de stock al anular o desarmar pedidos mediante `_restituir_stock_pedido`.
@@ -1651,16 +1746,20 @@ El proyecto cuenta con una cobertura integral de pruebas unitarias y de integrac
     - Integración de preferencias de usuario con conmutación inteligente y fallback.
 
 #### Módulos de Prueba
+
 1. `tests/test_flet_gui.py`:
+
    - Conteo en tiempo real de pedidos descontados por tipo en el panel (PDF, Canjes, Mercado Libre, Total jornada).
    - Reseteo automático a 0 al registrar el Cierre de Jornada.
    - Permisos por rol, pantalla de login con soporte de username y email, paneles de administración, diálogo de "Mi Perfil", chat flotante y endpoints web.
 2. `tests/test_tray_icon.py`:
+
    - Inicialización, ciclo de vida y detención segura del hilo de System Tray.
    - Generación dinámica de badges de estado con PIL (online, iniciando, error).
    - Resolución de icono base con fallbacks inteligentes (`ultratech.png`, `favicon.png`, sintético).
    - Acciones de copiado de URL LAN al portapapeles y ejecución de callbacks.
 3. `tests/test_user_store.py`:
+
    - Jerarquía de roles e inviolabilidad del Master.
    - Persistencia de campos de perfil (`nombre` y `email`).
    - Validación de formato RFC de correo electrónico y unicidad insensible a mayúsculas/minúsculas.
@@ -1668,6 +1767,7 @@ El proyecto cuenta con una cobertura integral de pruebas unitarias y de integrac
    - Fallback de `nombre_identificador` hacia el nombre de usuario si no está configurado el nombre real.
    - Migración automática de bases de datos preexistentes sin pérdida de información ni alteración de registros.
 4. `tests/test_nuevas_funcionalidades.py`:
+
    - Cifrado DPAPI / Fernet de credenciales sensibles.
    - Bloqueo preventivo tras 5 intentos fallidos y reseteo administrativo de clave.
    - Generación de certificados SSL autofirmados con SAN multipropósito.
@@ -1678,6 +1778,7 @@ El proyecto cuenta con una cobertura integral de pruebas unitarias y de integrac
    - Hilo planificador de alertas diarias por correo electrónico.
    - Detección de inactividad de sesión (30 min) y enriquecimiento de menciones `#remito` en chat.
 5. `tests/test_nuevas_modificaciones.py`:
+
    - Opción `Canje` en logística disponible y persistente en SQLite.
    - Descuentos ágiles sin documento individual (acumulados para el cierre).
    - Rótulos y etiquetas compactas A4 para bultos con códigos de barra y QR.
@@ -1692,48 +1793,54 @@ El proyecto cuenta con una cobertura integral de pruebas unitarias y de integrac
 11. `tests/test_fast_path_and_parsers.py`: Verificación del mecanismo Fast-Path de `StockManager` (omisión garantizada de `openpyxl.load_workbook` cuando el catálogo ya reside en SQLite) y cierre seguro de descriptores de archivos en todos los parsers Excel.
 12. Parsers y Rutas (`test_remito_parser`, `test_mercado_libre_parser`, `test_mercado_full_parser`, `test_factory_parser`, `test_physical_stock_parser`, `test_restoration`, `test_app_paths`).
 13. `tests/test_historial_archivos.py`:
+
     - Detección y resolución de comprobantes originales cargados (PDF, Excel `.xlsx`/`.xls`, Word `.docx`/`.doc`).
     - Apertura y descarga directa mediante `interfaz.abrir_informe(ruta_especifica=...)` tanto en entorno desktop como web.
     - Modal de inspección exhaustiva con desglose de ítems descontados, estado de despacho y chips de formato.
 14. `tests/test_master_role_scope.py`:
+
     - Aislamiento estricto del Rol Master (SoD): panel lateral dedicado exclusivamente a IAM, Auditoría, Backups y SMTP.
     - Bloqueo preventivo en interfaz y chat para tareas de inventario, stock y remitos.
     - Exclusividad de la auditoría forense para Master (denegada al rol Administrador).
     - Preservación de la gestión compartida de usuarios (IAM) para roles Administrador.
 15. `tests/test_fase1_features.py`:
+
     - Telemetría de infraestructura en vivo para el rol Master (monitoreo de espacio en disco, carga de memoria RAM y salud del servidor).
     - Normalización Barcode Wedge y supresión de prefijos AIM para lectores industriales de códigos de barra.
     - Emisión de feedback acústico sin dependencias pesadas (tonos agudo y grave para confirmación y advertencia).
     - Archivado inteligente de comprobantes en subcarpetas cronológicas `data/historico/YYYY/MM/`.
     - Resolución transparente de comprobantes históricos desde el diálogo de Historial de Pedidos.
 16. `tests/test_fase2_features.py`:
+
     - Persistencia y validación segura de configuración de Telegram Bot en `data/config_telegram.json`.
     - Envío no bloqueante y síncrono mediante `urllib.request` con mock de respuestas y control de excepciones.
     - Activación condicional de disparadores proactivos (quiebre de inventario, bloqueo de cuenta por fuerza bruta y reporte de cierre).
     - Desencadenamiento automático de alertas de seguridad en `UserStore.authenticate_detailed` ante ataques de diccionario/fuerza bruta.
     - Sincronización atómica y masiva de catálogo SQLite hacia la planilla maestra `Productos.xlsx` con verificación de celdas.
 17. `tests/test_fase3_features.py`:
+
     - Conector oficial con la API REST de Mercado Libre (`src/integrations/mercado_libre_api.py` y `dlg_mercadolibre.py`).
     - Flujo OAuth 2.0: verificación de credenciales en `/users/me` y renovación desatendida mediante `/oauth/token`.
     - Consulta de órdenes pagadas recientes en `/orders/search` con filtrado por rango de fecha y estado.
     - Emparejamiento híbrido inteligente de productos: prioridad por SKU del vendedor y fallback a matching semántico de títulos.
     - Descuento atómico de existencias en SQLite, validación anticolisiones/duplicados y generación documental `.docx` en `data/pedidos_archivos/`.
 18. `tests/test_fase4_features.py`:
+
     - Módulo analítico de detección de consumo anómalo y radar de demanda (`src/anomaly_detector.py` y `dlg_anomalias.py`).
     - Algoritmo de media aritmética muestral (μ), desviación estándar (s) y cálculo de desvíos Z-score.
     - Detección de picos inusuales de demanda diaria (> μ + 2σ) con filtro de significancia para evitar falsos positivos.
     - Detección de comprobantes individuales masivos (≥ 50% de las existencias disponibles).
     - Proyección predictiva de velocidad de agotamiento (run-rate ≤ 3 días de cobertura).
     - Creación de notificaciones en `admin_notifications` y despacho automático de alertas a Telegram.
-
 19. `tests/test_fase5_features.py`:
+
     - Manifiesto PWA (`assets/manifest.json`): verificación de modo `standalone`, color de tema `#D32F2F`, iconografía y shortcuts directos.
     - Service Worker (`assets/sw.js`): estrategias Stale-While-Revalidate en estáticos, Network-First en páginas HTML y exclusión de WebSockets `/ws`.
     - Contingencia offline (`assets/offline.html`): pantalla amigable de pérdida de señal y reconexión automática por evento de red.
     - Búfer de escaneo offline (`assets/js/scanner.js`): cola `stockagent_offline_scan_queue` en `localStorage`, indicador visual ámbar y vaciado automático al recuperar conexión.
     - Banner de conectividad en `assets/index.html` y rutas PWA dedicadas en `src/flet_gui.py` con cabecera `Service-Worker-Allowed: /`.
-
 20. `tests/test_fase6_features.py`:
+
     - Matriz de rotación ABC (`src/warehouse_slotting.py`): clasificación de Pareto (75% A, 15% B, 10% C) según frecuencia de picks.
     - Mapa térmico de depósito (`dlg_heatmap.py`): cuadrícula térmica 2D sobre 48 slots (Racks A-D, Módulos 1-4, Niveles 1-3) con gradientes cromáticos (muy caliente, caliente, templado, frío).
     - Detección de Golden Zone (Nivel 2 ergonómico a altura de cintura/pecho).
@@ -1741,11 +1848,12 @@ El proyecto cuenta con una cobertura integral de pruebas unitarias y de integrac
     - Generador de recomendaciones inteligentes y reubicación persistente atómica en SQLite (`ProductStore.actualizar_ubicacion`).
 
 #### Ejecución de las Pruebas
+
 Para ejecutar la suite completa en cualquier momento desde PowerShell:
+
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/ -q --tb=short
 ```
-
 
 ---
 
@@ -1814,6 +1922,7 @@ Para generar el instalador final de Android sin interactuar con comandos complej
    * **Distribución:** Copia el instalador a `stockagent_mobile\dist_movil\StockAgent.apk` y abre la carpeta automáticamente en el Explorador de Windows.
 
 #### Instalación en el Teléfono Android:
+
 1. Envía el archivo `StockAgent.apk` al celular (mediante cable USB, WhatsApp, Telegram o red compartida).
 2. Toca el archivo en el teléfono y selecciona **Instalar** (habilita "Permitir desde esta fuente" si es la primera vez).
 3. Abre la app, escribe la IP de la PC servidor, presiona **"Probar Conexión"** y luego **"Conectar a StockAgent"**.
@@ -1845,6 +1954,7 @@ sequenceDiagram
 ```
 
 #### ¿Cómo Funciona el Ecosistema OTA?
+
 1. **Control de Versiones en `pubspec.yaml`:**
    * La versión de la app móvil se define con la nomenclatura estándar `version: 1.0.1+2`, donde `1.0.1` es el nombre visible (`versionName`) y `2` es el número entero incremental (`versionCode`).
 2. **Distribución Automática y Firma `SHA-256` desde el Servidor (`src/server_app/static_routes.py`):**
@@ -1884,6 +1994,7 @@ Todo el sistema StockAgent está construido con una **arquitectura 100% responsi
 Dadas las restricciones del ecosistema de Apple para la instalación de archivos independientes:
 
 #### Método Directo (PWA - Sin requerir Mac ni licencias de desarrollador):
+
 1. Conecta el iPhone a la misma red Wi-Fi de la PC.
 2. Abre **Safari** y escribe la URL de la PC: `https://192.168.X.X:8550` (o `http://192.168.X.X:8550` si iniciaste el servidor con `--http` en LAN privada).
 3. Toca el botón central **Compartir** (icono de rectángulo con flecha hacia arriba).
@@ -1891,7 +2002,9 @@ Dadas las restricciones del ecosistema de Apple para la instalación de archivos
 5. La app se abrirá a pantalla completa con su icono oficial, comportándose como una aplicación nativa y con acceso a la cámara para escaneos.
 
 #### Método Compilado (.IPA vía Mac):
+
 Si cuentas con una computadora Mac con Xcode:
+
 1. Abre la carpeta `stockagent_mobile/` en la Mac.
 2. Ejecuta `flutter build ipa`.
 3. Instala el binario en los iPhones de la empresa mediante Xcode o distribúyelo a través de **Apple TestFlight**.

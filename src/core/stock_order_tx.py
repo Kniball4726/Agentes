@@ -31,7 +31,44 @@ def _validar_datos_basicos_pedido(
         raise ValueError("Tipo de archivo inválido (debe ser pdf, excel o docx).")
 
 
-def _compensar_descuento_stock(stock_mgr: Any, descuentos: list[Any], *, contexto: str) -> None:
+def _registrar_fallo_compensacion_en_cola(
+    order_store: Any,
+    *,
+    tx_id: str = "",
+    tipo_operacion: str,
+    nota_pedido: str,
+    items: dict[str, int],
+    error_detalle: str,
+    usuario: str = "Sistema",
+) -> None:
+    """Persiste una compensación fallida en la cola duradera si `order_store` lo soporta."""
+    if order_store is None or isinstance(order_store, NonCallableMock):
+        return
+    fn = getattr(order_store, "registrar_compensacion_pendiente", None)
+    if not callable(fn):
+        return
+    try:
+        fn(
+            tx_id=tx_id,
+            tipo_operacion=tipo_operacion,
+            nota_pedido=nota_pedido,
+            items=items,
+            error_detalle=error_detalle,
+            usuario=usuario,
+        )
+    except Exception as err_cola:
+        logger.error("No se pudo persistir compensación pendiente para '%s': %s", nota_pedido, err_cola)
+
+
+def _compensar_descuento_stock(
+    stock_mgr: Any,
+    descuentos: list[Any],
+    *,
+    contexto: str,
+    order_store: Any = None,
+    tx_id: str = "",
+    usuario: str = "Sistema",
+) -> None:
     """Devuelve al inventario las unidades descontadas cuando falla el registro de pedido."""
     devoluciones: dict[str, int] = {}
     for item in descuentos or []:
@@ -46,6 +83,15 @@ def _compensar_descuento_stock(stock_mgr: Any, descuentos: list[Any], *, context
         logger.warning("Rollback compensatorio de stock ejecutado (%s): %s", contexto, devoluciones)
     except Exception as err_comp:
         logger.error("Error durante compensación de stock (%s): %s", contexto, err_comp)
+        _registrar_fallo_compensacion_en_cola(
+            order_store,
+            tx_id=tx_id,
+            tipo_operacion="REINGRESO_STOCK",
+            nota_pedido=contexto,
+            items=devoluciones,
+            error_detalle=str(err_comp),
+            usuario=usuario,
+        )
 
 
 def ejecutar_descuento_y_registro_atomico(
@@ -145,7 +191,14 @@ def ejecutar_descuento_y_registro_atomico(
         return True, stock_mgr, reporte, pedido_creado
     except Exception:
         if descontado and stock_mgr is not None:
-            _compensar_descuento_stock(stock_mgr, descuentos_aplicados, contexto=remito)
+            _compensar_descuento_stock(
+                stock_mgr,
+                descuentos_aplicados,
+                contexto=remito,
+                order_store=order_store,
+                tx_id=tx_id,
+                usuario=armador_nom,
+            )
         if tx_registrada:
             liberar_fn = getattr(order_store, "liberar_transaccion_idempotente", None)
             if callable(liberar_fn):
@@ -161,6 +214,9 @@ def ejecutar_baja_pedido_con_restitucion(
     restituir_fn: Callable[[], dict[str, int]],
     persistir_baja_fn: Callable[[int], tuple[str, str]],
     revertir_restitucion_fn: Callable[[dict[str, int]], None],
+    order_store: Any = None,
+    nota_pedido: str = "",
+    usuario: str = "Sistema",
 ) -> tuple[int, str, str]:
     """Restituye stock y ejecuta baja lógica/física compensando el reingreso si falla la baja."""
     devoluciones = restituir_fn() or {}
@@ -175,6 +231,14 @@ def ejecutar_baja_pedido_con_restitucion(
                 logger.warning("Rollback compensatorio de restitución ejecutado: %s", devoluciones)
             except Exception as err_rev:
                 logger.error("Error al revertir restitución tras fallo en baja de pedido: %s", err_rev)
+                _registrar_fallo_compensacion_en_cola(
+                    order_store,
+                    tipo_operacion="REVERTIR_RESTITUCION",
+                    nota_pedido=nota_pedido,
+                    items={str(k): int(v) for k, v in devoluciones.items() if int(v) > 0},
+                    error_detalle=str(err_rev),
+                    usuario=usuario,
+                )
         raise
 
 
@@ -352,6 +416,7 @@ def ejecutar_reserva_y_registro_atomico(
             items=items_pedido,
             archivo_hash=hash_comprobante,
             items_sin_coincidencia=sin_coincidencia_doc,
+            estado_ciclo="reservado",
         )
         return True, stock_mgr, reporte, pedido_creado, res_reserva
     except Exception:
@@ -412,6 +477,9 @@ def consolidar_reserva_pedido_si_existe(
     nota_pedido: str,
     usuario: str = "sistema",
     detalle: str = "",
+    *,
+    order_store: Any = None,
+    pedido_id: int | None = None,
 ) -> dict[str, Any] | None:
     """Consolida y descuenta stock físico/FEFO si el pedido tenía reserva activa sin descontar."""
     nota = str(nota_pedido or "").strip()
@@ -422,10 +490,22 @@ def consolidar_reserva_pedido_si_existe(
     )
     if not reservas:
         return None
-    return product_store.consolidar_reserva(
+    res = product_store.consolidar_reserva(
         referencia_id=nota,
         referencia_tipo="pedido",
         descontar_stock=True,
         usuario=usuario,
         detalle=detalle or f"Consolidación despacho pedido #{nota}",
     )
+    if order_store is not None and not isinstance(order_store, NonCallableMock):
+        consolidar_fn = getattr(order_store, "consolidar_estado_pedido_reservado", None)
+        pid = pedido_id
+        if pid is None and callable(getattr(order_store, "buscar_pedido_por_nota", None)):
+            ped_found = order_store.buscar_pedido_por_nota(nota)
+            pid = getattr(ped_found, "id", None) if ped_found is not None else None
+        if pid is not None and callable(consolidar_fn):
+            try:
+                consolidar_fn(pid, usuario=usuario, motivo=detalle or f"Reserva consolidada pedido #{nota}")
+            except Exception as exc_est:
+                logger.debug("Pedido #%s ya no estaba en estado 'reservado' al consolidar: %s", nota, exc_est)
+    return res

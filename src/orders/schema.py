@@ -7,7 +7,7 @@ import sqlite3
 
 from ..core.sqlite_migrations import MigrationStep, aplicar_migraciones_sqlite
 
-ORDERS_SCHEMA_VERSION = 4
+ORDERS_SCHEMA_VERSION = 8
 
 _COLUMNAS_PEDIDO_COMPLETO = (
     "id, nota_pedido, numero_pedido, cliente, bultos, logistica, armador, "
@@ -354,11 +354,208 @@ def _crear_indices_optimizados_v4(connection: sqlite3.Connection) -> None:
         connection.execute(ddl)
 
 
+def _crear_tabla_analitica_chatbot_v5(connection: sqlite3.Connection) -> None:
+    """Crea tabla e índices idempotentes para la analítica conversacional del chatbot."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS chat_bot_eventos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario TEXT NOT NULL DEFAULT '',
+            rol TEXT NOT NULL,
+            intencion TEXT NOT NULL,
+            confianza REAL NOT NULL DEFAULT 0.0,
+            resultado TEXT NOT NULL,
+            turnos INTEGER NOT NULL DEFAULT 1,
+            latencia_ms INTEGER NOT NULL DEFAULT 0,
+            feedback TEXT NOT NULL DEFAULT '' CHECK (feedback IN ('', 'util', 'no_util')),
+            consulta_muestra TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    for ddl in (
+        "CREATE INDEX IF NOT EXISTS idx_chat_bot_eventos_created ON chat_bot_eventos(created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_chat_bot_eventos_rol_resultado ON chat_bot_eventos(rol, resultado)",
+        "CREATE INDEX IF NOT EXISTS idx_chat_bot_eventos_intencion ON chat_bot_eventos(intencion, resultado)",
+    ):
+        connection.execute(ddl)
+
+
+def _crear_esquema_oms_v6(connection: sqlite3.Connection) -> None:
+    """Agrega columna `estado_ciclo`, tabla `pedido_eventos`, `tx_compensaciones_pendientes` e índices SLA."""
+    cols_pedidos = {r["name"] for r in connection.execute("PRAGMA table_info(pedidos)").fetchall()}
+    if "estado_ciclo" not in cols_pedidos:
+        connection.execute("ALTER TABLE pedidos ADD COLUMN estado_ciclo TEXT NOT NULL DEFAULT ''")
+    connection.execute(
+        """
+        UPDATE pedidos
+        SET estado_ciclo = CASE
+            WHEN LOWER(COALESCE(estado, '')) = 'anulado' THEN 'anulado'
+            ELSE LOWER(COALESCE(NULLIF(estado_despacho, ''), 'armado'))
+        END
+        WHERE COALESCE(estado_ciclo, '') = ''
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pedido_eventos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+            nota_pedido TEXT NOT NULL DEFAULT '',
+            tipo_evento TEXT NOT NULL,
+            estado_anterior TEXT NOT NULL DEFAULT '',
+            estado_nuevo TEXT NOT NULL,
+            usuario TEXT NOT NULL DEFAULT 'Sistema',
+            rol TEXT NOT NULL DEFAULT '',
+            motivo TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS tx_compensaciones_pendientes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tx_id TEXT NOT NULL DEFAULT '',
+            tipo_operacion TEXT NOT NULL,
+            nota_pedido TEXT NOT NULL DEFAULT '',
+            items_json TEXT NOT NULL DEFAULT '{}',
+            error_detalle TEXT NOT NULL DEFAULT '',
+            usuario TEXT NOT NULL DEFAULT 'Sistema',
+            estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'resuelta')),
+            resuelto_por TEXT NOT NULL DEFAULT '',
+            nota_resolucion TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            resolved_at TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    for ddl in (
+        "CREATE INDEX IF NOT EXISTS idx_pedido_eventos_pedido ON pedido_eventos(pedido_id, id ASC)",
+        "CREATE INDEX IF NOT EXISTS idx_pedidos_sla_estancados ON pedidos(estado_ciclo, created_at ASC)",
+        "CREATE INDEX IF NOT EXISTS idx_tx_compensaciones_estado ON tx_compensaciones_pendientes(estado, id DESC)",
+    ):
+        connection.execute(ddl)
+
+
+def _crear_esquema_split_backorders_v7(connection: sqlite3.Connection) -> None:
+    """Agrega trazabilidad por línea en `pedido_items`, envíos parciales (`pedido_envios`) y `pedido_backorders`."""
+    cols_items = {r["name"] for r in connection.execute("PRAGMA table_info(pedido_items)").fetchall()}
+    for col, ddl_def in (
+        ("cantidad_solicitada", "INTEGER NOT NULL DEFAULT 0"),
+        ("cantidad_asignada", "INTEGER NOT NULL DEFAULT 0"),
+        ("cantidad_despachada", "INTEGER NOT NULL DEFAULT 0"),
+        ("cantidad_cancelada", "INTEGER NOT NULL DEFAULT 0"),
+        ("estado_linea", "TEXT NOT NULL DEFAULT 'pendiente'"),
+    ):
+        if col not in cols_items:
+            connection.execute(f"ALTER TABLE pedido_items ADD COLUMN {col} {ddl_def}")
+
+    connection.execute(
+        """
+        UPDATE pedido_items
+        SET cantidad_solicitada = cantidad
+        WHERE cantidad_solicitada = 0 AND cantidad > 0
+        """
+    )
+
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pedido_envios (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+            numero_envio INTEGER NOT NULL DEFAULT 1,
+            logistica TEXT NOT NULL DEFAULT '',
+            numero_guia TEXT NOT NULL DEFAULT '',
+            bultos INTEGER NOT NULL DEFAULT 1 CHECK (bultos >= 1),
+            estado_envio TEXT NOT NULL DEFAULT 'pendiente' CHECK (
+                estado_envio IN ('pendiente', 'armado', 'despachado', 'entregado', 'cancelado')
+            ),
+            despachado_at TEXT NOT NULL DEFAULT '',
+            despachado_por TEXT NOT NULL DEFAULT '',
+            entregado_at TEXT NOT NULL DEFAULT '',
+            entregado_por TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pedido_envio_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            envio_id INTEGER NOT NULL REFERENCES pedido_envios(id) ON DELETE CASCADE,
+            pedido_item_id INTEGER NOT NULL REFERENCES pedido_items(id) ON DELETE CASCADE,
+            codigo TEXT NOT NULL,
+            cantidad INTEGER NOT NULL CHECK (cantidad >= 1)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pedido_backorders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+            pedido_item_id INTEGER NOT NULL REFERENCES pedido_items(id) ON DELETE CASCADE,
+            nota_pedido TEXT NOT NULL DEFAULT '',
+            cliente TEXT NOT NULL DEFAULT '',
+            product_code TEXT NOT NULL,
+            descripcion TEXT NOT NULL DEFAULT '',
+            cantidad_pendiente INTEGER NOT NULL CHECK (cantidad_pendiente >= 0),
+            cantidad_asignada INTEGER NOT NULL DEFAULT 0 CHECK (cantidad_asignada >= 0),
+            prioridad TEXT NOT NULL DEFAULT 'normal' CHECK (prioridad IN ('normal', 'alta', 'urgente')),
+            estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (
+                estado IN ('pendiente', 'parcialmente_asignado', 'asignado', 'cumplido', 'cancelado')
+            ),
+            eta_estimada TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    for ddl in (
+        "CREATE INDEX IF NOT EXISTS idx_pedido_envios_pedido ON pedido_envios(pedido_id, numero_envio ASC)",
+        "CREATE INDEX IF NOT EXISTS idx_pedido_envio_items_envio ON pedido_envio_items(envio_id)",
+        "CREATE INDEX IF NOT EXISTS idx_pedido_backorders_fifo ON pedido_backorders(product_code, estado, created_at ASC, id ASC)",
+        "CREATE INDEX IF NOT EXISTS idx_pedido_backorders_pedido ON pedido_backorders(pedido_id, estado)",
+    ):
+        connection.execute(ddl)
+
+
+def _crear_esquema_rma_v8(connection: sqlite3.Connection) -> None:
+    """Agrega tabla e índice de inspecciones RMA por línea (vendible vs. cuarentena/merma)."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pedido_devoluciones_rma (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+            pedido_item_id INTEGER NOT NULL REFERENCES pedido_items(id) ON DELETE CASCADE,
+            nota_pedido TEXT NOT NULL DEFAULT '',
+            product_code TEXT NOT NULL,
+            descripcion TEXT NOT NULL DEFAULT '',
+            cantidad_vendible INTEGER NOT NULL DEFAULT 0 CHECK (cantidad_vendible >= 0),
+            cantidad_cuarentena INTEGER NOT NULL DEFAULT 0 CHECK (cantidad_cuarentena >= 0),
+            cantidad_merma INTEGER NOT NULL DEFAULT 0 CHECK (cantidad_merma >= 0),
+            motivo TEXT NOT NULL DEFAULT '',
+            ubicacion_cuarentena TEXT NOT NULL DEFAULT 'CUARENTENA',
+            usuario TEXT NOT NULL DEFAULT 'administrador',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_pedido_devoluciones_rma_pedido ON pedido_devoluciones_rma(pedido_id, id ASC)"
+    )
+
+
 _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "Tablas e índices base de pedidos, clientes, cierres y planes", _crear_tablas_base_pedidos),
     MigrationStep(2, "Columnas incrementales y CHECK docx de pedidos", _migrar_esquemas_y_columnas_pedidos),
     MigrationStep(3, "Índices extendidos, bloqueos, idempotencia y bultos QR", _crear_tablas_concurrencia_y_bultos),
     MigrationStep(4, "Índices compuestos y parciales para despacho, auditoría y cierres", _crear_indices_optimizados_v4),
+    MigrationStep(5, "Tabla e índices de analítica conversacional del chatbot", _crear_tabla_analitica_chatbot_v5),
+    MigrationStep(6, "Máquina de estados OMS, eventos atómicos por pedido y cola de compensaciones", _crear_esquema_oms_v6),
+    MigrationStep(7, "Trazabilidad por línea, envíos parciales (split shipments) y cola de backorders FIFO", _crear_esquema_split_backorders_v7),
+    MigrationStep(8, "Inspección de devoluciones RMA por línea (vendible vs. cuarentena/merma)", _crear_esquema_rma_v8),
 )
 
 

@@ -9,6 +9,7 @@ import flet as ft
 
 from ..design import es_viewport_estrecho, grilla_tarjetas_responsiva
 from ..theme import ROJO
+from .analytics_chatbot_card import construir_bloque_analitica_chatbot
 from .analytics_rotacion import mostrar_estadisticas
 from .analytics_widgets import (
     exportar_dashboard_excel as _exportar_dashboard_excel,
@@ -143,8 +144,9 @@ def mostrar_dashboard_metricas(interfaz: Any, _e: ft.Event | None = None) -> Non
         m = interfaz.order_store.obtener_metricas_dashboard(fecha_desde=f_d, fecha_hasta=f_h)
         metricas_actuales[0] = m
         kpis, seccion_tablas, bloque_dias = _construir_filas_metricas_dashboard(interfaz, m)
+        bloque_chatbot = construir_bloque_analitica_chatbot(interfaz, dias=30)
         contenedor_cuerpo.controls.clear()
-        contenedor_cuerpo.controls.extend([kpis, seccion_tablas, bloque_dias])
+        contenedor_cuerpo.controls.extend([kpis, seccion_tablas, bloque_dias, bloque_chatbot])
         interfaz.page.update()
 
     def on_exportar(_ev: ft.Event) -> None:

@@ -12,6 +12,7 @@ from .auditoria_export_actions import (
     construir_barra_filtros_auditoria,
     construir_botones_exportacion_auditoria,
 )
+from .compensaciones_actions import mostrar_compensaciones_pendientes
 
 
 def _resolver_stock_manager(interfaz: Any = None):
@@ -117,7 +118,11 @@ def mostrar_registro_auditoria(interfaz: Any, _e: ft.Event | None = None) -> Non
             width=740,
             content=ft.Column([fila_filtros, ft.Divider(height=6), lista_eventos], tight=True, spacing=8),
         ),
-        actions=[*botones_export, interfaz.boton_dialogo("Cerrar", lambda _ev: interfaz.page.pop_dialog())],
+        actions=[
+            ft.TextButton("Compensaciones", icon=ft.Icons.SYNC_PROBLEM, on_click=lambda _ev: mostrar_compensaciones_pendientes(interfaz)),
+            *botones_export,
+            interfaz.boton_dialogo("Cerrar", lambda _ev: interfaz.page.pop_dialog()),
+        ],
     )
     interfaz.page.show_dialog(dialogo)
 
@@ -251,6 +256,7 @@ def mostrar_notificaciones_admin(interfaz: Any, _evento: ft.Event | None = None)
             ),
         ),
         actions=[
+            ft.TextButton("Compensaciones", icon=ft.Icons.SYNC_PROBLEM, on_click=lambda _e: mostrar_compensaciones_pendientes(interfaz)),
             ft.TextButton("Marcar todas como leídas", icon=ft.Icons.DONE_ALL, on_click=marcar_todas_leidas),
             interfaz.boton_dialogo("Cerrar", lambda _e: (interfaz.page.pop_dialog(), interfaz.actualizar_estado())),
         ],

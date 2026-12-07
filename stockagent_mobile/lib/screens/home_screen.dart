@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../services/storage_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/oms_alerts_sheet.dart';
 import '../widgets/update_dialog.dart';
 import 'config_screen.dart';
 import 'login_screen.dart';
@@ -323,6 +324,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         actions: [
+          if (_currentUser.canOpenOmsAlerts)
+            IconButton(
+              tooltip: 'Alertas OMS (Estancados y Backorders)',
+              icon: const Icon(Icons.hourglass_top_rounded),
+              onPressed: () => OmsAlertsSheet.show(
+                context,
+                apiService: _apiService,
+                currentUser: _currentUser,
+              ),
+            ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             onSelected: (val) {

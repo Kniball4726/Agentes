@@ -12,9 +12,10 @@ import threading
 from datetime import date, datetime
 from pathlib import Path
 
+from .core.environment import get_data_dir
 from .integrations.email_sender import enviar_via_smtp, guardar_config_email, obtener_config_email
-from .orders import OrderStore
-from .paths import application_root
+from .orders import DEFAULT_SLA_BACKORDERS_HORAS, DEFAULT_SLA_ESTANCADOS_HORAS, OrderStore
+from .paths import application_root  # noqa: F401 - compatibilidad retrocompatible con patches
 from .products import ProductStore
 
 logger = logging.getLogger("stockagent.alertas")
@@ -23,16 +24,38 @@ logger = logging.getLogger("stockagent.alertas")
 def construir_resumen(
     ruta_productos_db: Path | None = None,
     ruta_pedidos_db: Path | None = None,
+    horas_sla_estancados: int | None = None,
+    horas_sla_backorders: int | None = None,
 ) -> tuple[str, str, int]:
-    """Arma (asunto, cuerpo, cantidad_de_alertas) con el estado actual del depósito."""
-    raiz = application_root() / "data"
+    """Arma (asunto, cuerpo, cantidad_de_alertas) usando el ambiente activo (Prod o QA) y SLA de estancados/backorders."""
+    raiz = get_data_dir()
     productos = ProductStore(ruta_productos_db or raiz / "productos.sqlite3")
     pedidos = OrderStore(ruta_pedidos_db or raiz / "pedidos.sqlite3")
+
+    cfg_alertas: dict[str, object] = {}
+    if horas_sla_estancados is None or horas_sla_backorders is None:
+        try:
+            cfg_alertas = obtener_config_email().get("alertas", {})
+        except Exception:
+            cfg_alertas = {}
+
+    horas_sla = (
+        max(1, int(horas_sla_estancados))
+        if horas_sla_estancados is not None
+        else int(cfg_alertas.get("horas_sla_estancados", DEFAULT_SLA_ESTANCADOS_HORAS))
+    )
+    horas_bo = (
+        max(1, int(horas_sla_backorders))
+        if horas_sla_backorders is not None
+        else int(cfg_alertas.get("horas_sla_backorders", DEFAULT_SLA_BACKORDERS_HORAS))
+    )
 
     hoy = date.today().isoformat()
     criticos = productos.get_replenishment_analysis(only_critical=True)
     metricas_hoy = pedidos.obtener_metricas_dashboard(hoy, hoy)
     pendientes_cierre = len(pedidos.listar_pedidos_pendientes_cierre())
+    estancados = pedidos.listar_pedidos_estancados(horas_sla=horas_sla, limit=25)
+    backorders_demorados = pedidos.listar_backorders_demorados(horas_sla=horas_bo, limit=25)
     despacho = metricas_hoy["estados_despacho"]
 
     agotados = [r for r in criticos if r["estado_inventario"] == "AGOTADO"]
@@ -47,8 +70,38 @@ def construir_resumen(
         f"• Armados: {despacho['armado']} | Despachados: {despacho['despachado']} | "
         f"Entregados: {despacho['entregado']}",
         "",
-        f"STOCK CRÍTICO ({len(criticos)} producto(s))",
+        f"PEDIDOS ESTANCADOS (> {horas_sla}h sin despachar): {len(estancados)}",
     ]
+    if not estancados:
+        lineas.append(f"• Sin pedidos demorados por encima del umbral SLA ({horas_sla}h).")
+    else:
+        for est in estancados[:15]:
+            lineas.append(
+                f"• [#{est['nota_pedido']}] {est['cliente']} ({est['estado_ciclo'].upper()}) "
+                f"→ {est['horas_espera']}h esperando despacho"
+            )
+        if len(estancados) > 15:
+            lineas.append(f"  ... y {len(estancados) - 15} pedido(s) estancado(s) más.")
+
+    lineas.extend([
+        "",
+        f"BACKORDERS DEMORADOS (> {horas_bo}h esperando stock): {len(backorders_demorados)}",
+    ])
+    if not backorders_demorados:
+        lineas.append(f"• Sin backorders pendientes por encima del umbral SLA ({horas_bo}h).")
+    else:
+        for bo in backorders_demorados[:15]:
+            lineas.append(
+                f"• [#{bo['nota_pedido']}] {bo['cliente']} · {bo['product_code']} x{bo['cantidad_pendiente']} "
+                f"({bo['prioridad'].upper()}, {bo['horas_espera']}h)"
+            )
+        if len(backorders_demorados) > 15:
+            lineas.append(f"  ... y {len(backorders_demorados) - 15} backorder(s) más.")
+
+    lineas.extend([
+        "",
+        f"STOCK CRÍTICO ({len(criticos)} producto(s))",
+    ])
     if not criticos:
         lineas.append("• Sin productos en quiebre ni bajo el mínimo de seguridad.")
     for titulo, grupo in (("AGOTADOS", agotados), ("QUIEBRE INMINENTE", inminentes)):
@@ -63,12 +116,13 @@ def construir_resumen(
         if len(grupo) > 25:
             lineas.append(f"  ... y {len(grupo) - 25} más.")
     lineas += ["", "Mensaje generado automáticamente por StockAgent."]
+    total_alertas = len(criticos) + len(estancados) + len(backorders_demorados)
     asunto = (
-        f"[StockAgent] {len(criticos)} alerta(s) de stock - {datetime.now().strftime('%d/%m/%Y')}"
-        if criticos
+        f"[StockAgent] {total_alertas} alerta(s) ({len(criticos)} stock, {len(estancados)} estancados >{horas_sla}h, {len(backorders_demorados)} backorders >{horas_bo}h) - {datetime.now().strftime('%d/%m/%Y')}"
+        if total_alertas
         else f"[StockAgent] Resumen diario sin alertas - {datetime.now().strftime('%d/%m/%Y')}"
     )
-    return asunto, "\n".join(lineas), len(criticos)
+    return asunto, "\n".join(lineas), total_alertas
 
 
 def enviar_resumen_ahora(destinatarios: list[str] | None = None) -> tuple[bool, str]:

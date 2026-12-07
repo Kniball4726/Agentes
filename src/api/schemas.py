@@ -123,6 +123,7 @@ class PedidoDetalleResponse(BaseModel):
     canal: Optional[str] = ""
     cierre_id: Optional[int] = None
     cierre_mercado_id: Optional[int] = None
+    estado_ciclo: Optional[str] = ""
     items: List[ItemPedidoResponse] = []
 
 
@@ -156,6 +157,156 @@ class EscanearLoteResponse(BaseModel):
 class ListarPedidosResponse(BaseModel):
     total: int
     pedidos: List[PedidoDetalleResponse]
+
+
+class EventoPedidoResponse(BaseModel):
+    id: int
+    pedido_id: int
+    nota_pedido: str
+    tipo_evento: str
+    estado_anterior: str
+    estado_nuevo: str
+    usuario: str
+    rol: str = ""
+    motivo: str = ""
+    created_at: str
+
+
+class EventosPedidoResponse(BaseModel):
+    pedido_id: int
+    total: int
+    eventos: List[EventoPedidoResponse]
+
+
+class PedidoEstancadoResponse(BaseModel):
+    id: int
+    nota_pedido: str
+    numero_pedido: str = ""
+    cliente: str
+    bultos: int
+    logistica: str = ""
+    armador: str = ""
+    estado_ciclo: str
+    created_at: str
+    horas_espera: float
+
+
+class PedidosEstancadosResponse(BaseModel):
+    horas_sla: int
+    total: int
+    pedidos: List[PedidoEstancadoResponse]
+
+
+class DevolucionPedidoRequest(BaseModel):
+    motivo: str = Field(..., min_length=3, max_length=300, description="Motivo obligatorio de devolución RMA")
+
+
+class CompensacionPendienteResponse(BaseModel):
+    id: int
+    tx_id: str = ""
+    tipo_operacion: str
+    nota_pedido: str
+    items: dict[str, int] = {}
+    error_detalle: str = ""
+    usuario: str
+    estado: str
+    resuelto_por: str = ""
+    nota_resolucion: str = ""
+    created_at: str
+    resolved_at: str = ""
+
+
+class CompensacionesPendientesResponse(BaseModel):
+    total: int
+    compensaciones: List[CompensacionPendienteResponse]
+
+
+class EnvioParcialItemRequest(BaseModel):
+    pedido_item_id: int = Field(..., ge=1)
+    cantidad: int = Field(..., ge=1)
+
+
+class CrearEnvioParcialRequest(BaseModel):
+    items: List[EnvioParcialItemRequest] = Field(..., min_length=1)
+    bultos: int = Field(1, ge=1)
+    logistica: str = ""
+    numero_guia: str = ""
+
+
+class EnvioParcialItemResponse(BaseModel):
+    id: int
+    pedido_item_id: int
+    codigo: str
+    cantidad: int
+
+
+class EnvioParcialResponse(BaseModel):
+    id: int
+    pedido_id: int
+    numero_envio: int
+    logistica: str = ""
+    numero_guia: str = ""
+    bultos: int
+    estado_envio: str
+    despachado_at: str = ""
+    despachado_por: str = ""
+    entregado_at: str = ""
+    entregado_por: str = ""
+    created_at: str = ""
+    items: List[EnvioParcialItemResponse] = []
+    pedido_estado_ciclo: Optional[str] = None
+
+
+class EnviosPedidoResponse(BaseModel):
+    pedido_id: int
+    total: int
+    envios: List[EnvioParcialResponse]
+
+
+class AvanzarEstadoEnvioRequest(BaseModel):
+    nuevo_estado: str = Field(..., min_length=3, max_length=30)
+
+
+class CancelarLineaPedidoRequest(BaseModel):
+    cantidad: int = Field(..., ge=1)
+    motivo: str = Field(..., min_length=3, max_length=300)
+
+
+class CancelarLineaPedidoResponse(BaseModel):
+    pedido_id: int
+    pedido_item_id: int
+    codigo: str
+    cantidad_cancelada: int
+    backorder_reducido: int = 0
+    stock_restituido: int = 0
+    pedido_estado_ciclo: str
+
+
+class BackorderResponse(BaseModel):
+    id: int
+    pedido_id: int
+    pedido_item_id: int
+    nota_pedido: str
+    cliente: str
+    product_code: str
+    descripcion: str = ""
+    cantidad_pendiente: int
+    cantidad_asignada: int
+    prioridad: str
+    estado: str
+    eta_estimada: str = ""
+    created_at: str = ""
+    updated_at: str = ""
+
+
+class BackordersResponse(BaseModel):
+    total: int
+    backorders: List[BackorderResponse]
+
+
+class AsignarFifoBackordersRequest(BaseModel):
+    product_code: str = Field(..., min_length=1, max_length=80)
+    cantidad: int = Field(..., ge=1)
 
 
 # ==========================================
@@ -243,3 +394,49 @@ class ConsumirLotesFefoRequest(BaseModel):
     incluir_vencidos: bool = False
     descontar_stock_producto: bool = False
     detalle: str = Field("", max_length=120)
+
+
+class RmaLineaInspeccionRequest(BaseModel):
+    pedido_item_id: int = Field(..., ge=1)
+    cantidad_vendible: int = Field(0, ge=0)
+    cantidad_cuarentena: int = Field(0, ge=0)
+    cantidad_merma: int = Field(0, ge=0)
+
+
+class RegistrarInspeccionRmaRequest(BaseModel):
+    motivo: str = Field(..., min_length=3, max_length=300)
+    ubicacion_cuarentena: str = Field("CUARENTENA", max_length=80)
+    items: List[RmaLineaInspeccionRequest] = Field(..., min_length=1)
+
+
+class RmaInspeccionRegistroResponse(BaseModel):
+    id: int
+    pedido_id: int
+    pedido_item_id: int
+    nota_pedido: str
+    product_code: str
+    descripcion: str
+    cantidad_vendible: int
+    cantidad_cuarentena: int
+    cantidad_merma: int
+    motivo: str
+    ubicacion_cuarentena: str
+    usuario: str
+    created_at: str
+
+
+class RegistrarInspeccionRmaResponse(BaseModel):
+    pedido_id: int
+    nota_pedido: str
+    estado_ciclo: str
+    total_vendible: int
+    total_cuarentena: int
+    total_merma: int
+    cuarentena_ubicacion_actualizada: int
+    registros: List[RmaInspeccionRegistroResponse] = Field(default_factory=list)
+
+
+class ListarInspeccionesRmaResponse(BaseModel):
+    pedido_id: int
+    total: int
+    registros: List[RmaInspeccionRegistroResponse] = Field(default_factory=list)

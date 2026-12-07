@@ -19,6 +19,7 @@ from .pedidos_crear_componentes import (
 from .pedidos_crear_modales import (
     _mostrar_alerta_preventiva_quiebre,
     _resolver_sm_cls,
+    ejecutar_armado_parcial_y_backorder_pedido,
     ejecutar_descuento_y_registro_pedido,
     ejecutar_reserva_y_registro_pedido,
 )
@@ -194,25 +195,12 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
         tipo_archivo = "pdf" if archivo_path.suffix.lower() == ".pdf" else "excel"
         cache_simulacion: dict[str, Any] = {}
 
-        def ejecutar_operacion_pedido() -> None:
-            fn = (
-                ejecutar_reserva_y_registro_pedido
-                if solo_reservar
-                else ejecutar_descuento_y_registro_pedido
-            )
-            fn(
-                interfaz=interfaz,
-                remito=remito,
-                num_ped=num_ped,
-                cli=cli,
-                bultos_val=bultos_val,
-                log=log,
-                f_retiro=f_retiro,
-                armador_nom=armador_nom,
-                es_agregado=es_agregado,
-                tipo_archivo=tipo_archivo,
-                archivo_path=archivo_path,
-                hash_comprobante=hash_comprobante,
+        def ejecutar_operacion_pedido(fn=None) -> None:
+            op = fn or (ejecutar_reserva_y_registro_pedido if solo_reservar else ejecutar_descuento_y_registro_pedido)
+            op(
+                interfaz=interfaz, remito=remito, num_ped=num_ped, cli=cli, bultos_val=bultos_val,
+                log=log, f_retiro=f_retiro, armador_nom=armador_nom, es_agregado=es_agregado,
+                tipo_archivo=tipo_archivo, archivo_path=archivo_path, hash_comprobante=hash_comprobante,
                 cache_simulacion=cache_simulacion,
             )
 
@@ -230,12 +218,9 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
             )
             if conflictos and interfaz.page:
                 _mostrar_alerta_preventiva_quiebre(
-                    interfaz,
-                    remito,
-                    cli,
-                    conflictos,
-                    ejecutar_operacion_pedido,
+                    interfaz, remito, cli, conflictos, ejecutar_operacion_pedido,
                     solo_reservar=solo_reservar,
+                    ejecutar_armado_parcial=lambda: ejecutar_operacion_pedido(ejecutar_armado_parcial_y_backorder_pedido),
                 )
                 return
         except Exception as e_sim:

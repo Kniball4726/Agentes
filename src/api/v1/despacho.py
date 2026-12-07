@@ -6,18 +6,40 @@ import logging
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
-from ..deps import get_current_user, get_order_store, get_product_store, require_roles
+from ..deps import get_current_user, get_order_store, get_product_store, require_exact_roles, require_roles
 from ..schemas import (
+    AsignarFifoBackordersRequest,
+    AvanzarEstadoEnvioRequest,
+    BackorderResponse,
+    BackordersResponse,
+    CancelarLineaPedidoRequest,
+    CancelarLineaPedidoResponse,
+    CompensacionPendienteResponse,
+    CompensacionesPendientesResponse,
+    CrearEnvioParcialRequest,
+    DevolucionPedidoRequest,
+    EnvioParcialResponse,
+    EnviosPedidoResponse,
     EscanearDespachoRequest,
     EscanearDespachoResponse,
     EscanearLoteRequest,
     EscanearLoteResponse,
+    EventoPedidoResponse,
+    EventosPedidoResponse,
     ItemPedidoResponse,
+    ListarInspeccionesRmaResponse,
     ListarPedidosResponse,
     PedidoDetalleResponse,
+    PedidoEstancadoResponse,
+    PedidosEstancadosResponse,
+    RegistrarInspeccionRmaRequest,
+    RegistrarInspeccionRmaResponse,
+    RmaInspeccionRegistroResponse,
 )
+from ...core.backorder_allocator import asignar_backorders_fifo_por_ingreso
+from ...core.exceptions import OrderStoreError
 from ...core.stock_order_tx import consolidar_reserva_pedido_si_existe
-from ...orders import OrderStore, Pedido
+from ...orders import DEFAULT_SLA_ESTANCADOS_HORAS, OrderStore, Pedido
 
 logger = logging.getLogger("stockagent.api.despacho")
 router = APIRouter(prefix="/despacho", tags=["Despacho y Logística"])
@@ -54,6 +76,7 @@ def _pedido_a_detalle(
         canal=getattr(pedido, "canal", "") or "",
         cierre_id=getattr(pedido, "cierre_id", None),
         cierre_mercado_id=getattr(pedido, "cierre_mercado_id", None),
+        estado_ciclo=getattr(pedido, "estado_ciclo", "") or pedido.estado_despacho,
         items=items,
     )
 
@@ -239,6 +262,308 @@ async def listar_pedidos(
         for p in todos
     ]
     return ListarPedidosResponse(total=len(pedidos_det), pedidos=pedidos_det)
+
+
+@router.get(
+    "/estancados",
+    response_model=PedidosEstancadosResponse,
+    summary="Listar pedidos estancados por encima del umbral SLA",
+)
+async def listar_pedidos_estancados_api(
+    horas: int = Query(DEFAULT_SLA_ESTANCADOS_HORAS, ge=1, le=720, description="Umbral SLA en horas"),
+    limit: int = Query(100, ge=1, le=200),
+    order_store: OrderStore = Depends(get_order_store),
+    _user: Dict[str, Any] = Depends(require_roles("administrador", "operador", "despachador", "consulta")),
+):
+    """Retorna pedidos en `reservado` o `armado` que exceden el umbral SLA configurado."""
+    estancados = order_store.listar_pedidos_estancados(horas_sla=horas, limit=limit)
+    return PedidosEstancadosResponse(
+        horas_sla=horas,
+        total=len(estancados),
+        pedidos=[PedidoEstancadoResponse(**e) for e in estancados],
+    )
+
+
+@router.get(
+    "/compensaciones",
+    response_model=CompensacionesPendientesResponse,
+    summary="Listar cola de compensaciones cross-DB pendientes o resueltas",
+)
+async def listar_compensaciones_api(
+    estado: Optional[str] = Query("pendiente", description="Filtrar por 'pendiente' o 'resuelta'"),
+    limit: int = Query(100, ge=1, le=200),
+    order_store: OrderStore = Depends(get_order_store),
+    _user: Dict[str, Any] = Depends(require_roles("administrador", "master")),
+):
+    """Expone la cola de reconciliación cross-DB exclusivamente a `administrador` y `master`."""
+    try:
+        comps = order_store.listar_compensaciones_pendientes(estado=estado, limit=limit)
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
+    return CompensacionesPendientesResponse(
+        total=len(comps),
+        compensaciones=[CompensacionPendienteResponse(**c) for c in comps],
+    )
+
+
+@router.get(
+    "/pedidos/{pedido_id}/eventos",
+    response_model=EventosPedidoResponse,
+    summary="Obtener línea de tiempo atómica de eventos de un pedido",
+)
+async def obtener_eventos_pedido_api(
+    pedido_id: int,
+    order_store: OrderStore = Depends(get_order_store),
+    _user: Dict[str, Any] = Depends(require_roles("administrador", "operador", "despachador", "consulta")),
+):
+    """Retorna la secuencia cronológica de eventos OMS registrados para `pedido_id`."""
+    pedido = order_store.obtener_pedido_por_id(pedido_id)
+    if pedido is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No se encontró el pedido #{pedido_id}.")
+    eventos = order_store.listar_eventos_pedido(pedido_id)
+    return EventosPedidoResponse(
+        pedido_id=pedido_id,
+        total=len(eventos),
+        eventos=[EventoPedidoResponse(**ev) for ev in eventos],
+    )
+
+
+@router.post(
+    "/pedidos/{pedido_id}/devolucion",
+    response_model=PedidoDetalleResponse,
+    summary="Registrar devolución formal (RMA) de un pedido despachado o entregado",
+)
+async def registrar_devolucion_pedido_api(
+    pedido_id: int,
+    req: DevolucionPedidoRequest,
+    order_store: OrderStore = Depends(get_order_store),
+    user: Dict[str, Any] = Depends(require_roles("administrador")),
+):
+    """Transiciona un pedido `despachado` o `entregado` a `devuelto` con motivo obligatorio."""
+    usuario = str(user.get("username") or user.get("nombre") or "administrador")
+    rol = str(user.get("role") or "administrador")
+    try:
+        actualizado = order_store.registrar_devolucion_pedido(
+            pedido_id=pedido_id,
+            motivo=req.motivo,
+            usuario=usuario,
+            rol=rol,
+        )
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+    return _pedido_a_detalle(actualizado, order_store)
+
+
+@router.get(
+    "/backorders",
+    response_model=BackordersResponse,
+    summary="Listar cola de backorders pendientes en orden FIFO",
+)
+async def listar_backorders_api(
+    estado: Optional[str] = Query(None, description="Filtrar por estado de backorder"),
+    product_code: Optional[str] = Query(None, description="Filtrar por SKU"),
+    solo_activos: bool = Query(True),
+    limit: int = Query(100, ge=1, le=200),
+    order_store: OrderStore = Depends(get_order_store),
+    _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "operador", "picker", "consulta")),
+):
+    """Lista los backorders en orden FIFO estricto (prioridad y antigüedad)."""
+    try:
+        items = order_store.listar_backorders(
+            estado=estado,
+            product_code=product_code,
+            solo_activos=solo_activos,
+            limit=limit,
+        )
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
+    return BackordersResponse(total=len(items), backorders=[BackorderResponse(**b) for b in items])
+
+
+@router.post(
+    "/backorders/asignar-fifo",
+    summary="Disparar asignación FIFO manual de backorders para un SKU",
+)
+async def asignar_backorders_fifo_api(
+    req: AsignarFifoBackordersRequest,
+    request: Request,
+    order_store: OrderStore = Depends(get_order_store),
+    user: Dict[str, Any] = Depends(require_exact_roles("administrador")),
+):
+    """Ejecuta asignación FIFO manual reservando stock disponible (exclusivo de administrador)."""
+    usuario = str(user.get("username") or user.get("nombre") or "administrador")
+    p_store = _resolver_product_store_opcional(request)
+    return asignar_backorders_fifo_por_ingreso(
+        order_store=order_store,
+        items_ingresados={req.product_code: req.cantidad},
+        product_store=p_store,
+        usuario=usuario,
+        rol=str(user.get("role") or "administrador"),
+    )
+
+
+@router.get(
+    "/pedidos/{pedido_id}/envios",
+    response_model=EnviosPedidoResponse,
+    summary="Listar envíos parciales (Split Shipments) de un pedido",
+)
+async def listar_envios_pedido_api(
+    pedido_id: int,
+    order_store: OrderStore = Depends(get_order_store),
+    _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "operador", "despachador", "consulta")),
+):
+    if order_store.obtener_pedido_por_id(pedido_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No se encontró el pedido #{pedido_id}.")
+    envios = order_store.listar_envios_pedido(pedido_id)
+    return EnviosPedidoResponse(
+        pedido_id=pedido_id,
+        total=len(envios),
+        envios=[EnvioParcialResponse(**e) for e in envios],
+    )
+
+
+@router.post(
+    "/pedidos/{pedido_id}/envios",
+    response_model=EnvioParcialResponse,
+    summary="Crear envío parcial sobre líneas disponibles de un pedido",
+)
+async def crear_envio_parcial_api(
+    pedido_id: int,
+    req: CrearEnvioParcialRequest,
+    order_store: OrderStore = Depends(get_order_store),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador")),
+):
+    usuario = str(user.get("username") or user.get("nombre") or "operador")
+    rol = str(user.get("role") or "operador")
+    try:
+        creado = order_store.crear_envio_parcial(
+            pedido_id,
+            [(it.pedido_item_id, it.cantidad) for it in req.items],
+            bultos=req.bultos,
+            logistica=req.logistica,
+            numero_guia=req.numero_guia,
+            usuario=usuario,
+            rol=rol,
+        )
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+    return EnvioParcialResponse(**creado)
+
+
+@router.post(
+    "/envios/{envio_id}/estado",
+    response_model=EnvioParcialResponse,
+    summary="Avanzar el estado de un envío parcial",
+)
+async def avanzar_estado_envio_api(
+    envio_id: int,
+    req: AvanzarEstadoEnvioRequest,
+    order_store: OrderStore = Depends(get_order_store),
+    user: Dict[str, Any] = Depends(require_exact_roles("despachador", "operador", "administrador")),
+):
+    usuario = str(user.get("username") or user.get("nombre") or "despachador")
+    rol = str(user.get("role") or "despachador")
+    try:
+        actualizado = order_store.avanzar_estado_envio(
+            envio_id,
+            req.nuevo_estado,
+            usuario=usuario,
+            rol=rol,
+        )
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+    return EnvioParcialResponse(**actualizado)
+
+
+@router.post(
+    "/pedidos/{pedido_id}/lineas/{item_id}/cancelar",
+    response_model=CancelarLineaPedidoResponse,
+    summary="Cancelar parcial o totalmente una línea no despachada de un pedido",
+)
+async def cancelar_linea_pedido_api(
+    pedido_id: int,
+    item_id: int,
+    req: CancelarLineaPedidoRequest,
+    request: Request,
+    order_store: OrderStore = Depends(get_order_store),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador")),
+):
+    usuario = str(user.get("username") or user.get("nombre") or "operador")
+    rol = str(user.get("role") or "operador")
+    p_store = _resolver_product_store_opcional(request)
+    try:
+        res = order_store.cancelar_linea_pedido(
+            pedido_id,
+            item_id,
+            req.cantidad,
+            motivo=req.motivo,
+            usuario=usuario,
+            rol=rol,
+            product_store=p_store,
+        )
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+    return CancelarLineaPedidoResponse(**res)
+
+
+@router.post(
+    "/pedidos/{pedido_id}/rma-inspeccion",
+    response_model=RegistrarInspeccionRmaResponse,
+    summary="Registrar inspección RMA por línea (vendible vs. cuarentena/merma)",
+)
+async def registrar_inspeccion_rma_api(
+    pedido_id: int,
+    req: RegistrarInspeccionRmaRequest,
+    request: Request,
+    order_store: OrderStore = Depends(get_order_store),
+    user: Dict[str, Any] = Depends(require_exact_roles("administrador")),
+):
+    """Clasifica unidades devueltas en vendible, cuarentena y merma (exclusivo de administrador)."""
+    usuario = str(user.get("username") or user.get("nombre") or "administrador")
+    rol = str(user.get("role") or "administrador")
+    p_store = _resolver_product_store_opcional(request)
+    try:
+        res = order_store.registrar_inspeccion_rma(
+            pedido_id,
+            [it.model_dump() for it in req.items],
+            motivo=req.motivo,
+            usuario=usuario,
+            rol=rol,
+            ubicacion_cuarentena=req.ubicacion_cuarentena,
+            product_store=p_store,
+        )
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+    return RegistrarInspeccionRmaResponse(
+        pedido_id=res["pedido_id"],
+        nota_pedido=res["nota_pedido"],
+        estado_ciclo=res["estado_ciclo"],
+        total_vendible=res["total_vendible"],
+        total_cuarentena=res["total_cuarentena"],
+        total_merma=res["total_merma"],
+        cuarentena_ubicacion_actualizada=res["cuarentena_ubicacion_actualizada"],
+        registros=[RmaInspeccionRegistroResponse(**r) for r in res["registros"]],
+    )
+
+
+@router.get(
+    "/pedidos/{pedido_id}/rma-inspeccion",
+    response_model=ListarInspeccionesRmaResponse,
+    summary="Consultar inspecciones RMA registradas para un pedido",
+)
+async def listar_inspecciones_rma_api(
+    pedido_id: int,
+    order_store: OrderStore = Depends(get_order_store),
+    _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "master", "consulta")),
+):
+    if order_store.obtener_pedido_por_id(pedido_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No se encontró el pedido #{pedido_id}.")
+    registros = order_store.listar_inspecciones_rma(pedido_id=pedido_id)
+    return ListarInspeccionesRmaResponse(
+        pedido_id=pedido_id,
+        total=len(registros),
+        registros=[RmaInspeccionRegistroResponse(**r) for r in registros],
+    )
 
 
 @router.get("/pedidos/{nota_pedido}", response_model=PedidoDetalleResponse, summary="Obtener detalle de un pedido por remito")

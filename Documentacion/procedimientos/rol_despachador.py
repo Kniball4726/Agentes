@@ -102,7 +102,7 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
                 "proposito_funcional": "Operación en muelle desde colectores de datos (Zebra/Sunmi/Urovo) o smartphones sobre HTTPS con Certificate Pinning (TOFU), cola FIFO para ráfagas de escaneo, sincronización automática al recuperar Wi-Fi y consulta operativa en vivo de reservas, alertas FEFO y hojas modales Zonas/FEFO.",
                 "datos_modificados": "Almacén seguro `AndroidKeyStore`, cola persistente `colaOffline` por usuario y endpoints `/api/v1/despacho/escanear` / `/escanear-lote` (que además consolidan reservas activas de pedidos despachados).",
                 "pasos_procedimiento": [
-                    "Ingresar a la pestaña <b>'Despacho'</b> de la app móvil; activar <b>'Modo Lector Láser'</b> si se utiliza colector físico o <b>'Modo Claro Alto Contraste'</b> bajo luz solar directa.",
+                    "Ingresar a la pestaña <b>'Despacho'</b> de la app móvil; activar <b>'Modo Lector Láser'</b> si se utiliza colector físico o <b>'Modo Claro Alto Contraste'</b> bajo luz solar directa. En el detalle de cada pedido también puede consultar y avanzar <b>Envíos Parciales (Split Shipments)</b>, ver la <b>Línea de Tiempo OMS</b> y abrir el icono <b>Monitor OMS</b> superior para revisar pedidos <b>Estancados (> 48h)</b>.",
                     "Pistolear los rótulos QR de forma continua (la cola FIFO procesa cada lectura en orden sin descartar disparos rápidos).",
                     "Si el muelle pierde cobertura Wi-Fi, continuar escaneando: al reconectar, la app sincroniza automáticamente el lote acumulado y consolida los despachos en el servidor.",
                 ],
@@ -117,7 +117,7 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
                 "datos_modificados": "Mensajes en `chat_messages` y preferencias visuales del usuario.",
                 "pasos_procedimiento": [
                     "Presionar <b>F2</b> o <b>Ctrl + K</b> para abrir rápidamente el módulo de Despacho o Escáner QR.",
-                    "Usar <b>'Chat Interno'</b> mencionando `#REMITO` para reportar discrepancias en muelle.",
+                    "Usar <b>'Chat Interno'</b> (incluye <code>/pedidos</code>, <code>/estancados</code> para detectar demoras > 48h SLA y menciones <code>#REMITO</code>) para reportar discrepancias en muelle.",
                     "Pulsar <b>'Manual de Uso'</b> para consultar este instructivo actualizado sobre HTTPS.",
                 ],
                 "resultado_obtenido": "Coordinación fluida entre preparación de pedidos y muelle de expedición.",

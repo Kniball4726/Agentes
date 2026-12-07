@@ -151,7 +151,7 @@ def construir_manual_picker(ruta_destino: Path) -> Path:
                 "datos_modificados": "Mensajes internos en tabla `chat_messages` y preferencias locales de interfaz.",
                 "pasos_procedimiento": [
                     "Presionar <b>F2</b> para saltar rápido entre Entrada, Salida, Mercado Libre, Full o Fábrica.",
-                    "Usar <b>'Chat Interno'</b> para coordinar con Operadores/Administración.",
+                    "Usar <b>'Chat Interno'</b> (Asistente Bot con <code>/stock</code> con ubicación de estantería, <code>/full</code>, <code>/fabrica</code>, <code>/backorders</code> para ver faltantes pendientes en cola FIFO, guías <code>¿cómo ...?</code> y escalamiento contextual al <b>Chat de Equipo</b> — donde llegan los avisos automáticos de envíos listos para picking al ingresar mercadería de fábrica) y el icono <b>Monitor OMS</b> en la app móvil para revisar la cola de <b>Backorders FIFO</b>.",
                     "Pulsar <b>'Manual de Uso'</b> para consultar esta guía protegida en red LAN Privada.",
                 ],
                 "resultado_obtenido": "Velocidad máxima de preparación y soporte coordinado.",

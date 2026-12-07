@@ -101,6 +101,16 @@ def ejecutar_transaccion_movimiento_rapido(
 
     try:
         sm.registrar_ingreso_fabrica({codigo: cantidad_ajuste}, sobrescribir=False)
+        if es_ingreso and cantidad_ajuste > 0 and getattr(interfaz, "order_store", None) is not None:
+            from ...core.backorder_allocator import asignar_backorders_fifo_por_ingreso
+
+            asignar_backorders_fifo_por_ingreso(
+                order_store=interfaz.order_store,
+                items_ingresados={codigo: cantidad_ajuste},
+                product_store=getattr(sm, "product_store", None),
+                usuario=usuario_nom,
+                rol=getattr(interfaz.usuario_actual, "role", "") if interfaz.usuario_actual else "",
+            )
 
         mtype = "ingreso_rapido" if es_ingreso else "salida_rapida"
         detalle_mov = f"[{motivo}] {obs}".strip()

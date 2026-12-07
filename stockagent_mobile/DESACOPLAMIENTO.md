@@ -52,3 +52,6 @@ Por defecto, esto copiará todo el código a `..\StockAgent_Mobile`, excluyendo 
   * Ante pérdidas de señal Wi-Fi, tanto el conteo de inventario como el despacho guardan las lecturas en disco y sincronizan automáticamente la cola pendiente al reconectar con el servidor central.
 * **Modo Claro Alto Contraste y Modo Lector Láser:**
   Alternables desde el menú superior para operar bajo luz solar directa o con colectores físicos sin teclado virtual en pantalla.
+* **Cobertura OMS v6–v8 (`oms_models.dart`, `api_oms_extension.dart`, `oms_order_detail_section.dart`, `oms_alerts_sheet.dart`):**
+  * Detalle de pedido con **Envíos Parciales (*Split Shipments*)** y botones táctiles `>= 48dp` para avanzar estados según SoD, **Línea de Tiempo OMS** y resumen de **Inspecciones RMA**.
+  * Panel **Monitor OMS** en la barra superior con pestañas **Estancados (> 48h)** y **Backorders FIFO**, habilitadas estrictamente por rol (`AuthUser.canViewStaleOrders` / `canViewBackorders`).

@@ -161,6 +161,19 @@ def require_roles(*roles_permitidos: str):
     return _role_checker
 
 
+def require_exact_roles(*roles_permitidos: str):
+    """Filtro SoD estricto (allow-list exacta, sin bypass implícito para `master`)."""
+    async def _exact_role_checker(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
+        rol = str(user.get("role", "")).strip().lower()
+        if rol not in roles_permitidos:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Permisos insuficientes (SoD). Roles habilitados: {', '.join(roles_permitidos)}",
+            )
+        return user
+    return _exact_role_checker
+
+
 def resolver_order_store_opcional(request: Optional[Request] = None) -> Any:
     """Resuelve OrderStore respetando dependency_overrides sin mutar data/ en tests parciales."""
     if request is not None:

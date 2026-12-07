@@ -12,13 +12,15 @@ from .dispatch_qr import (
     extraer_remito_de_codigo as _extraer_remito_de_codigo,
 )
 from .models import ESTADOS_DESPACHO, _COLUMNAS_DESPACHO, Pedido
+from .order_events_repo import registrar_auditoria_en_tx, registrar_evento_pedido_en_tx
 from .protocols import AuditLogFn, MapPedidoFn, OrderConnectFn
+from .state_machine import derivar_estado_ciclo, validar_transicion_oms
 
 _COLUMNAS_SELECT_PEDIDO = (
     "id, nota_pedido, numero_pedido, cliente, bultos, logistica, armador, "
     "tipo_archivo, nombre_archivo, agregado, articulos_descontados, "
     "resumen_items, created_at, estado, fecha_retiro, archivo_descuento, "
-    f"cierre_id, cierre_mercado_id, archivo_hash, canal, {_COLUMNAS_DESPACHO}"
+    f"cierre_id, cierre_mercado_id, archivo_hash, canal, estado_ciclo, {_COLUMNAS_DESPACHO}"
 )
 
 _AHORA_SQL = "strftime('%Y-%m-%d %H:%M:%S', 'now', 'localtime')"
@@ -61,7 +63,7 @@ class DispatchRepository:
 
     def _marcar_despachado_en_tx(self, connection: Any, pedido_id: int, usuario: str) -> Pedido:
         connection.execute(
-            f"UPDATE pedidos SET estado_despacho = 'despachado', despachado_at = {_AHORA_SQL}, "
+            f"UPDATE pedidos SET estado_despacho = 'despachado', estado_ciclo = 'despachado', despachado_at = {_AHORA_SQL}, "
             "despachado_por = ?, entregado_at = '', entregado_por = '' WHERE id = ?",
             (usuario, pedido_id),
         )
@@ -143,15 +145,17 @@ class DispatchRepository:
         nuevo_estado: str,
         usuario: str = "Sistema",
         permitir_retroceso: bool = False,
+        rol: str = "",
+        motivo: str = "",
     ) -> Pedido:
-        """Valida y actualiza el estado de despacho de un pedido con registro de auditoría."""
+        """Valida con la máquina OMS y actualiza estado + evento + auditoría en la misma transacción."""
         if nuevo_estado not in ESTADOS_DESPACHO:
             raise ValueError(f"Estado de despacho inválido: {nuevo_estado}")
 
         with self._connect() as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT nota_pedido, estado, estado_despacho FROM pedidos WHERE id = ?",
+                "SELECT nota_pedido, estado, estado_despacho, estado_ciclo FROM pedidos WHERE id = ?",
                 (pedido_id,),
             ).fetchone()
             if row is None:
@@ -160,42 +164,59 @@ class DispatchRepository:
                 raise OrderStoreError("El pedido está anulado y no admite cambios de estado.")
 
             actual = row["estado_despacho"] or "armado"
-            idx_actual = ESTADOS_DESPACHO.index(actual)
-            idx_nuevo = ESTADOS_DESPACHO.index(nuevo_estado)
-            if idx_nuevo == idx_actual:
-                raise OrderStoreError(f"El pedido ya figura como '{actual}'.")
-            if idx_nuevo < idx_actual and not permitir_retroceso:
-                raise OrderStoreError("Solo un administrador puede retroceder el estado de un pedido.")
-            if idx_nuevo > idx_actual + 1:
-                raise OrderStoreError(
-                    f"Primero debe marcarse como '{ESTADOS_DESPACHO[idx_actual + 1]}'."
+            ciclo_actual = derivar_estado_ciclo(row["estado"], actual, row["estado_ciclo"] or "")
+            if ciclo_actual == "devuelto":
+                raise OrderStoreError("El pedido figura como 'devuelto' y no admite cambios de despacho.")
+            if ciclo_actual == "reservado" and nuevo_estado == "despachado":
+                # Permitir despacho directo consolidando la transición en auditoría
+                pass
+            else:
+                validar_transicion_oms(
+                    ciclo_actual,
+                    nuevo_estado,
+                    rol=rol,
+                    permitir_retroceso=permitir_retroceso,
+                    motivo=motivo,
                 )
 
             if nuevo_estado == "despachado":
                 self._marcar_despachado_en_tx(connection, pedido_id, usuario)
             elif nuevo_estado == "entregado":
                 connection.execute(
-                    f"UPDATE pedidos SET estado_despacho = ?, entregado_at = {_AHORA_SQL}, entregado_por = ? WHERE id = ?",
-                    (nuevo_estado, usuario, pedido_id),
+                    f"UPDATE pedidos SET estado_despacho = ?, estado_ciclo = ?, entregado_at = {_AHORA_SQL}, entregado_por = ? WHERE id = ?",
+                    (nuevo_estado, nuevo_estado, usuario, pedido_id),
                 )
             else:
                 connection.execute(
-                    "UPDATE pedidos SET estado_despacho = ?, despachado_at = '', despachado_por = '', "
+                    "UPDATE pedidos SET estado_despacho = ?, estado_ciclo = ?, despachado_at = '', despachado_por = '', "
                     "entregado_at = '', entregado_por = '' WHERE id = ?",
-                    (nuevo_estado, pedido_id),
+                    (nuevo_estado, nuevo_estado, pedido_id),
                 )
                 connection.execute(
                     "DELETE FROM despacho_bultos_escaneados WHERE pedido_id = ?",
                     (pedido_id,),
                 )
-            remito = row["nota_pedido"]
-
-        self._audit(
-            usuario=usuario,
-            accion="ESTADO_DESPACHO",
-            detalle=f"Remito {remito}: {actual} → {nuevo_estado}",
-        )
-        with self._connect() as connection:
+            remito = str(row["nota_pedido"])
+            detalle_audit = f"Remito {remito}: {ciclo_actual} → {nuevo_estado}" + (
+                f" ({motivo.strip()})" if motivo.strip() else ""
+            )
+            registrar_evento_pedido_en_tx(
+                connection,
+                pedido_id=int(pedido_id),
+                nota_pedido=remito,
+                tipo_evento="ESTADO_DESPACHO",
+                estado_anterior=ciclo_actual,
+                estado_nuevo=nuevo_estado,
+                usuario=usuario,
+                rol=rol,
+                motivo=motivo.strip(),
+            )
+            registrar_auditoria_en_tx(
+                connection,
+                usuario=usuario,
+                accion="ESTADO_DESPACHO",
+                detalle=detalle_audit,
+            )
             return self._obtener_pedido_por_id_en_conn(connection, pedido_id)
 
     def avanzar_estado_lote(
@@ -395,16 +416,32 @@ class DispatchRepository:
             escaneados.sort()
 
             if len(escaneados) >= esperados:
+                ciclo_prev = pedido.estado_ciclo or pedido.estado_despacho
                 pedido_upd = self._marcar_despachado_en_tx(connection, pedido.id, usuario)
                 auditoria_detalle = (
-                    f"Remito {pedido.nota_pedido}: armado → despachado "
+                    f"Remito {pedido.nota_pedido}: {ciclo_prev} → despachado "
                     f"(QR verificado: {len(escaneados)}/{esperados} bulto(s))"
+                )
+                registrar_evento_pedido_en_tx(
+                    connection,
+                    pedido_id=pedido.id,
+                    nota_pedido=pedido.nota_pedido,
+                    tipo_evento="DESPACHO_QR",
+                    estado_anterior=ciclo_prev,
+                    estado_nuevo="despachado",
+                    usuario=usuario,
+                    motivo=f"QR verificado ({len(escaneados)}/{esperados} bulto(s))",
+                )
+                registrar_auditoria_en_tx(
+                    connection,
+                    usuario=usuario,
+                    accion="ESTADO_DESPACHO",
+                    detalle=auditoria_detalle,
                 )
             else:
                 pedido_upd = pedido
 
         if auditoria_detalle:
-            self._audit(usuario=usuario, accion="ESTADO_DESPACHO", detalle=auditoria_detalle)
             return construir_respuesta_escaneo(
                 ok=True,
                 completado=True,
@@ -480,16 +517,28 @@ class DispatchRepository:
                     """,
                     (pedido.id, b_idx, esperados, usuario),
                 )
+            ciclo_prev = pedido.estado_ciclo or pedido.estado_despacho
             pedido_upd = self._marcar_despachado_en_tx(connection, pedido.id, usuario)
+            registrar_evento_pedido_en_tx(
+                connection,
+                pedido_id=pedido.id,
+                nota_pedido=pedido.nota_pedido,
+                tipo_evento="DESPACHO_MANUAL",
+                estado_anterior=ciclo_prev,
+                estado_nuevo="despachado",
+                usuario=usuario,
+                motivo=f"Manual ({esperados}/{esperados} bulto(s) confirmados)",
+            )
+            registrar_auditoria_en_tx(
+                connection,
+                usuario=usuario,
+                accion="ESTADO_DESPACHO",
+                detalle=(
+                    f"Remito {pedido_upd.nota_pedido}: {ciclo_prev} → despachado "
+                    f"(manual, {esperados}/{esperados} bulto(s) confirmados)"
+                ),
+            )
 
-        self._audit(
-            usuario=usuario,
-            accion="ESTADO_DESPACHO",
-            detalle=(
-                f"Remito {pedido_upd.nota_pedido}: armado → despachado "
-                f"(manual, {esperados}/{esperados} bulto(s) confirmados)"
-            ),
-        )
         return (
             True,
             f"Remito #{pedido_upd.nota_pedido} ({pedido_upd.cliente}) → DESPACHADO "

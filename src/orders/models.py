@@ -158,6 +158,7 @@ class Pedido:
     entregado_at: str = ""
     entregado_por: str = ""
     canal: str = ""
+    estado_ciclo: str = ""
 
     @property
     def canal_efectivo(self) -> str:

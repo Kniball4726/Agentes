@@ -7,6 +7,8 @@ import sqlite3
 
 from .protocols import OrderConnectFn
 
+DEFAULT_IDEMPOTENCY_TTL_HOURS = 168  # 7 días para colas offline móviles/PWA
+
 
 class ConcurrencyRepository:
     """Repositorio para gestión de bloqueos temporales de edición y transacciones idempotentes."""
@@ -81,20 +83,28 @@ class ConcurrencyRepository:
                 return str(row["usuario"] or ""), str(row["bloqueado_at"] or "")
             return None
 
-    def registrar_transaccion_idempotente(self, tx_id: str, accion: str, detalle: str = "") -> bool:
-        """Registra una transacción por UUID. Devuelve True si es nueva, o False si ya fue procesada."""
+    def registrar_transaccion_idempotente(
+        self,
+        tx_id: str,
+        accion: str,
+        detalle: str = "",
+        *,
+        expiracion_horas: int = DEFAULT_IDEMPOTENCY_TTL_HOURS,
+    ) -> bool:
+        """Registra una transacción por UUID (retención 7 días). Devuelve True si es nueva o False si ya existe."""
         if not tx_id:
             return True
+        ttl_h = max(1, int(expiracion_horas or DEFAULT_IDEMPOTENCY_TTL_HOURS))
         with self._connect() as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             ahora = datetime.now().isoformat()
-            limite = (datetime.now() - timedelta(hours=1)).isoformat()
+            limite = (datetime.now() - timedelta(hours=ttl_h)).isoformat()
             connection.execute(
                 "DELETE FROM transacciones_procesadas WHERE created_at LIKE '%T%' AND created_at < ?",
                 (limite,),
             )
             connection.execute(
-                "DELETE FROM transacciones_procesadas WHERE created_at NOT LIKE '%T%' AND created_at < datetime('now', '-1 hour')"
+                f"DELETE FROM transacciones_procesadas WHERE created_at NOT LIKE '%T%' AND created_at < datetime('now', '-{ttl_h} hours')"
             )
             try:
                 connection.execute(

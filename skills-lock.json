@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "chatbot-flow-design": {
+      "commit": "9d281db6e7a5c4a0084ba89c91633a07f5f7e42b",
+      "computedHash": "d7b4f21c47a6a06656c4c189a431567700a4b9c89c88f1ecac0b57c1f2c72ba6",
+      "skillPath": "skills/chatbot-flow-design/SKILL.md",
+      "source": "rampstackco/claude-skills",
+      "sourceType": "github"
+    },
+    "order-management-system": {
+      "commit": "fa38550a7fa27626246146dd856a5c4775fb3254",
+      "computedHash": "f9d0f0fd993910b0eeb03f89cb33cc1da6c8fa90da6b3175a81c83c65daf9215",
+      "skillPath": "skills/business-operations/order-management-system/SKILL.md",
+      "source": "finsilabs/awesome-ecommerce-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
