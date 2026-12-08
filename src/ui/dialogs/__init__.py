@@ -86,6 +86,7 @@ from .dlg_control_ingreso_fabrica import mostrar_control_ingreso_fabrica
 from .dlg_gestion_ambientes import mostrar_gestion_ambientes
 from .dlg_reportes import mostrar_centro_reportes
 from .dlg_sincronizar_excel import mostrar_dialogo_sincronizar_excel
+from .dlg_creador_etiquetas import mostrar_dialogo_creador_etiquetas
 
 from .dlg_api import (
     mostrar_dialogo_api_master,
@@ -130,6 +131,7 @@ __all__ = [
     "mostrar_dialogo_escaner_qr_despacho",
     "construir_vista_modulo_despacho",
     "mostrar_modulo_despacho",
+    "mostrar_dialogo_creador_etiquetas",
     # Cierre de Jornada
     "mostrar_dialogo_cierre_jornada",
     "mostrar_dialogo_cierre_mercado",

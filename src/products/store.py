@@ -175,6 +175,24 @@ class ProductStore:
             cod_barras=cod_barras,
         )
 
+    def add_product_at_end(
+        self,
+        code: str,
+        name: str,
+        stock: int,
+        stock_minimo: int = 5,
+        stock_maximo: int = 100,
+        cod_barras: str = "",
+    ) -> int:
+        return self.catalog_write.add_product_at_end(
+            code=code,
+            name=name,
+            stock=stock,
+            stock_minimo=stock_minimo,
+            stock_maximo=stock_maximo,
+            cod_barras=cod_barras,
+        )
+
     def update_product(self, *args, **kwargs):
         return self.catalog_write.update_product(*args, **kwargs)
 

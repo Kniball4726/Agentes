@@ -7,7 +7,7 @@ import sqlite3
 
 from ..core.sqlite_migrations import MigrationStep, aplicar_migraciones_sqlite
 
-ORDERS_SCHEMA_VERSION = 8
+ORDERS_SCHEMA_VERSION = 9
 
 _COLUMNAS_PEDIDO_COMPLETO = (
     "id, nota_pedido, numero_pedido, cliente, bultos, logistica, armador, "
@@ -547,6 +547,26 @@ def _crear_esquema_rma_v8(connection: sqlite3.Connection) -> None:
     )
 
 
+def _crear_esquema_despacho_envio_bultos_v9(connection: sqlite3.Connection) -> None:
+    """Agrega seguimiento de bultos escaneados por envío parcial (`pedido_envios`)."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS despacho_envio_bultos_escaneados (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            envio_id INTEGER NOT NULL REFERENCES pedido_envios(id) ON DELETE CASCADE,
+            bulto_num INTEGER NOT NULL CHECK (bulto_num >= 1),
+            total_bultos INTEGER NOT NULL CHECK (total_bultos >= 1),
+            escaneado_por TEXT NOT NULL DEFAULT 'Despachador',
+            escaneado_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (envio_id, bulto_num)
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_despacho_envio_bultos_envio ON despacho_envio_bultos_escaneados(envio_id, bulto_num ASC)"
+    )
+
+
 _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "Tablas e índices base de pedidos, clientes, cierres y planes", _crear_tablas_base_pedidos),
     MigrationStep(2, "Columnas incrementales y CHECK docx de pedidos", _migrar_esquemas_y_columnas_pedidos),
@@ -556,6 +576,7 @@ _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(6, "Máquina de estados OMS, eventos atómicos por pedido y cola de compensaciones", _crear_esquema_oms_v6),
     MigrationStep(7, "Trazabilidad por línea, envíos parciales (split shipments) y cola de backorders FIFO", _crear_esquema_split_backorders_v7),
     MigrationStep(8, "Inspección de devoluciones RMA por línea (vendible vs. cuarentena/merma)", _crear_esquema_rma_v8),
+    MigrationStep(9, "Escaneo QR de bultos por envío parcial (pedido_envios)", _crear_esquema_despacho_envio_bultos_v9),
 )
 
 

@@ -78,6 +78,7 @@ def _crear_interfaz_mock(rol: str, *, es_movil: bool = False) -> SimpleNamespace
         mostrar_manual_usuario=MagicMock(),
         mostrar_ver_stock=MagicMock(),
         mostrar_crear_pedido=MagicMock(),
+        mostrar_creador_etiquetas=MagicMock(),
         mostrar_ingreso_fabrica=MagicMock(),
         mostrar_dialogo_inventario_vivo=MagicMock(),
         mostrar_cierre_jornada=MagicMock(),

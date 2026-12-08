@@ -184,6 +184,21 @@ class BackorderRepository:
             ).fetchall()
         return [self._map_row(r) for r in rows]
 
+    def obtener_demanda_backorders_por_sku(self) -> dict[str, int]:
+        """Devuelve un mapa `{product_code: total_unidades_pendientes}` de backorders activos."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT UPPER(TRIM(product_code)) AS sku,
+                       SUM(cantidad_pendiente) AS total_pend
+                FROM pedido_backorders
+                WHERE estado IN ('pendiente', 'parcialmente_asignado')
+                  AND cantidad_pendiente > 0
+                GROUP BY UPPER(TRIM(product_code))
+                """
+            ).fetchall()
+        return {str(r["sku"]): int(r["total_pend"] or 0) for r in rows if str(r["sku"]).strip()}
+
     def listar_backorders_demorados(
         self,
         horas_sla: int = DEFAULT_SLA_BACKORDERS_HORAS,

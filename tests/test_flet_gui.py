@@ -145,7 +145,7 @@ class FletGuiTests(unittest.TestCase):
             page.window.icon,
             str(Path(__file__).resolve().parent.parent / "src" / "img" / "ultratech.ico"),
         )
-        # Comandos para administrador (incluye Despacho solo lectura, Centro de Reportes, Ver Stock y Ayuda Interactiva)
+        # Comandos para administrador en secciones del sidebar (Crear Etiqueta es botón rojo rápido)
         self.assertEqual(len(interfaz.controles_tarea), 20)
         bienvenida = cast(ft.Container, interfaz.conversacion.controls[0])
         contenido = cast(ft.Column, bienvenida.content)

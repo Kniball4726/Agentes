@@ -121,8 +121,19 @@ def _construir_accesos_operador(
             offset=ft.Offset(0, 2),
         ),
     )
+    btn_etiqueta = _crear_boton_rapido_sidebar(
+        texto="Crear Etiqueta",
+        icono=ft.Icons.QR_CODE_2,
+        color_icono=ft.Colors.WHITE,
+        color_texto=ft.Colors.WHITE,
+        bgcolor=ROJO,
+        tooltip="⚡ Crear etiquetas A4 o térmicas con contenido por caja y código QR grande",
+        on_click=lambda _: interfaz.mostrar_creador_etiquetas(),
+        interfaz=interfaz,
+    )
     return [
         ft.Row([btn_pedido]),
+        ft.Row([btn_etiqueta]),
         ft.Row([btn_entrada, btn_salida], spacing=6),
     ]
 
@@ -171,6 +182,7 @@ def _construir_accesos_admin(
         ("Gestionar productos", ft.Icons.INVENTORY_2, "⚡ Gestión del catálogo maestro de productos", _opt("mostrar_gestion_productos")),
         ("Ajuste de inventario", ft.Icons.TUNE, "⚡ Escanear mercadería o registrar ajuste de stock", _opt("mostrar_ingreso_fabrica")),
         ("Generar Pedido", ft.Icons.FACT_CHECK, "⚡ Calcular sugerido y generar planilla Excel de reposición a fábrica", _opt("generar_pedido_fabrica")),
+        ("Crear Etiqueta", ft.Icons.QR_CODE_2, "⚡ Crear etiquetas A4 o térmicas con contenido por caja y código QR grande", _opt("mostrar_creador_etiquetas")),
         ("Sincronizar", ft.Icons.SYNC, "⚡ Sincronizar catálogo SQLite con Productos.xlsx", _opt("sincronizar_catalogo_excel")),
     ]
     filas: list[ft.Control] = [

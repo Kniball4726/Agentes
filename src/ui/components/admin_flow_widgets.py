@@ -7,6 +7,7 @@ import flet as ft
 
 from ..design import es_viewport_estrecho, fila_cabecera_responsiva, tono_legible
 from ..theme import ROJO
+from .card_styles import tarjeta_kpi_sync, tarjeta_panel_sync
 
 
 def tarjeta_kpi_flujo(
@@ -17,51 +18,15 @@ def tarjeta_kpi_flujo(
     icono: ft.IconData,
     color_ico: str,
 ) -> ft.Container:
-    """Construye una tarjeta KPI compacta con ícono temático y subtítulo."""
-    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
-    bg_ico = ft.Colors.with_opacity(0.15, color_ico) if es_oscuro else ft.Colors.with_opacity(0.10, color_ico)
-
-    for txt_ctrl in (control_valor, control_subtitulo):
-        txt_ctrl.max_lines = 1
-        txt_ctrl.overflow = ft.TextOverflow.ELLIPSIS
-
-    return ft.Container(
-        expand=True,
-        bgcolor=interfaz.superficie,
-        border=ft.Border.all(1, interfaz.borde),
-        border_radius=12,
-        padding=ft.Padding.symmetric(horizontal=12, vertical=10),
-        content=ft.Row(
-            [
-                ft.Container(
-                    width=38,
-                    height=38,
-                    border_radius=10,
-                    bgcolor=bg_ico,
-                    alignment=ft.Alignment.CENTER,
-                    content=ft.Icon(icono, color=color_ico, size=20),
-                ),
-                ft.Column(
-                    [
-                        ft.Text(
-                            titulo,
-                            size=10,
-                            weight=ft.FontWeight.W_500,
-                            color=interfaz.secundario,
-                            max_lines=2,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                        ),
-                        control_valor,
-                        control_subtitulo,
-                    ],
-                    spacing=1,
-                    tight=True,
-                    expand=True,
-                ),
-            ],
-            spacing=10,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
+    """Construye una tarjeta KPI estilo Syncfusion con franja de acento, ícono y subtítulo."""
+    return tarjeta_kpi_sync(
+        interfaz,
+        titulo=titulo,
+        valor_control=control_valor,
+        icono=icono,
+        color_acento=color_ico,
+        subtitulo_control=control_subtitulo,
+        compacto=True,
     )
 
 
@@ -109,37 +74,38 @@ def construir_tarjetas_graficos_flujo(
     es_movil: bool,
     ctrls: dict[str, Any],
 ) -> tuple[ft.Container, ft.Container]:
-    """Construye las tarjetas izquierda (distribución) y derecha (top rotación y radar)."""
+    """Construye las tarjetas estilo Syncfusion izquierda (distribución) y derecha (top rotación y radar)."""
     es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
-    tarjeta_distribucion = ft.Container(
+    tarjeta_distribucion = tarjeta_panel_sync(
+        interfaz,
+        titulo="Distribución y Tendencias",
+        subtitulo="Salidas por canal, evolución 7 días y entradas",
+        icono=ft.Icons.PIE_CHART,
+        color_acento=ROJO,
         expand=not es_movil,
-        bgcolor=interfaz.superficie,
-        border=ft.Border.all(1, interfaz.borde),
-        border_radius=12,
-        padding=14,
-        content=ft.Column(
+        contenido=ft.Column(
             [
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.PIE_CHART, size=15, color=ROJO),
+                        ft.Icon(ft.Icons.PIE_CHART, size=14, color=ROJO),
                         ft.Text("Mix de Salidas por Canal", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
                     ],
                     spacing=6,
                 ),
                 ctrls["col_salidas_grafico"],
-                ft.Divider(height=10, color=ft.Colors.with_opacity(0.1, interfaz.texto)),
+                ft.Divider(height=10, color=ft.Colors.with_opacity(0.12, interfaz.texto)),
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.TRENDING_UP, size=15, color=tono_legible("CYAN", es_oscuro)),
+                        ft.Icon(ft.Icons.TRENDING_UP, size=14, color=tono_legible("CYAN", es_oscuro)),
                         ft.Text("Evolución de Pedidos (Últimos 7 Días)", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
                     ],
                     spacing=6,
                 ),
                 ctrls["col_tendencia_dias"],
-                ft.Divider(height=10, color=ft.Colors.with_opacity(0.1, interfaz.texto)),
+                ft.Divider(height=10, color=ft.Colors.with_opacity(0.12, interfaz.texto)),
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.INPUT, size=15, color=tono_legible("GREEN", es_oscuro)),
+                        ft.Icon(ft.Icons.INPUT, size=14, color=tono_legible("GREEN", es_oscuro)),
                         ft.Text("Distribución de Entradas por Origen", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
                     ],
                     spacing=6,
@@ -151,35 +117,36 @@ def construir_tarjetas_graficos_flujo(
         ),
     )
 
-    tarjeta_top_movimientos = ft.Container(
+    tarjeta_top_movimientos = tarjeta_panel_sync(
+        interfaz,
+        titulo="Rotación, Equipo y Reposición",
+        subtitulo="Top SKUs, armadores en vivo y radar de stock crítico",
+        icono=ft.Icons.LOCAL_FIRE_DEPARTMENT,
+        color_acento=tono_legible("AMBER", es_oscuro),
         expand=not es_movil,
-        bgcolor=interfaz.superficie,
-        border=ft.Border.all(1, interfaz.borde),
-        border_radius=12,
-        padding=14,
-        content=ft.Column(
+        contenido=ft.Column(
             [
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.LOCAL_FIRE_DEPARTMENT, size=15, color=tono_legible("AMBER", es_oscuro)),
+                        ft.Icon(ft.Icons.LOCAL_FIRE_DEPARTMENT, size=14, color=tono_legible("AMBER", es_oscuro)),
                         ft.Text("Top 5 Productos con Mayor Rotación", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
                     ],
                     spacing=6,
                 ),
                 ctrls["col_top_salidas"],
-                ft.Divider(height=10, color=ft.Colors.with_opacity(0.1, interfaz.texto)),
+                ft.Divider(height=10, color=ft.Colors.with_opacity(0.12, interfaz.texto)),
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.PEOPLE_ALT, size=15, color=tono_legible("BLUE", es_oscuro)),
+                        ft.Icon(ft.Icons.PEOPLE_ALT, size=14, color=tono_legible("BLUE", es_oscuro)),
                         ft.Text("Productividad de Armadores en Vivo", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
                     ],
                     spacing=6,
                 ),
                 ctrls["col_armadores"],
-                ft.Divider(height=10, color=ft.Colors.with_opacity(0.1, interfaz.texto)),
+                ft.Divider(height=10, color=ft.Colors.with_opacity(0.12, interfaz.texto)),
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, size=15, color=tono_legible("RED", es_oscuro)),
+                        ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, size=14, color=tono_legible("RED", es_oscuro)),
                         ft.Text("Radar de Reposición (Stock Crítico)", size=12, weight=ft.FontWeight.BOLD, color=interfaz.texto),
                     ],
                     spacing=6,

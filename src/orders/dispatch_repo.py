@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from ..core.exceptions import OrderStoreError
+from .dispatch_envio_qr import registrar_escaneo_bulto_envio_en_tx
 from .dispatch_qr import (
     construir_respuesta_escaneo,
     extraer_datos_qr_despacho as _extraer_datos_qr_despacho,
@@ -217,7 +218,24 @@ class DispatchRepository:
                 accion="ESTADO_DESPACHO",
                 detalle=detalle_audit,
             )
-            return self._obtener_pedido_por_id_en_conn(connection, pedido_id)
+            pedido_actualizado = self._obtener_pedido_por_id_en_conn(connection, pedido_id)
+
+        if nuevo_estado == "entregado":
+            try:
+                from ..webhook_manager import despachar_evento_webhook
+
+                despachar_evento_webhook(
+                    "PEDIDO_ENTREGADO",
+                    {
+                        "pedido_id": pedido_actualizado.id,
+                        "nota_pedido": pedido_actualizado.nota_pedido,
+                        "cliente": pedido_actualizado.cliente,
+                        "usuario": usuario,
+                    },
+                )
+            except Exception as exc_wh:
+                logger.warning("No se pudo despachar webhook PEDIDO_ENTREGADO para #%s: %s", pedido_id, exc_wh)
+        return pedido_actualizado
 
     def avanzar_estado_lote(
         self,
@@ -393,6 +411,29 @@ class DispatchRepository:
                 ok=False,
                 mensaje="Código vacío. Escanee el QR del rótulo o ingrese un número de remito.",
             )
+
+        envio_num = datos.get("envio_num")
+        if envio_num is not None:
+            with self._connect() as connection, connection:
+                connection.execute("BEGIN IMMEDIATE")
+                resp_env, payload_wh = registrar_escaneo_bulto_envio_en_tx(
+                    connection,
+                    columnas_select_pedido=_COLUMNAS_SELECT_PEDIDO,
+                    map_pedido_fn=self._map_pedido,
+                    remito=remito,
+                    envio_num=int(envio_num),
+                    bulto_num=datos["bulto_num"],
+                    total_qr=datos["total_bultos"],
+                    usuario=usuario,
+                )
+            if payload_wh is not None:
+                try:
+                    from ..webhook_manager import despachar_evento_webhook
+
+                    despachar_evento_webhook("ENVIO_PARCIAL_DESPACHADO", payload_wh)
+                except Exception as exc_wh:
+                    logger.warning("No se pudo despachar webhook ENVIO_PARCIAL_DESPACHADO: %s", exc_wh)
+            return resp_env
 
         auditoria_detalle = ""
         with self._connect() as connection, connection:

@@ -90,7 +90,7 @@ def construir_manual_administrador(ruta_destino: Path) -> Path:
                 "pasos_procedimiento": [
                     "Pulsar <b>'Gestionar productos'</b> en la botonera principal.",
                     "Para crear: presionar <b>'Nuevo Producto'</b>, ingresar SKU, descripción, código de barras, mínimos y ubicación.",
-                    "Para editar: localizar el artículo, pulsar <b>'Editar'</b> y confirmar con <b>'Guardar'</b>.",
+                    "Para editar: localizar el artículo (incluyendo artículos recién dados de alta o reactivados por operarios desde remitos, informados en la campana de <b>Notificaciones</b>), pulsar <b>'Editar'</b> para completar umbrales/código de barras y confirmar con <b>'Guardar'</b>.",
                 ],
                 "resultado_obtenido": "Catálogo maestro sincronizado y actualizado para todos los puestos de trabajo.",
                 "validaciones_advertencias": "No admite códigos SKU duplicados.",
@@ -113,7 +113,7 @@ def construir_manual_administrador(ruta_destino: Path) -> Path:
                 "nombre_boton": "6. Generar Pedido",
                 "icono_str": "[📝 Pedido Fábrica]",
                 "modulo": "BOTONERA PRINCIPAL",
-                "proposito_funcional": "Cálculo automatizado de reposición para productos bajo stock de seguridad y exportación de orden de compra a proveedores.",
+                "proposito_funcional": "Cálculo automatizado de reposición para productos bajo stock de seguridad integrando la demanda activa en cola de Backorders (columna <b>EN BACKORDER</b>) y exportación de orden de compra a proveedores.",
                 "datos_modificados": "Genera planilla sugerida en `Fabrica/Pedidos_Sugeridos/`.",
                 "pasos_procedimiento": [
                     "Pulsar <b>'Generar Pedido'</b>.",
@@ -221,6 +221,20 @@ def construir_manual_administrador(ruta_destino: Path) -> Path:
         "4. Módulo: VENTAS Y DESPACHOS (Botón por Botón)",
         [
             {
+                "nombre_boton": "Crear Etiqueta",
+                "icono_str": "[🏷️ QR]",
+                "modulo": "BOTONERA PRINCIPAL (BOTÓN ROJO)",
+                "proposito_funcional": "Confección manual de etiquetas de despacho A4 (2 grandes/hoja, QR 5,4 cm) o Térmica 100×150 mm (QR 5,0 cm) con datos de cliente, número de remito, cantidad de bultos y descripción individual del contenido de cada caja.",
+                "datos_modificados": "Guarda el PDF en `Rotulos/` del ambiente activo y asienta `CREAR_ETIQUETA_MANUAL` en auditoría sin modificar stock ni pedidos.",
+                "pasos_procedimiento": [
+                    "Pulsar el botón rojo <b>'Crear Etiqueta'</b> en los accesos rápidos del menú lateral/superior (o F2 / Ctrl+K).",
+                    "Cargar número de remito (con botón lupa opcional para precargar desde pedidos), cliente, dirección y bultos.",
+                    "Detallar el contenido de cada caja o presionar <b>'Aplicar a todas'</b> y emitir en <b>PDF A4</b> o <b>Térmica 100×150</b>.",
+                ],
+                "resultado_obtenido": "Rótulos impresos/descargables con QR grande compatible con el escáner de muelle.",
+                "validaciones_advertencias": "Disponible únicamente para Administrador y Operador (SoD); aislado entre Prod y QA.",
+            },
+            {
                 "nombre_boton": "Historial de Pedidos, Despacho (Solo Lectura) y Clientes",
                 "icono_str": "[🧾]",
                 "modulo": "VENTAS Y DESPACHOS",
@@ -276,7 +290,7 @@ def construir_manual_administrador(ruta_destino: Path) -> Path:
                 "proposito_funcional": "Tablero KPI ejecutivo, ranking de rotación de salidas, detección estadística de anomalías (> mu + 2 sigma), mapa térmico ABC para reubicación Golden Zone y banner/panel de <b>Reposición urgente de Picking & Alertas FEFO</b> con traslado 1-clic desde Pulmón/Pallet.",
                 "datos_modificados": "Consulta analítica y actualización de `product_locations` / `stock_lots` al ejecutar traslados de reposición (`pulmon -> picking`) o ediciones de slotting.",
                 "pasos_procedimiento": [
-                    "Consultar <b>'Métricas y Rendimiento'</b> (incluye KPIs de depósito y bloque de <b>Analítica del Asistente Bot</b>, también accesible con <code>/metricas_bot</code>) o <b>'Estadísticas de salida'</b> por rango temporal. Revisar pedidos demorados (> 48h SLA) con <code>/estancados</code>, gestionar la cola FIFO de <b>Backorders</b> (prioridades, disparo FIFO y alertas SLA > 72h, también con <code>/backorders</code>), auditar envíos parciales / cancelaciones por línea, ejecutar <b>Inspección RMA</b> por línea (clasificando unidades en <i>Vendible</i>, <i>Cuarentena</i> o <i>Merma</i> desde el detalle de pedido) y gestionar <b>Compensaciones</b> pendientes desde Notificaciones.",
+                    "Consultar <b>'Métricas y Rendimiento'</b> (incluye KPIs de depósito y bloque de <b>Analítica del Asistente Bot</b>, también accesible con <code>/metricas_bot</code>) o <b>'Estadísticas de salida'</b> por rango temporal. Revisar pedidos demorados (niveles SLA 24h alerta / 48h crítico, incluyendo <i>parcialmente despachados</i> y envíos pendientes, con respaldo automático en Chat Equipo y Telegram cuando SMTP no está activo) con <code>/estancados</code>, gestionar la cola FIFO de <b>Backorders</b> (prioridades, disparo FIFO automático en fábrica/RMA/bajas, <b>Aviso Cliente</b> 1-clic y alertas SLA > 72h), auditar envíos parciales (con <b>QR Envío</b> individual) / cancelaciones por línea, ejecutar <b>Inspección RMA</b> por línea, configurar <b>Webhooks OMS</b> y gestionar <b>Compensaciones</b> pendientes desde Notificaciones.",
                     "Abrir <b>'Radar de anomalías'</b> para alertas tempranas y <b>'Heatmap y Picking'</b> para slotting.",
                     "Revisar el bloque <b>'Reposición urgente & FEFO'</b>: cuando la zona `picking` caiga por debajo del umbral y exista saldo en `pulmon`/`pallet`, pulsar <b>'Reponer Picking'</b> para trasladar el stock junto con sus lotes más próximos a vencer.",
                 ],

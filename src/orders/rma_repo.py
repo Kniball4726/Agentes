@@ -136,10 +136,27 @@ def _aplicar_efectos_stock_rma(
         except Exception as exc:
             logger.warning("No se pudo registrar movimiento informativo RMA_MERMA #%s: %s", nota_pedido, exc)
 
+    backorders_asignados = 0
+    if vendible_aplicado > 0 and vendibles_map:
+        try:
+            from ..core.backorder_allocator import disparar_fifo_por_connect_fn
+
+            res_fifo = disparar_fifo_por_connect_fn(
+                connect_fn,
+                items_ingresados=vendibles_map,
+                product_store=p_store_efectivo,
+                usuario=usuario,
+                rol="administrador",
+            )
+            backorders_asignados = int(res_fifo.get("total_unidades_asignadas", 0) or 0)
+        except Exception as exc_fifo:
+            logger.warning("No se pudo ejecutar asignación FIFO tras RMA vendible #%s: %s", nota_pedido, exc_fifo)
+
     return {
         "vendible_reingresado": vendible_aplicado,
         "cuarentena_registrada": cuarentena_aplicada,
         "merma_registrada": sum(c for _, _, c in merma_list),
+        "backorders_asignados": backorders_asignados,
     }
 
 
@@ -338,7 +355,7 @@ class RmaRepository:
             stock_mgr=stock_mgr,
             product_store=product_store,
         )
-        return {
+        resultado_rma = {
             "pedido_id": int(pedido_id),
             "nota_pedido": nota_pedido,
             "estado_ciclo": "devuelto",
@@ -346,8 +363,27 @@ class RmaRepository:
             "total_cuarentena": sum(v["cantidad_cuarentena"] for v in validados),
             "total_merma": efectos["merma_registrada"],
             "cuarentena_ubicacion_actualizada": efectos["cuarentena_registrada"],
+            "backorders_asignados": efectos.get("backorders_asignados", 0),
             "registros": registros_creados,
         }
+        try:
+            from ..webhook_manager import despachar_evento_webhook
+
+            despachar_evento_webhook(
+                "RMA_REGISTRADO",
+                {
+                    "pedido_id": int(pedido_id),
+                    "nota_pedido": nota_pedido,
+                    "total_vendible": resultado_rma["total_vendible"],
+                    "total_cuarentena": resultado_rma["total_cuarentena"],
+                    "total_merma": resultado_rma["total_merma"],
+                    "motivo": motivo_limpio,
+                    "usuario": usuario,
+                },
+            )
+        except Exception as exc_wh:
+            logger.warning("No se pudo despachar webhook RMA_REGISTRADO #%s: %s", nota_pedido, exc_wh)
+        return resultado_rma
 
 
 __all__ = ["DEFAULT_UBICACION_CUARENTENA", "RmaRepository"]

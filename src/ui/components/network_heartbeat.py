@@ -10,6 +10,8 @@ import weakref
 from typing import Any
 import flet as ft
 
+from ..thread_safe_ui import ejecutar_en_loop_ui
+
 
 def _referencia_segura_interfaz(interfaz: Any):
     """Devuelve una referencia débil al host si es soportado para evitar fugas de memoria."""
@@ -164,15 +166,22 @@ def iniciar_heartbeat_red_daemon(interfaz: Any) -> None:
                     conn.execute("SELECT 1").fetchone()
                 lat_ms = (time.monotonic() - t0) * 1000.0
                 nuevo_estado = "online" if lat_ms < 900.0 else "degraded"
-                actualizar_estado_conexion_ui(host, nuevo_estado, latencia_ms=lat_ms)
 
-                if getattr(host, "usuario_actual", None) is not None and hasattr(
-                    host, "actualizar_badge_chat"
-                ):
-                    try:
-                        host.actualizar_badge_chat(sonar_si_aumenta=True)
-                    except Exception:
-                        pass
+                def _aplicar_tick_ui(
+                    h: Any = host,
+                    est: str = nuevo_estado,
+                    lat: float = lat_ms,
+                ) -> None:
+                    actualizar_estado_conexion_ui(h, est, latencia_ms=lat)
+                    if getattr(h, "usuario_actual", None) is not None and hasattr(
+                        h, "actualizar_badge_chat"
+                    ):
+                        try:
+                            h.actualizar_badge_chat(sonar_si_aumenta=True)
+                        except Exception:
+                            pass
+
+                ejecutar_en_loop_ui(getattr(host, "page", None), _aplicar_tick_ui)
 
                 # Limpieza periódica de sesiones API expiradas cada ~5 minutos (25 iteraciones)
                 if _iter_count % 25 == 0:
@@ -183,7 +192,11 @@ def iniciar_heartbeat_red_daemon(interfaz: Any) -> None:
                         except Exception:
                             pass
             except Exception as ex_ping:
-                actualizar_estado_conexion_ui(host, "offline", mensaje=f"Error de enlace: {ex_ping}")
+                msg_err = f"Error de enlace: {ex_ping}"
+                ejecutar_en_loop_ui(
+                    getattr(host, "page", None),
+                    lambda h=host, m=msg_err: actualizar_estado_conexion_ui(h, "offline", mensaje=m),
+                )
             finally:
                 host = None
 

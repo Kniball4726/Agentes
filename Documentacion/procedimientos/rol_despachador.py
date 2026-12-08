@@ -63,7 +63,7 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
                 "nombre_boton": "📷 Escaneo de Rótulos QR Bulto a Bulto",
                 "icono_str": "[📷 Escanear QR]",
                 "modulo": "DESPACHO Y LOGÍSTICA",
-                "proposito_funcional": "Verifica cada caja o bulto mediante lectura óptica del rótulo QR (`REMITO:...|BULTO:i/N`). El pedido transiciona automáticamente a `DESPACHADO` únicamente cuando se completan los `N` bultos del remito, consolidando en el mismo acto su reserva previa de stock si existía.",
+                "proposito_funcional": "Verifica cada caja o bulto mediante lectura óptica del rótulo QR (`REMITO:...|BULTO:i/N` o por envío parcial `REMITO:...|ENVIO:k|BULTO:i/N`). El pedido (o el envío parcial correspondiente) transiciona automáticamente a `DESPACHADO` únicamente cuando se completan los `N` bultos del remito/envío, recalculando el estado OMS padre (`parcialmente_despachado` o `despachado`) y consolidando su reserva previa de stock si existía.",
                 "datos_modificados": "Tabla `pedidos_bultos_despacho` (control anti-duplicado por índice de bulto), transición automática en `pedidos` al completar `N/N` y consolidación atómica en `stock_reservations` / `stock_lots` / `products` (para pedidos cargados en modo reserva).",
                 "pasos_procedimiento": [
                     "En el campo de escaneo superior (o desde la app móvil `stockagent_mobile`), apuntar el lector láser o cámara al código QR del bulto.",

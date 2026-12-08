@@ -146,7 +146,9 @@ class OrderStore:
 
     # --- Eventos Atómicos por Pedido y Monitor SLA (OrderEventsRepository) ---
     listar_eventos_pedido = DelegadoAtributo("events_repo", OrderEventsRepository)
+    registrar_evento_personalizado = DelegadoAtributo("events_repo", OrderEventsRepository)
     listar_pedidos_estancados = DelegadoAtributo("events_repo", OrderEventsRepository)
+    listar_envios_pendientes_estancados = DelegadoAtributo("events_repo", OrderEventsRepository)
 
     # --- Cola de Reconciliación Cross-DB (CompensationRepository) ---
     registrar_compensacion_pendiente = DelegadoAtributo("compensation_repo", CompensationRepository)
@@ -165,6 +167,7 @@ class OrderStore:
     registrar_backorder = DelegadoAtributo("backorder_repo", BackorderRepository)
     listar_backorders = DelegadoAtributo("backorder_repo", BackorderRepository)
     listar_backorders_demorados = DelegadoAtributo("backorder_repo", BackorderRepository)
+    obtener_demanda_backorders_por_sku = DelegadoAtributo("backorder_repo", BackorderRepository)
     actualizar_backorder = DelegadoAtributo("backorder_repo", BackorderRepository)
     aplicar_asignacion_fifo_backorders = DelegadoAtributo("backorder_repo", BackorderRepository)
 
@@ -299,5 +302,6 @@ class OrderStore:
         "order_core_repo", OrderCoreRepository
     )
     obtener_items_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)
+    obtener_items_pendientes_picking = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     obtener_items_pedidos_lote = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     actualizar_datos_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)

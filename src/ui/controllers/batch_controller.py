@@ -210,16 +210,8 @@ class BatchTaskController:
 
         self._host.ocupado = True
         self._set_lock_fn(True)
-        self._host.progreso_barra.visible = True
-        self._host.progreso_barra.value = None
-        self._set_status_text(f"En curso: {nombre}", estado="en_curso")
-        self.actualizar_estado_botones()
-        self._sincronizar_sesiones()
-        self._host.page.update()
-
         salida = io.StringIO()
         exito = False
-        _asegurar_captura_aislada_por_hilo()
 
         def ejecutar() -> None:
             prev_buf = getattr(_CAPTURE_LOCAL, "buffer", None)
@@ -230,6 +222,14 @@ class BatchTaskController:
                 _CAPTURE_LOCAL.buffer = prev_buf
 
         try:
+            self._host.progreso_barra.visible = True
+            self._host.progreso_barra.value = None
+            self._set_status_text(f"En curso: {nombre}", estado="en_curso")
+            self.actualizar_estado_botones()
+            self._sincronizar_sesiones()
+            self._host.page.update()
+
+            _asegurar_captura_aislada_por_hilo()
             await asyncio.to_thread(ejecutar)
         except Exception as exc:
             detalle = traceback.format_exc()
@@ -268,9 +268,18 @@ class BatchTaskController:
             self._set_lock_fn(False)
             self._host.progreso_barra.visible = False
             self._host.progreso_barra.value = None
-            self.actualizar_estado_botones()
-            self._actualizar_estado()
-            self._sincronizar_sesiones()
+            try:
+                self.actualizar_estado_botones()
+            except Exception as err_btn:
+                logger.debug("Error restaurando estado de botones tras '%s': %s", nombre, err_btn)
+            try:
+                self._actualizar_estado()
+            except Exception as err_est:
+                logger.debug("Error actualizando dashboard tras '%s': %s", nombre, err_est)
+            try:
+                self._sincronizar_sesiones()
+            except Exception as err_sync:
+                logger.debug("Error sincronizando sesiones tras '%s': %s", nombre, err_sync)
         return exito
 
     def actualizar_progreso(self, actual: int, total: int, mensaje: str = "") -> None:

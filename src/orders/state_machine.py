@@ -22,7 +22,7 @@ ESTADOS_POST_DESPACHO_OMS: frozenset[str] = frozenset({
     "entregado",
     "devuelto",
 })
-ESTADOS_ESTANCABLES_SLA: tuple[str, ...] = ("reservado", "armado")
+ESTADOS_ESTANCABLES_SLA: tuple[str, ...] = ("reservado", "armado", "parcialmente_despachado")
 
 TRANSICIONES_NORMALES_OMS: dict[str, frozenset[str]] = {
     "reservado": frozenset({"armado", "en_backorder", "parcialmente_despachado", "despachado", "anulado"}),

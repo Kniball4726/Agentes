@@ -42,6 +42,7 @@ from ..dialogs import (
     mostrar_dialogo_ajuste_bultos_express,
     mostrar_dialogo_enviar_correo,
     mostrar_dialogo_escaner_qr_despacho,
+    mostrar_dialogo_creador_etiquetas,
     mostrar_modulo_despacho,
     mostrar_dialogo_formulario_producto,
     mostrar_dialogo_gestion_clientes,
@@ -197,6 +198,14 @@ class DialogCoordinator:
             _evento,
             close_drawer=True,
             roles=("despachador", "administrador"),
+        )
+
+    def mostrar_creador_etiquetas(self, _evento: ft.Event | None = None) -> None:
+        self._dispatch(
+            mostrar_dialogo_creador_etiquetas,
+            _evento,
+            close_drawer=True,
+            roles=("operador", "administrador"),
         )
 
     def mostrar_imprimir_descuentos(self, _evento: ft.Event | None = None) -> None:

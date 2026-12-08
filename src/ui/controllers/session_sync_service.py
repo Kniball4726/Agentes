@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import logging
-import threading
 from typing import Any, Callable, Iterable
 
 import flet as ft
 
 from ..design import colores_de
 from ..theme import ROJO
+from ..thread_safe_ui import ejecutar_en_loop_ui
 
 logger = logging.getLogger(__name__)
 _TITULO_VENTANA_BASE = "Control de Inventario Depósito Pasteur"
@@ -150,12 +150,18 @@ class SessionSyncService:
                     self._session_discard_fn,
                 )
             else:
-                # En producción se difunde en segundo plano para no bloquear el hilo de la UI
-                threading.Thread(
-                    target=_actualizar_una_sesion,
-                    args=(sesion, aviso_colaborativo, notificar_chat, self._session_discard_fn),
-                    daemon=True,
-                ).start()
+                # Despachar en el event loop de la sesión remota (no bloquea y evita carreras
+                # multi-hilo sobre Session.patch_control / asyncio.Queue de Flet Web).
+                ejecutar_en_loop_ui(
+                    getattr(sesion, "page", None),
+                    lambda s=sesion: _actualizar_una_sesion(
+                        s,
+                        aviso_colaborativo,
+                        notificar_chat,
+                        self._session_discard_fn,
+                    ),
+                    forzar_asincrono=True,
+                )
 
     def marcar_mensajes_chat_leidos(self, solo_tab: str | None = None) -> None:
         """Limpia el indicador de mensajes nuevos para el usuario actual al leer la pestaña."""

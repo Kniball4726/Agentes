@@ -22,6 +22,31 @@ from .sidebar_horizontal import construir_sidebar_horizontal_controls
 from .sidebar_quick_actions import construir_acceso_rapido_sidebar
 
 
+def _crear_boton_salir_sidebar(interfaz: Any) -> ft.OutlinedButton:
+    """Construye el botón 'Salir' visible en el pie del menú lateral para todos los roles."""
+    def _al_salir(evento: Any) -> None:
+        cerrar_drawer = getattr(interfaz, "cerrar_drawer_si_movil", None)
+        if callable(cerrar_drawer):
+            cerrar_drawer()
+        interfaz.cerrar_sesion(evento)
+
+    return ft.OutlinedButton(
+        content="Salir",
+        icon=ft.Icons.LOGOUT,
+        width=218,
+        height=44 if getattr(interfaz, "es_pantalla_movil", False) else 38,
+        tooltip="Cerrar sesión y volver al inicio de sesión",
+        style=ft.ButtonStyle(
+            color=ROJO,
+            icon_color=ROJO,
+            side=ft.BorderSide(1, ft.Colors.with_opacity(0.45, ROJO)),
+            shape=ft.RoundedRectangleBorder(radius=8),
+            overlay_color=ft.Colors.with_opacity(0.08, ROJO),
+        ),
+        on_click=_al_salir,
+    )
+
+
 def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
     """Genera la lista de controles para el panel lateral organizados en menús desplegables tipo acordeón."""
     if interfaz.usuario_actual is None:
@@ -223,7 +248,9 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
 
     controls.extend(
         [
-            ft.Container(height=8),
+            ft.Divider(height=14, color=interfaz.borde),
+            _crear_boton_salir_sidebar(interfaz),
+            ft.Container(height=6),
             ft.Row(
                 [
                     ft.Icon(ft.Icons.CIRCLE, color=ft.Colors.GREEN_600, size=10),

@@ -45,6 +45,7 @@ ALIAS_BOTONES: dict[str, str] = {
     "documentacion y estado": "documentacion y estado api",
     "claves de api externas": "gestion de claves api",
     "despacho (pedidos despachados)": "despacho",
+    "crear etiqueta qr": "crear etiqueta",
     "mercado libre api (credenciales)": "sincronizar mercado libre (api)",
 }
 
@@ -65,6 +66,21 @@ FICHAS_AYUDA_BOTONES: tuple[FichaAyudaBoton, ...] = (
         resultado="Pedido registrado en SQLite, stock actualizado e informe/rótulos disponibles.",
         advertencias="Control de idempotencia SHA-256 activo para impedir descuentos duplicados del mismo archivo.",
         roles_permitidos=frozenset({"operador"}),
+    ),
+    FichaAyudaBoton(
+        id_boton="crear_etiqueta_qr",
+        nombre="Crear Etiqueta",
+        seccion="PREPARACIÓN Y DESPACHO",
+        resumen="Genera etiquetas manuales A4 o térmicas 100×150 mm con contenido por caja y QR grande.",
+        proposito="Permite a Operadores y Administradores emitir etiquetas de despacho personalizadas con cliente, remito, cantidad de bultos, detalle individual de cada caja y código QR grande de alta legibilidad sin alterar el stock.",
+        pasos=(
+            "Ingresá el número de remito (opcionalmente usá la lupa para precargar desde un pedido existente) y seleccioná o escribí el cliente.",
+            "Indicá la cantidad de bultos y detallá qué contiene cada caja (o usá 'Aplicar a todas' si comparten descripción).",
+            "Elegí 'Generar PDF A4' (2 etiquetas grandes por hoja) o 'Térmica 100×150' para imprimir o descargar el rótulo.",
+        ),
+        resultado="PDF protegido generado en Rotulos/ con QR grande compatible con el escáner de despacho y trazabilidad en auditoría.",
+        advertencias="Exclusivo de Operador y Administrador (SoD). No descuenta inventario ni crea pedidos contables.",
+        roles_permitidos=frozenset({"operador", "administrador"}),
     ),
     FichaAyudaBoton(
         id_boton="despacho",

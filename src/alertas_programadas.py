@@ -12,9 +12,15 @@ import threading
 from datetime import date, datetime
 from pathlib import Path
 
+from .alertas_canales import despachar_alertas_respaldo
 from .core.environment import get_data_dir
 from .integrations.email_sender import enviar_via_smtp, guardar_config_email, obtener_config_email
-from .orders import DEFAULT_SLA_BACKORDERS_HORAS, DEFAULT_SLA_ESTANCADOS_HORAS, OrderStore
+from .orders import (
+    DEFAULT_SLA_ALERTA_TEMPRANA_HORAS,
+    DEFAULT_SLA_BACKORDERS_HORAS,
+    DEFAULT_SLA_ESTANCADOS_HORAS,
+    OrderStore,
+)
 from .paths import application_root  # noqa: F401 - compatibilidad retrocompatible con patches
 from .products import ProductStore
 
@@ -55,6 +61,12 @@ def construir_resumen(
     metricas_hoy = pedidos.obtener_metricas_dashboard(hoy, hoy)
     pendientes_cierre = len(pedidos.listar_pedidos_pendientes_cierre())
     estancados = pedidos.listar_pedidos_estancados(horas_sla=horas_sla, limit=25)
+    horas_envios_sla = min(horas_sla, DEFAULT_SLA_ALERTA_TEMPRANA_HORAS)
+    envios_estancados = pedidos.listar_envios_pendientes_estancados(
+        horas_sla=horas_envios_sla,
+        horas_critico=horas_sla,
+        limit=25,
+    )
     backorders_demorados = pedidos.listar_backorders_demorados(horas_sla=horas_bo, limit=25)
     despacho = metricas_hoy["estados_despacho"]
 
@@ -76,12 +88,25 @@ def construir_resumen(
         lineas.append(f"• Sin pedidos demorados por encima del umbral SLA ({horas_sla}h).")
     else:
         for est in estancados[:15]:
+            etiqueta_sla = str(est.get("nivel_sla", "critico")).upper()
             lineas.append(
-                f"• [#{est['nota_pedido']}] {est['cliente']} ({est['estado_ciclo'].upper()}) "
+                f"• [{etiqueta_sla}] [#{est['nota_pedido']}] {est['cliente']} ({est['estado_ciclo'].upper()}) "
                 f"→ {est['horas_espera']}h esperando despacho"
             )
         if len(estancados) > 15:
             lineas.append(f"  ... y {len(estancados) - 15} pedido(s) estancado(s) más.")
+
+    if envios_estancados:
+        lineas.extend([
+            "",
+            f"ENVÍOS PARCIALES PENDIENTES (> {horas_envios_sla}h sin salir): {len(envios_estancados)}",
+        ])
+        for env in envios_estancados[:15]:
+            etq_env = str(env.get("nivel_sla", "alerta")).upper()
+            lineas.append(
+                f"• [{etq_env}] [#{env['nota_pedido']}] Envío #{env['numero_envio']} ({env['cliente']}) "
+                f"[{env['estado_envio'].upper()}] → {env['horas_espera']}h"
+            )
 
     lineas.extend([
         "",
@@ -116,7 +141,7 @@ def construir_resumen(
         if len(grupo) > 25:
             lineas.append(f"  ... y {len(grupo) - 25} más.")
     lineas += ["", "Mensaje generado automáticamente por StockAgent."]
-    total_alertas = len(criticos) + len(estancados) + len(backorders_demorados)
+    total_alertas = len(criticos) + len(estancados) + len(envios_estancados) + len(backorders_demorados)
     asunto = (
         f"[StockAgent] {total_alertas} alerta(s) ({len(criticos)} stock, {len(estancados)} estancados >{horas_sla}h, {len(backorders_demorados)} backorders >{horas_bo}h) - {datetime.now().strftime('%d/%m/%Y')}"
         if total_alertas
@@ -125,8 +150,13 @@ def construir_resumen(
     return asunto, "\n".join(lineas), total_alertas
 
 
-def enviar_resumen_ahora(destinatarios: list[str] | None = None) -> tuple[bool, str]:
-    """Envía el resumen inmediatamente usando la configuración SMTP guardada."""
+def enviar_resumen_ahora(
+    destinatarios: list[str] | None = None,
+    *,
+    ruta_productos_db: Path | None = None,
+    ruta_pedidos_db: Path | None = None,
+) -> tuple[bool, str]:
+    """Envía el resumen por SMTP; si SMTP no está disponible o falla y hay alertas, usa respaldo Telegram + Chat."""
     config = obtener_config_email()
     if not destinatarios:
         destinatarios = [
@@ -134,10 +164,30 @@ def enviar_resumen_ahora(destinatarios: list[str] | None = None) -> tuple[bool, 
             for d in str(config["alertas"].get("destinatarios", "")).replace(";", ",").split(",")
             if d.strip()
         ]
-    if not destinatarios:
-        return False, "No hay destinatarios configurados para las alertas."
-    asunto, cuerpo, _ = construir_resumen()
-    return enviar_via_smtp(destinatarios, asunto, cuerpo, [], config)
+    asunto, cuerpo, total_alertas = construir_resumen(
+        ruta_productos_db=ruta_productos_db,
+        ruta_pedidos_db=ruta_pedidos_db,
+    )
+    razon_smtp = ""
+    if destinatarios:
+        ok_smtp, msg_smtp = enviar_via_smtp(destinatarios, asunto, cuerpo, [], config)
+        if ok_smtp:
+            return True, msg_smtp
+        razon_smtp = msg_smtp
+    else:
+        razon_smtp = "No hay destinatarios configurados para las alertas."
+
+    if total_alertas > 0:
+        respaldo = despachar_alertas_respaldo(
+            asunto=asunto,
+            cuerpo=cuerpo,
+            total_alertas=total_alertas,
+            ruta_pedidos_db=ruta_pedidos_db,
+        )
+        canales = respaldo.get("canales_exitosos") or []
+        if canales:
+            return True, f"Respaldo enviado vía {', '.join(canales)} (SMTP: {razon_smtp})"
+    return False, razon_smtp
 
 
 class PlanificadorAlertas(threading.Thread):

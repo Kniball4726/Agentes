@@ -16,11 +16,20 @@ def extraer_remito_de_codigo(texto: str) -> str:
 
 
 def extraer_datos_qr_despacho(texto: str) -> dict[str, Any]:
-    """Extrae remito, índice de bulto y total de bultos de un código QR de rótulo o texto plano."""
+    """Extrae remito, envío parcial opcional, índice de bulto y total de bultos de un código QR."""
     limpio = (texto or "").strip()
     remito = extraer_remito_de_codigo(limpio)
     bulto_num: int | None = None
     total_bultos: int | None = None
+    envio_num: int | None = None
+    coinc_envio = re.search(r"ENVIO:\s*(\d+)", limpio, re.IGNORECASE)
+    if coinc_envio:
+        try:
+            valor_env = int(coinc_envio.group(1))
+            if valor_env >= 1:
+                envio_num = valor_env
+        except ValueError:
+            envio_num = None
     coinc_bulto = re.search(r"BULTOS?:\s*(\d+)\s*/\s*(\d+)", limpio, re.IGNORECASE)
     if coinc_bulto:
         try:
@@ -29,11 +38,14 @@ def extraer_datos_qr_despacho(texto: str) -> dict[str, Any]:
         except ValueError:
             bulto_num = None
             total_bultos = None
-    return {
+    resultado: dict[str, Any] = {
         "remito": remito,
         "bulto_num": bulto_num,
         "total_bultos": total_bultos,
     }
+    if envio_num is not None:
+        resultado["envio_num"] = envio_num
+    return resultado
 
 
 def construir_respuesta_escaneo(
@@ -41,6 +53,7 @@ def construir_respuesta_escaneo(
     ok: bool,
     mensaje: str,
     pedido: Pedido | None = None,
+    envio_num: int | None = None,
     bultos_escaneados: list[int] | None = None,
     bultos_esperados: int = 0,
     completado: bool = False,
@@ -48,7 +61,7 @@ def construir_respuesta_escaneo(
     requiere_confirmacion_bultos: bool = False,
 ) -> dict[str, Any]:
     """Construye el payload estándar de respuesta para un escaneo QR de despacho."""
-    return {
+    resp: dict[str, Any] = {
         "ok": ok,
         "completado": completado,
         "duplicado": duplicado,
@@ -58,3 +71,6 @@ def construir_respuesta_escaneo(
         "bultos_escaneados": bultos_escaneados if bultos_escaneados is not None else [],
         "bultos_esperados": bultos_esperados,
     }
+    if envio_num is not None:
+        resp["envio_num"] = envio_num
+    return resp

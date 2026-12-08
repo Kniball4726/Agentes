@@ -8,6 +8,12 @@ from typing import Any, Callable
 import flet as ft
 
 from ...orders import Pedido
+from ..components.card_styles import (
+    avatar_icono_sync,
+    borde_tarjeta_sync,
+    sombra_tarjeta_sync,
+    tarjeta_kpi_sync,
+)
 from ..design import par_accion_tarjeta
 from ..theme import ROJO
 
@@ -19,44 +25,14 @@ def construir_kpi_despacho(
     icono: Any,
     color_acento: Any,
 ) -> ft.Container:
-    """Construye una tarjeta KPI compacta para el encabezado del módulo Despacho."""
-    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
-    valor_control.max_lines = 1
-    valor_control.overflow = ft.TextOverflow.ELLIPSIS
-    return ft.Container(
-        expand=True,
-        bgcolor=interfaz.superficie,
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.22, color_acento) if es_oscuro else interfaz.borde),
-        border_radius=10,
-        padding=ft.Padding.symmetric(horizontal=12, vertical=10),
-        content=ft.Row(
-            [
-                ft.Container(
-                    width=36,
-                    height=36,
-                    border_radius=9,
-                    bgcolor=ft.Colors.with_opacity(0.16, color_acento),
-                    alignment=ft.Alignment.CENTER,
-                    content=ft.Icon(icono, color=color_acento, size=18),
-                ),
-                ft.Column(
-                    [
-                        ft.Text(
-                            titulo,
-                            size=11,
-                            color=interfaz.secundario,
-                            max_lines=2,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                        ),
-                        valor_control,
-                    ],
-                    spacing=1,
-                    expand=True,
-                ),
-            ],
-            spacing=10,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
+    """Construye una tarjeta KPI estilo Syncfusion para el encabezado del módulo Despacho."""
+    return tarjeta_kpi_sync(
+        interfaz,
+        titulo=titulo,
+        valor_control=valor_control,
+        icono=icono,
+        color_acento=color_acento,
+        compacto=True,
     )
 
 
@@ -189,17 +165,26 @@ def construir_tarjeta_pedido_pendiente(
         on_click=lambda _e, p=pedido: on_despachar_manual(p),
     )
 
+    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
+    color_acento_card = ROJO if destacado else (ft.Colors.AMBER_500 if parcial else ft.Colors.BLUE_500)
     return ft.Container(
         bgcolor=interfaz.superficie,
-        border=ft.Border.all(1.5 if (destacado or parcial) else 1, borde_color),
-        border_radius=10,
-        padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+        border=borde_tarjeta_sync(
+            interfaz,
+            color_acento_card,
+            acento_izquierdo=True,
+            grosor_acento=4.0 if (destacado or parcial) else 3.0,
+        ),
+        border_radius=12,
+        padding=ft.Padding.symmetric(horizontal=13, vertical=11),
+        shadow=sombra_tarjeta_sync(es_oscuro, sutil=not destacado),
         content=ft.Column(
             [
                 par_accion_tarjeta(interfaz, info_col, btn_despachar, umbral=640.0, spacing=10),
+                ft.Divider(height=6, color=ft.Colors.with_opacity(0.10, interfaz.texto)),
                 _construir_chips_bultos(interfaz, pedido.bultos, bultos_escaneados),
             ],
-            spacing=8,
+            spacing=6,
             tight=True,
         ),
     )
@@ -209,29 +194,24 @@ def construir_tarjeta_pedido_despachado(
     interfaz: Any,
     pedido: Pedido,
 ) -> ft.Container:
-    """Renderiza una tarjeta de solo lectura para un pedido ya despachado (o entregado)."""
+    """Renderiza una tarjeta estilo Syncfusion en solo lectura para un pedido ya despachado o entregado."""
+    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
     est = (pedido.estado_despacho or "despachado").strip().lower()
     es_entregado = est == "entregado"
-    badge_color = ft.Colors.TEAL_600 if es_entregado else ft.Colors.GREEN_600
+    badge_color = ft.Colors.TEAL_500 if es_entregado else ft.Colors.GREEN_500
     fecha_desp = pedido.despachado_at or pedido.created_at or ""
     quien = pedido.despachado_por or "Sin registrar"
     guia_txt = f" · Guía: {pedido.numero_guia}" if getattr(pedido, "numero_guia", "") else ""
 
     return ft.Container(
         bgcolor=interfaz.superficie,
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.35, badge_color)),
-        border_radius=10,
-        padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+        border=borde_tarjeta_sync(interfaz, badge_color, acento_izquierdo=True, grosor_acento=3.5),
+        border_radius=12,
+        padding=ft.Padding.symmetric(horizontal=13, vertical=11),
+        shadow=sombra_tarjeta_sync(es_oscuro, sutil=True),
         content=ft.Row(
             [
-                ft.Container(
-                    width=36,
-                    height=36,
-                    border_radius=9,
-                    bgcolor=ft.Colors.with_opacity(0.15, badge_color),
-                    alignment=ft.Alignment.CENTER,
-                    content=ft.Icon(ft.Icons.LOCAL_SHIPPING, color=badge_color, size=18),
-                ),
+                avatar_icono_sync(ft.Icons.LOCAL_SHIPPING, badge_color, modo_oscuro=es_oscuro, tamano=38, tamano_icono=19, radio=10),
                 ft.Column(
                     [
                         ft.Row(

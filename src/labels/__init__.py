@@ -5,6 +5,16 @@ from .a4_labels import (
     generar_etiquetas_bultos_pdf,
     generar_etiquetas_lote_pedidos_pdf,
 )
+from .manual_labels import (
+    MAX_BULTOS_ETIQUETA_MANUAL,
+    QR_TAMANO_A4_CM,
+    QR_TAMANO_TERMICO_CM,
+    ROLES_AUTORIZADOS_ETIQUETAS_MANUALES,
+    SolicitudEtiquetaManual,
+    construir_payload_qr_manual,
+    generar_etiquetas_manuales_pdf,
+    validar_solicitud_etiqueta_manual,
+)
 from .thermal_labels import generar_etiquetas_termicas_pdf
 from .utils import (
     COLUMNAS_POR_HOJA,
@@ -31,5 +41,13 @@ __all__ = [
     "construir_payload_qr_etiqueta",
     "generar_etiquetas_bultos_pdf",
     "generar_etiquetas_lote_pedidos_pdf",
+    "generar_etiquetas_manuales_pdf",
     "generar_etiquetas_termicas_pdf",
+    "construir_payload_qr_manual",
+    "validar_solicitud_etiqueta_manual",
+    "SolicitudEtiquetaManual",
+    "MAX_BULTOS_ETIQUETA_MANUAL",
+    "QR_TAMANO_A4_CM",
+    "QR_TAMANO_TERMICO_CM",
+    "ROLES_AUTORIZADOS_ETIQUETAS_MANUALES",
 ]

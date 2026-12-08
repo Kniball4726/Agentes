@@ -482,6 +482,65 @@ class OrderCoreRepository:
             ).fetchall()
         return [(r["codigo"], r["descripcion"], int(r["cantidad"])) for r in rows]
 
+    def obtener_items_pendientes_picking(self, pedido_id: int) -> list[tuple[str, str, int]]:
+        """Retorna únicamente los ítems con saldo pendiente de armado/picking.
+
+        - Si el pedido posee envíos parciales (`pedido_envios`) activos, suma solo los ítems
+          de los envíos en estado `'pendiente'` o `'armado'` (excluye envíos ya despachados/entregados).
+        - En pedidos estándar sin envíos parciales, descuenta `cantidad_despachada` y `cantidad_cancelada`
+          y excluye líneas con saldo neto `<= 0`.
+        """
+        with self._connect() as connection:
+            tiene_envios = connection.execute(
+                """
+                SELECT 1
+                FROM pedido_envios
+                WHERE pedido_id = ? AND estado_envio != 'cancelado'
+                LIMIT 1
+                """,
+                (int(pedido_id),),
+            ).fetchone()
+            if tiene_envios is not None:
+                rows = connection.execute(
+                    """
+                    SELECT ei.codigo AS codigo,
+                           COALESCE(pi.descripcion, ei.codigo) AS descripcion,
+                           SUM(ei.cantidad) AS pendiente
+                    FROM pedido_envio_items ei
+                    JOIN pedido_envios e ON e.id = ei.envio_id
+                    LEFT JOIN pedido_items pi ON pi.id = ei.pedido_item_id
+                    WHERE e.pedido_id = ?
+                      AND e.estado_envio IN ('pendiente', 'armado')
+                    GROUP BY ei.codigo, COALESCE(pi.descripcion, ei.codigo)
+                    HAVING SUM(ei.cantidad) > 0
+                    ORDER BY MIN(ei.id) ASC
+                    """,
+                    (int(pedido_id),),
+                ).fetchall()
+                return [(str(r["codigo"]), str(r["descripcion"]), int(r["pendiente"])) for r in rows]
+
+            rows = connection.execute(
+                """
+                SELECT codigo,
+                       descripcion,
+                       MAX(
+                           0,
+                           (CASE WHEN cantidad_solicitada > 0 THEN cantidad_solicitada ELSE cantidad END)
+                           - COALESCE(cantidad_despachada, 0)
+                           - COALESCE(cantidad_cancelada, 0)
+                       ) AS pendiente
+                FROM pedido_items
+                WHERE pedido_id = ?
+                ORDER BY id ASC
+                """,
+                (int(pedido_id),),
+            ).fetchall()
+        return [
+            (str(r["codigo"]), str(r["descripcion"]), int(r["pendiente"]))
+            for r in rows
+            if int(r["pendiente"]) > 0
+        ]
+
     def obtener_items_pedidos_lote(
         self, pedido_ids: list[int] | tuple[int, ...]
     ) -> dict[int, list[tuple[str, str, int]]]:

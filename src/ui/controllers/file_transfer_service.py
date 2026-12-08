@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import shutil
 import weakref
@@ -13,6 +14,15 @@ import flet as ft
 from ...core.security_utils import resolver_ruta_confinada, sanitizar_componente_archivo
 
 logger = logging.getLogger(__name__)
+
+_PICK_FILES_TIMEOUT_S = 180.0
+_ERRORES_PICKER_RECUPERABLES = (
+    "not registered",
+    "must be added to the page",
+    "multiple_request",
+    "already active",
+    "control with id",
+)
 
 _MAGIC_BYTES_EXT: dict[str, tuple[bytes, ...]] = {
     "pdf": (b"%PDF-",),
@@ -47,6 +57,32 @@ def _reservar_destino_exclusivo(carpeta_destino: Path, stem: str, suffix: str) -
             contador += 1
 
 
+def _esta_indexado_en_sesion_flet(page: Any, control: Any) -> bool:
+    """Verifica si `control` sigue montado en `page.session.index` para sesiones Flet reales."""
+    if not isinstance(page, ft.Page):
+        return True
+    session = getattr(page, "session", None)
+    index = getattr(session, "index", None) if session is not None else None
+    if index is None or not hasattr(index, "get"):
+        return True
+    # Antes del primer page_patch inicial, session.index solo contiene el Page raíz.
+    try:
+        if len(index) <= 1:
+            return True
+    except TypeError:
+        return True
+    ctrl_id = getattr(control, "_i", None)
+    if not isinstance(ctrl_id, int):
+        return False
+    return index.get(ctrl_id) is control
+
+
+def _es_error_picker_recuperable(error: Exception) -> bool:
+    """Detecta fallos de FilePicker desincronizado/desmontado que se corrigen recreándolo."""
+    msg = str(error).lower()
+    return any(tok in msg for tok in _ERRORES_PICKER_RECUPERABLES)
+
+
 class FileTransferService:
     """Gestiona el servicio FilePicker de Flet 1.0 y las operaciones de carga y descarga."""
 
@@ -59,6 +95,14 @@ class FileTransferService:
         self._host = host
         self._notify_fn = notify_fn
         self._on_files_saved = on_files_saved
+        self._pick_en_curso: bool = False
+        self._pick_seq: int = 0
+
+    def resetear_estado_picker(self) -> None:
+        """Limpia estado pendiente y recrea el FilePicker tras reconexión (F5 / microcorte)."""
+        self._pick_en_curso = False
+        self._pick_seq += 1
+        self.asegurar_file_picker(forzar_recrear=True)
 
     def _notificar(self, mensaje: str) -> None:
         fn = self._notify_fn or getattr(self._host, "notificar", None)
@@ -76,30 +120,66 @@ class FileTransferService:
         if callable(sync):
             sync()
 
+    def _remover_picker_anterior(self, page: Any, reg: Any, fp_actual: Any) -> None:
+        """Desvincula un FilePicker previo sin corromper el lock interno de ServiceRegistry."""
+        if hasattr(page, "overlay") and page.overlay is not None:
+            try:
+                page.overlay = [c for c in page.overlay if c is not fp_actual]
+            except Exception:
+                pass
+        if hasattr(page, "services") and page.services is not None:
+            try:
+                page.services[:] = [s for s in page.services if s is not fp_actual]
+            except Exception:
+                try:
+                    page.services = [s for s in page.services if s is not fp_actual]
+                except Exception:
+                    pass
+        if reg is not None and hasattr(reg, "_services"):
+            lock = getattr(reg, "_lock", None)
+            try:
+                if lock is not None:
+                    with lock:
+                        reg._services = [s for s in reg._services if s is not fp_actual]
+                else:
+                    reg._services = [s for s in reg._services if s is not fp_actual]
+            except Exception:
+                pass
+
+    def _crear_file_picker_en_contexto(self, page: Any) -> ft.FilePicker:
+        """Instancia un FilePicker con el contexto de página activo para auto-registro en Flet 1.0."""
+        if isinstance(page, ft.Page):
+            try:
+                from flet.controls.context import _context_page
+
+                token = _context_page.set(page)
+                try:
+                    return ft.FilePicker()
+                finally:
+                    _context_page.reset(token)
+            except Exception:
+                pass
+        return ft.FilePicker()
+
     def asegurar_file_picker(self, forzar_recrear: bool = False) -> None:
-        """Asegura que FilePicker esté registrado exclusivamente como servicio sin contaminar el overlay."""
+        """Asegura que FilePicker esté montado y sincronizado en ServiceRegistry sin corromper su padre."""
         page = self._host.page
         reg = getattr(page, "_services", None)
+        es_service_registry = type(reg).__name__ == "ServiceRegistry"
         fp_actual = getattr(self._host, "file_picker", None)
 
-        if forzar_recrear or fp_actual is None:
+        necesita_recrear = bool(forzar_recrear or fp_actual is None)
+        if not necesita_recrear and es_service_registry and isinstance(page, ft.Page):
+            en_registro = hasattr(reg, "_services") and any(s is fp_actual for s in reg._services)
+            en_sesion = _esta_indexado_en_sesion_flet(page, fp_actual)
+            if not en_registro or not en_sesion:
+                logger.info("FilePicker desincronizado de la sesión Flet; recreando instancia limpia.")
+                necesita_recrear = True
+
+        if necesita_recrear:
             if fp_actual is not None:
-                if hasattr(page, "overlay") and page.overlay is not None:
-                    try:
-                        page.overlay = [c for c in page.overlay if c is not fp_actual]
-                    except Exception:
-                        pass
-                if hasattr(page, "services") and page.services is not None:
-                    try:
-                        page.services = [s for s in page.services if s is not fp_actual]
-                    except Exception:
-                        pass
-                if reg is not None and hasattr(reg, "_services"):
-                    try:
-                        reg._services = [s for s in reg._services if s is not fp_actual]
-                    except Exception:
-                        pass
-            self._host.file_picker = ft.FilePicker()
+                self._remover_picker_anterior(page, reg, fp_actual)
+            self._host.file_picker = self._crear_file_picker_en_contexto(page)
 
         fp = self._host.file_picker
         # En Flet 1.0 FilePicker es un Servicio no visual: mantenerlo fuera de overlay.
@@ -107,12 +187,14 @@ class FileTransferService:
             while fp in page.overlay:
                 page.overlay.remove(fp)
 
+        # Mantener referencia fuerte en page.services (View.services tiene skip=True, no duplica
+        # serialización, pero protege contra unregister_services() en Python 3.11).
         if hasattr(page, "services") and page.services is not None:
             if not any(s is fp for s in page.services):
                 page.services.append(fp)
 
-        if type(reg).__name__ == "ServiceRegistry":
-            if getattr(reg, "parent", None) is None:
+        if es_service_registry:
+            if getattr(reg, "parent", None) is None and isinstance(page, ft.Page):
                 try:
                     reg._parent = weakref.ref(page)
                 except Exception:
@@ -122,11 +204,12 @@ class FileTransferService:
                     reg.register_service(fp)
                 except Exception:
                     pass
-
-        try:
-            fp._parent = weakref.ref(page)
-        except Exception:
-            pass
+        elif getattr(fp, "parent", None) is not page:
+            # Solo asignar _parent manual en mocks/entornos sin ServiceRegistry real.
+            try:
+                fp._parent = weakref.ref(page)
+            except Exception:
+                pass
 
     async def descargar_archivo_navegador(self, ruta: Path) -> None:
         """Envía el contenido de un archivo local al navegador mediante FilePicker.save_file."""
@@ -142,31 +225,75 @@ class FileTransferService:
             logger.warning("Error al descargar archivo en navegador: %s", error)
             self._notificar(f"No se pudo descargar el archivo en el navegador:\n{error}")
 
+    async def _invocar_pick_files_con_recuperacion(self, titulo: str) -> list[Any]:
+        """Invoca FilePicker.pick_files con timeout acotado y autorrecuperación ante estado atascado."""
+        recrear_por_atasco = self._pick_en_curso
+        self._pick_seq += 1
+        mi_seq = self._pick_seq
+        self._pick_en_curso = True
+        try:
+            if recrear_por_atasco:
+                logger.warning(
+                    "Selector de archivos previo quedó pendiente; recreando FilePicker antes de reabrir."
+                )
+            self.asegurar_file_picker(forzar_recrear=recrear_por_atasco)
+
+            for intento in range(2):
+                try:
+                    return list(
+                        await asyncio.wait_for(
+                            self._host.file_picker.pick_files(
+                                dialog_title=titulo,
+                                file_type=ft.FilePickerFileType.ANY,
+                                allowed_extensions=None,
+                                allow_multiple=True,
+                                with_data=True,
+                                cancel_upload_on_window_blur=False,
+                            ),
+                            timeout=_PICK_FILES_TIMEOUT_S,
+                        )
+                        or []
+                    )
+                except TimeoutError:
+                    if self._pick_seq == mi_seq:
+                        logger.warning("Timeout esperando respuesta de FilePicker; reiniciando instancia.")
+                        self.asegurar_file_picker(forzar_recrear=True)
+                    return []
+                except Exception as error:
+                    if self._pick_seq != mi_seq:
+                        return []
+                    if intento == 0 and _es_error_picker_recuperable(error):
+                        logger.warning(
+                            "FilePicker desincronizado (%s); recreando instancia y reintentando.",
+                            error,
+                        )
+                        self.asegurar_file_picker(forzar_recrear=True)
+                        continue
+                    raise
+            return []
+        finally:
+            if self._pick_seq == mi_seq:
+                self._pick_en_curso = False
+
     async def subir_archivos_desde_pc(
         self,
         carpeta_destino: Path,
         extensiones: list[str],
         titulo: str = "Seleccionar archivo(s) desde esta PC",
         al_terminar: Callable[[list[Path]], None] | None = None,
+        notificar_cambio_estado: bool = True,
     ) -> list[Path]:
         """Abre el selector del sistema/navegador y guarda archivos válidos en destino."""
         try:
-            self.asegurar_file_picker()
             ext_limpias: list[str] = []
             for ext in extensiones:
                 e = ext.lstrip(".").lower()
                 if e not in ext_limpias:
                     ext_limpias.append(e)
-            seleccionados = await self._host.file_picker.pick_files(
-                dialog_title=titulo,
-                file_type=ft.FilePickerFileType.ANY,
-                allowed_extensions=None,
-                allow_multiple=True,
-                with_data=True,
-                cancel_upload_on_window_blur=False,
-            )
+            seleccionados = await self._invocar_pick_files_con_recuperacion(titulo)
         except Exception as error:
             logger.warning("Error al abrir selector de archivos: %s", error)
+            self.asegurar_file_picker(forzar_recrear=True)
             self._notificar(f"Error al abrir el selector de archivos:\n{error}")
             return []
 
@@ -246,5 +373,6 @@ class FileTransferService:
         if guardados:
             if al_terminar is not None:
                 al_terminar(guardados)
-            self._notificar_guardado()
+            if notificar_cambio_estado:
+                self._notificar_guardado()
         return guardados

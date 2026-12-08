@@ -264,7 +264,7 @@ def ejecutar_anulacion_pedido_tx(
     if getattr(pedido_actual, "estado", "") == "anulado":
         return f"El pedido {pedido.nota_pedido} ya se encontraba anulado.", ""
 
-    _, unidades_restituidas, unidades_liberadas = liberar_o_restituir_para_baja(
+    devoluciones_anul, unidades_restituidas, unidades_liberadas = liberar_o_restituir_para_baja(
         interfaz,
         pedido_actual,
         motivo_reserva=motivo_txt or "Anulación de pedido reservado",
@@ -289,6 +289,13 @@ def ejecutar_anulacion_pedido_tx(
         accion="ANULAR_PEDIDO",
         detalle=detalle_aud,
     )
+    if devoluciones_anul:
+        try:
+            from ...core.backorder_allocator import disparar_fifo_desde_interfaz
+
+            disparar_fifo_desde_interfaz(interfaz, _instanciar_stock_manager_baja(interfaz), devoluciones_anul)
+        except Exception:
+            pass
     msg = f"Pedido {pedido.nota_pedido} anulado correctamente."
     if unidades_liberadas > 0:
         msg += f" Se liberó la reserva activa de {unidades_liberadas} unidades al disponible."
@@ -309,6 +316,7 @@ def ejecutar_baja_transaccional(
     """Ejecuta desarmado o eliminación con rollback de restitución física ante fallos."""
     estaba_anulado = getattr(pedido_actual, "estado", "") == "anulado"
     unidades_liberadas = [0]
+    devoluciones_capturadas: list[dict[str, int]] = [{}]
 
     def _restituir() -> dict[str, int]:
         if estaba_anulado:
@@ -319,6 +327,7 @@ def ejecutar_baja_transaccional(
             motivo_reserva=motivo_txt or ("Eliminación de pedido" if es_eliminar else "Desarmado de pedido"),
         )
         unidades_liberadas[0] = liberadas
+        devoluciones_capturadas[0] = dict(devoluciones or {})
         return devoluciones
 
     _, msg_exito, aviso_colab = ejecutar_baja_pedido_con_restitucion(
@@ -336,6 +345,17 @@ def ejecutar_baja_transaccional(
             interfaz, devs, pedido_actual.nota_pedido
         ),
     )
+    if devoluciones_capturadas[0]:
+        try:
+            from ...core.backorder_allocator import disparar_fifo_desde_interfaz
+
+            disparar_fifo_desde_interfaz(
+                interfaz,
+                _instanciar_stock_manager_baja(interfaz),
+                devoluciones_capturadas[0],
+            )
+        except Exception:
+            pass
     return msg_exito, aviso_colab
 
 

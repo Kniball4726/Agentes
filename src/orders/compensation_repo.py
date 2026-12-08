@@ -173,7 +173,22 @@ class CompensationRepository:
         items = comp["items"]
         tipo = comp["tipo_operacion"]
         if items:
-            if tipo == "REVERTIR_RESTITUCION":
+            if tipo == "RESERVA_FIFO_BACKORDER":
+                p_store = getattr(stock_mgr, "product_store", None) or stock_mgr
+                if p_store is None or not hasattr(p_store, "reservar_stock"):
+                    raise OrderStoreError(
+                        "No se encontró un ProductStore con soporte de reservas para reintentar RESERVA_FIFO_BACKORDER."
+                    )
+                p_store.reservar_stock(
+                    [(sku, int(cant)) for sku, cant in items.items()],
+                    referencia_id=comp["nota_pedido"] or f"COMP-{comp_id}",
+                    referencia_tipo="pedido",
+                    usuario=usuario,
+                    nota=f"Reintento reserva FIFO #{comp['nota_pedido']}",
+                    asignar_fefo=False,
+                    permitir_parcial=True,
+                )
+            elif tipo == "REVERTIR_RESTITUCION":
                 if hasattr(stock_mgr, "descontar_mercado_full"):
                     stock_mgr.descontar_mercado_full(
                         descuentos=items,

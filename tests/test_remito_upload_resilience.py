@@ -1,0 +1,309 @@
+"""Pruebas de regresión para resiliencia de FilePicker, reconexión F5, UI thread-safe y lock global."""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import contextmanager
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Iterator
+from unittest.mock import AsyncMock, MagicMock
+
+import flet as ft
+import msgpack
+from flet.controls.base_control import BaseControl
+from flet.controls.context import _context_page
+from flet.messaging.connection import Connection
+from flet.messaging.protocol import configure_encode_object_for_msgpack
+from flet.messaging.session import Session
+
+from src.flet_gui import InterfazFlet
+from src.ui.controllers.batch_controller import BatchTaskController
+from src.ui.controllers.file_transfer_service import FileTransferService
+from src.ui.dialogs.pedidos_crear_componentes import SelectorComprobantePedido
+from src.ui.protocols import AppDependencies
+from src.ui.thread_safe_ui import ejecutar_en_loop_ui
+
+
+class _RealMsgpackConn(Connection):
+    """Conexión Flet mínima que serializa parches reales para poblar `Session.index`."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.pubsubhub = object()
+        self.mensajes: list[object] = []
+
+    def send_message(self, message) -> None:
+        msgpack.packb(
+            [message.action, message.body],
+            default=configure_encode_object_for_msgpack(BaseControl),
+        )
+        self.mensajes.append(message)
+
+
+@contextmanager
+def _sesion_flet_real() -> Iterator[tuple[Session, ft.Page]]:
+    conn = _RealMsgpackConn()
+    session = Session(conn)
+    page = session.page
+    token = _context_page.set(page)
+    try:
+        patch0 = session.get_page_patch()
+        msgpack.packb(patch0, default=configure_encode_object_for_msgpack(BaseControl))
+        yield session, page
+    finally:
+        _context_page.reset(token)
+
+
+def test_asegurar_file_picker_mantiene_service_registry_y_recrea_si_se_desincroniza() -> None:
+    with _sesion_flet_real() as (session, page):
+        host = SimpleNamespace(page=page, file_picker=None)
+        svc = FileTransferService(host)
+
+        svc.asegurar_file_picker()
+        fp1 = host.file_picker
+        assert isinstance(fp1, ft.FilePicker)
+        assert fp1._i in session.index
+        assert fp1.parent is page._services
+        assert fp1 in page._services._services
+
+        # Si por alguna carrera se pierde del índice de sesión, asegurar_file_picker debe recrearlo.
+        session.index.pop(fp1._i, None)
+        svc.asegurar_file_picker()
+        fp2 = host.file_picker
+        assert fp2 is not fp1
+        assert fp2._i in session.index
+        assert fp2.parent is page._services
+        assert len(page._services._services) == 1
+        assert all(s is not fp1 for s in page._services._services)
+        assert page._services._services[0] is fp2
+
+
+def test_subir_archivos_recupera_automaticamente_ante_control_no_registrado(tmp_path: Path) -> None:
+    page = MagicMock()
+    page.overlay = []
+    page.services = []
+    notificaciones: list[str] = []
+    host = SimpleNamespace(page=page, file_picker=ft.FilePicker())
+    svc = FileTransferService(host, notify_fn=notificaciones.append)
+
+    fp_inicial = host.file_picker
+    fp_inicial.pick_files = AsyncMock(
+        side_effect=RuntimeError(
+            "Error handling invoke method results. Control with ID 9 is not registered."
+        )
+    )
+
+    creados: list[ft.FilePicker] = []
+
+    def _crear_nuevo(_page):
+        nuevo = ft.FilePicker()
+        nuevo.pick_files = AsyncMock(
+            return_value=[SimpleNamespace(name="remito_ok.pdf", bytes=b"%PDF-1.7 ok", path=None)]
+        )
+        creados.append(nuevo)
+        return nuevo
+
+    svc._crear_file_picker_en_contexto = _crear_nuevo  # type: ignore[method-assign]
+
+    guardados = asyncio.run(
+        svc.subir_archivos_desde_pc(
+            carpeta_destino=tmp_path / "pedidos_archivos",
+            extensiones=["pdf"],
+            notificar_cambio_estado=False,
+        )
+    )
+
+    assert len(creados) == 1
+    assert host.file_picker is creados[0]
+    assert len(guardados) == 1
+    assert guardados[0].read_bytes() == b"%PDF-1.7 ok"
+    assert notificaciones == []
+
+
+def test_subir_archivos_recupera_selector_colgado_al_reintentar(tmp_path: Path) -> None:
+    page = MagicMock()
+    page.overlay = []
+    page.services = []
+    host = SimpleNamespace(page=page, file_picker=ft.FilePicker())
+    svc = FileTransferService(host, notify_fn=lambda _m: None)
+
+    bloqueo_llamada_1 = asyncio.Event()
+
+    async def _pick_colgado(**_kwargs):
+        await bloqueo_llamada_1.wait()
+        return []
+
+    host.file_picker.pick_files = _pick_colgado
+
+    def _crear_nuevo(_page):
+        nuevo = ft.FilePicker()
+        nuevo.pick_files = AsyncMock(
+            return_value=[SimpleNamespace(name="remito_2.pdf", bytes=b"%PDF-1.4 segundo", path=None)]
+        )
+        return nuevo
+
+    svc._crear_file_picker_en_contexto = _crear_nuevo  # type: ignore[method-assign]
+
+    async def _escenario() -> list[Path]:
+        tarea_1 = asyncio.create_task(
+            svc.subir_archivos_desde_pc(
+                carpeta_destino=tmp_path / "pedidos_archivos",
+                extensiones=["pdf"],
+                notificar_cambio_estado=False,
+            )
+        )
+        await asyncio.sleep(0.02)
+        assert svc._pick_en_curso is True
+
+        # El usuario vuelve a hacer clic en "Adjuntar Comprobante": debe recrear el picker y funcionar.
+        res_2 = await svc.subir_archivos_desde_pc(
+            carpeta_destino=tmp_path / "pedidos_archivos",
+            extensiones=["pdf"],
+            notificar_cambio_estado=False,
+        )
+        assert svc._pick_en_curso is False
+
+        # Liberar la llamada 1 obsoleta no debe romper ni reemplazar el picker nuevo.
+        picker_actual = host.file_picker
+        bloqueo_llamada_1.set()
+        res_1 = await tarea_1
+        assert res_1 == []
+        assert host.file_picker is picker_actual
+        return res_2
+
+    guardados = asyncio.run(_escenario())
+    assert len(guardados) == 1
+    assert guardados[0].name == "remito_2.pdf"
+
+
+def test_al_reconectar_f5_resetea_picker_y_registra_on_connect(tmp_path: Path) -> None:
+    page = MagicMock()
+    page.width = 1280
+    page.height = 800
+    page.overlay = []
+    page.services = []
+    page.controls = []
+    page.window = SimpleNamespace()
+    page.on_connect = None
+
+    fake_user_store = MagicMock()
+    fake_user_store.has_users = True
+    fake_order_store = MagicMock()
+    fake_order_store.contar_pedidos_pendientes_cierre_por_tipo.return_value = {"total": 0}
+    fake_order_store.contar_mensajes_no_leidos.return_value = 0
+    fake_menu = MagicMock()
+    fake_menu.ruta_excel_base = tmp_path / "Productos.xlsx"
+
+    deps = AppDependencies(
+        user_store=fake_user_store,
+        order_store=fake_order_store,
+        product_store=MagicMock(),
+        menu=fake_menu,
+        app_root_fn=lambda: tmp_path,
+    )
+    interfaz = InterfazFlet(page, deps=deps)
+
+    assert page.on_connect == interfaz._al_reconectar
+    fp_previo = interfaz.file_picker
+    interfaz.file_transfer_svc._pick_en_curso = True
+
+    interfaz._al_reconectar()
+    assert interfaz.file_transfer_svc._pick_en_curso is False
+    assert interfaz.file_picker is not fp_previo
+
+
+def test_batch_controller_libera_lock_global_si_falla_page_update_previo() -> None:
+    lock_state = {"activo": False}
+    host = SimpleNamespace(
+        ocupado=False,
+        progreso_barra=SimpleNamespace(visible=False, value=None),
+        estado_tarea=SimpleNamespace(value=""),
+        actividad=SimpleNamespace(controls=[]),
+        controles_tarea=[],
+        modo_oscuro=True,
+        texto="#ffffff",
+        page=MagicMock(),
+    )
+    host.page.update.side_effect = ConnectionResetError("Socket reiniciado antes de to_thread")
+
+    ctrl = BatchTaskController(
+        host,
+        get_global_lock_fn=lambda: lock_state["activo"],
+        set_global_lock_fn=lambda v: lock_state.__setitem__("activo", bool(v)),
+        notify_fn=lambda _m: None,
+        refresh_dashboard_fn=lambda: None,
+        sync_sessions_fn=lambda: None,
+    )
+
+    exito = asyncio.run(ctrl.ejecutar_tarea("Remito #1", lambda: None))
+    assert exito is False
+    assert host.ocupado is False
+    assert lock_state["activo"] is False
+
+
+def test_ejecutar_en_loop_ui_despacha_desde_worker_thread_al_hilo_del_loop() -> None:
+    async def _verificar() -> tuple[int, int]:
+        loop = asyncio.get_running_loop()
+        hilo_loop = threading.get_ident()
+        page_fake = SimpleNamespace(session=SimpleNamespace(connection=SimpleNamespace(loop=loop)))
+
+        listo = asyncio.Event()
+        hilo_ejecucion: list[int] = []
+
+        def _callback() -> None:
+            hilo_ejecucion.append(threading.get_ident())
+            listo.set()
+
+        def _worker() -> None:
+            assert threading.get_ident() != hilo_loop
+            ejecutar_en_loop_ui(page_fake, _callback)
+
+        t = threading.Thread(target=_worker)
+        t.start()
+        t.join(timeout=2.0)
+        await asyncio.wait_for(listo.wait(), timeout=2.0)
+        return hilo_loop, hilo_ejecucion[0]
+
+    hilo_loop, hilo_cb = asyncio.run(_verificar())
+    assert hilo_cb == hilo_loop
+
+
+def test_selector_comprobante_usa_data_dir_activo_y_evita_refresh_dashboard_en_modal(
+    tmp_path: Path, monkeypatch
+) -> None:
+    data_qa_dir = tmp_path / "data_qa"
+    data_qa_dir.mkdir(parents=True)
+    monkeypatch.setattr("src.ui.dialogs.pedidos_crear_componentes.get_data_dir", lambda: data_qa_dir)
+
+    pdf_falso = data_qa_dir / "pedidos_archivos" / "remito_qa.pdf"
+    pdf_falso.parent.mkdir(parents=True, exist_ok=True)
+    pdf_falso.write_bytes(b"%PDF-1.4 contenido qa")
+
+    llamadas: list[dict[str, object]] = []
+
+    async def _fake_subir(**kwargs):
+        llamadas.append(kwargs)
+        return [pdf_falso]
+
+    interfaz = MagicMock()
+    interfaz.modo_oscuro = True
+    interfaz.texto = "#ffffff"
+    interfaz.secundario = "#aaaaaa"
+    interfaz.borde = "#333333"
+    interfaz.es_pantalla_movil = False
+    interfaz.subir_archivos_desde_pc = _fake_subir
+    interfaz.order_store.buscar_pedido_por_hash.return_value = None
+
+    selector = SelectorComprobantePedido(
+        interfaz,
+        on_datos_extraidos=lambda *_a: None,
+        on_error=lambda _msg: None,
+    )
+    asyncio.run(selector.seleccionar_comprobante(None))
+
+    assert len(llamadas) == 1
+    assert llamadas[0]["carpeta_destino"] == data_qa_dir / "pedidos_archivos"
+    assert llamadas[0]["notificar_cambio_estado"] is False
+    assert selector.ruta_comprobante == [pdf_falso]

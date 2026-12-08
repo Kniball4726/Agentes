@@ -74,6 +74,13 @@ def registrar_ingreso_escaner(interfaz: Any, items_escaneados: dict[str, int], s
             except Exception:
                 pass
 
+        try:
+            from ...core.backorder_allocator import disparar_fifo_desde_interfaz
+
+            disparar_fifo_desde_interfaz(interfaz, sm, copia_items)
+        except Exception:
+            pass
+
     ejecutar_tarea_compatible(interfaz, "Ingreso de mercadería de fábrica", aplicar_ingreso)
     interfaz.notificar(f"✔ Ingreso registrado con éxito: {total_unidades} unidades ({cant_prods} productos) agregadas al stock.")
     interfaz.actualizar_estado()
@@ -126,6 +133,12 @@ def construir_tab_archivo_fabrica(interfaz: Any, modo_sobrescribir: ft.Checkbox)
                 print(f"[OK] {arch.name}: {len(res)} productos actualizados.")
                 for cod, (ant, nvo) in res.items():
                     print(f"     Código {cod}: {ant} -> {nvo}")
+                try:
+                    from ...core.backorder_allocator import disparar_fifo_desde_interfaz
+
+                    disparar_fifo_desde_interfaz(interfaz, sm, totales)
+                except Exception:
+                    pass
 
                 dest = interfaz.menu.carpeta_descontados / "Fabrica"
                 dest.mkdir(parents=True, exist_ok=True)

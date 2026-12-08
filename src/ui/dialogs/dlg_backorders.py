@@ -9,6 +9,7 @@ import flet as ft
 from ...core.backorder_allocator import asignar_backorders_fifo_por_ingreso
 from ..theme import ROJO
 from ._shared import resolve_stock_manager
+from .dlg_aviso_cliente_oms import mostrar_aviso_cliente_oms
 
 
 def _color_prioridad(prioridad: str) -> str:
@@ -101,6 +102,20 @@ def mostrar_backorders_pendientes(interfaz: Any, _evento: Any = None) -> None:
                 _refrescar()
 
             acciones_admin: list[ft.Control] = []
+            if rol in ("administrador", "operador"):
+                def _abrir_aviso(_e: Any, pid: int = bo["pedido_id"]) -> None:
+                    ped_obj = interfaz.order_store.obtener_pedido_por_id(pid)
+                    if ped_obj is not None:
+                        interfaz.page.pop_dialog()
+                        mostrar_aviso_cliente_oms(interfaz, ped_obj, tipo_inicial="backorder")
+
+                acciones_admin.append(
+                    ft.TextButton(
+                        "Aviso Cliente",
+                        icon=ft.Icons.MARK_CHAT_READ,
+                        on_click=_abrir_aviso,
+                    )
+                )
             if es_admin:
                 sig_prio = "urgente" if bo["prioridad"] != "urgente" else "normal"
                 acciones_admin.extend([

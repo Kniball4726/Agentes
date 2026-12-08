@@ -150,6 +150,8 @@ def configurar_ventana_shell(interfaz: Any, icon_path: Path) -> None:
     page.dark_theme = crear_tema_menus(ROJO, modo_oscuro=True)
     if hasattr(page, "on_resize"):
         page.on_resize = interfaz._al_redimensionar
+    if hasattr(page, "on_connect") and hasattr(interfaz, "_al_reconectar"):
+        page.on_connect = interfaz._al_reconectar
     if hasattr(page, "on_disconnect") and hasattr(interfaz, "_al_desconectar"):
         page.on_disconnect = interfaz._al_desconectar
     page.on_keyboard_event = interfaz._manejar_teclas_globales

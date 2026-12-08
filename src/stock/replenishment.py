@@ -2,11 +2,72 @@
 
 from datetime import datetime
 from pathlib import Path
-from typing import List
+from typing import Any, List
 
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+
+
+def _fila_a_dict(item: Any) -> dict[str, Any]:
+    if isinstance(item, dict):
+        return dict(item)
+    return {k: item[k] for k in item.keys()}
+
+
+def enriquecer_analisis_con_backorders(
+    analisis: List[Any],
+    backorders_por_sku: dict[str, int] | None,
+    catalogo_completo: List[Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Integra demanda activa de `pedido_backorders` en el cálculo de sugerencia a fábrica.
+
+    Para cada SKU con backorder activo, calcula `stock_neto = stock - unidades_backorder`
+    y asegura que `cantidad_sugerida_pedir` cubra el déficit de backorder más el objetivo `stock_maximo`.
+    """
+    bo_norm = {
+        str(k).strip().upper(): int(v or 0)
+        for k, v in (backorders_por_sku or {}).items()
+        if str(k).strip() and int(v or 0) > 0
+    }
+    filas: list[dict[str, Any]] = []
+    vistos: set[str] = set()
+
+    def _procesar(raw: Any) -> dict[str, Any]:
+        d = _fila_a_dict(raw)
+        cod_u = str(d.get("code", "")).strip().upper()
+        bo_qty = bo_norm.get(cod_u, 0)
+        stk = int(d.get("stock", 0) or 0)
+        s_max = int(d.get("stock_maximo", 0) or 0)
+        sug_orig = int(d.get("cantidad_sugerida_pedir", 0) or 0)
+        if bo_qty > 0:
+            stock_neto = stk - bo_qty
+            objetivo = max(0, s_max - stock_neto) if s_max > 0 else max(0, bo_qty - max(0, stk))
+            d["cantidad_sugerida_pedir"] = max(sug_orig, objetivo)
+            est = str(d.get("estado_inventario", "") or "").upper()
+            if est not in ("AGOTADO", "QUIEBRE INMINENTE"):
+                d["estado_inventario"] = "BACKORDER"
+        d["unidades_backorder"] = bo_qty
+        return d
+
+    for item in analisis:
+        d = _procesar(item)
+        cod_u = str(d.get("code", "")).strip().upper()
+        vistos.add(cod_u)
+        filas.append(d)
+
+    if bo_norm and catalogo_completo:
+        for item in catalogo_completo:
+            raw = _fila_a_dict(item)
+            cod_u = str(raw.get("code", "")).strip().upper()
+            if cod_u in vistos or cod_u not in bo_norm:
+                continue
+            d = _procesar(raw)
+            if int(d.get("cantidad_sugerida_pedir", 0)) > 0:
+                vistos.add(cod_u)
+                filas.append(d)
+
+    return filas
 
 
 def generar_pedido_sugerido_fabrica_excel(
@@ -14,7 +75,7 @@ def generar_pedido_sugerido_fabrica_excel(
     ruta_excel_base: Path,
     ruta_salida: Path | str | None = None,
 ) -> Path:
-    """Genera un archivo Excel formateado con el pedido sugerido a fábrica."""
+    """Genera un archivo Excel formateado con el pedido sugerido a fábrica (incluye columna EN BACKORDER)."""
     items_a_pedir = [p for p in analisis if int(p["cantidad_sugerida_pedir"]) > 0]
 
     wb = openpyxl.Workbook()
@@ -45,7 +106,7 @@ def generar_pedido_sugerido_fabrica_excel(
     align_left = Alignment(horizontal="left", vertical="center")
     align_right = Alignment(horizontal="right", vertical="center")
 
-    ws.merge_cells("A1:G1")
+    ws.merge_cells("A1:H1")
     celda_titulo = ws["A1"]
     celda_titulo.value = "SUGERENCIA DE PEDIDO A FÁBRICA"
     celda_titulo.fill = fill_titulo
@@ -54,7 +115,7 @@ def generar_pedido_sugerido_fabrica_excel(
     ws.row_dimensions[1].height = 36
 
     fecha_str = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-    ws.merge_cells("A2:G2")
+    ws.merge_cells("A2:H2")
     celda_meta = ws["A2"]
     celda_meta.value = f"Generado el: {fecha_str} | Productos sugeridos: {len(items_a_pedir)}"
     celda_meta.font = Font(name="Segoe UI", size=9, italic=True, color="64748B")
@@ -69,6 +130,7 @@ def generar_pedido_sugerido_fabrica_excel(
         ("STOCK MÁXIMO", align_center),
         ("CANTIDAD SUGERIDA A PEDIR", align_center),
         ("ESTADO", align_center),
+        ("EN BACKORDER", align_center),
     ]
     ws.row_dimensions[4].height = 24
     for col_idx, (enc, align) in enumerate(encabezados, start=1):
@@ -88,6 +150,7 @@ def generar_pedido_sugerido_fabrica_excel(
         s_max = int(item["stock_maximo"])
         pedir = int(item["cantidad_sugerida_pedir"])
         estado = str(item["estado_inventario"])
+        bo_cant = int(item["unidades_backorder"]) if "unidades_backorder" in item.keys() else 0
         total_unidades += pedir
 
         ws.cell(row=fila_actual, column=1, value=cod).alignment = align_center
@@ -104,9 +167,13 @@ def generar_pedido_sugerido_fabrica_excel(
         c_est.alignment = align_center
         c_est.font = font_agotado if estado == "AGOTADO" else font_quiebre
 
-        for col_idx in range(1, 8):
+        c_bo = ws.cell(row=fila_actual, column=8, value=bo_cant)
+        c_bo.alignment = align_center
+        c_bo.font = font_agotado if bo_cant > 0 else font_datos
+
+        for col_idx in range(1, 9):
             c = ws.cell(row=fila_actual, column=col_idx)
-            if col_idx not in (6, 7):
+            if col_idx not in (6, 7, 8):
                 c.font = font_datos
             c.border = borde_fino
 
@@ -127,15 +194,16 @@ def generar_pedido_sugerido_fabrica_excel(
         cell_tot.alignment = align_center
         cell_tot.border = borde_totales
         ws.cell(row=fila_actual, column=7, value="").border = borde_totales
+        ws.cell(row=fila_actual, column=8, value="").border = borde_totales
     else:
-        ws.merge_cells("A5:G5")
+        ws.merge_cells("A5:H5")
         c_vacio = ws["A5"]
         c_vacio.value = "No hay productos que requieran reposición actualmente."
         c_vacio.font = font_datos
         c_vacio.alignment = align_center
         ws.row_dimensions[5].height = 26
 
-    anchos = {1: 14, 2: 45, 3: 16, 4: 16, 5: 16, 6: 28, 7: 20}
+    anchos = {1: 14, 2: 45, 3: 16, 4: 16, 5: 16, 6: 28, 7: 20, 8: 16}
     for col_idx, ancho in anchos.items():
         letra = get_column_letter(col_idx)
         ws.column_dimensions[letra].width = ancho

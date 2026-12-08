@@ -65,8 +65,16 @@ def consolidar_ola_picking(
     for ped in pedidos:
         if getattr(ped, "estado", "") == "anulado":
             continue
-        items = order_store.obtener_items_pedido(ped.id)
+        items = None
+        if hasattr(order_store, "obtener_items_pendientes_picking"):
+            cand_items = order_store.obtener_items_pendientes_picking(ped.id)
+            if isinstance(cand_items, list):
+                items = cand_items
+        if items is None:
+            items = order_store.obtener_items_pedido(ped.id)
         for cod, desc, cant in items:
+            if int(cant) <= 0:
+                continue
             cod_limpio = str(cod).strip().upper()
             if not cod_limpio:
                 continue

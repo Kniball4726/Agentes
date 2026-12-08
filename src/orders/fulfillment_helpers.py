@@ -169,6 +169,33 @@ def _encolar_compensacion_reingreso(
     )
 
 
+def _activar_fifo_post_restitucion(
+    connect_fn: OrderConnectFn,
+    *,
+    sku: str,
+    unidades: int,
+    stock_mgr: Any | None,
+    product_store: Any | None,
+    usuario: str,
+    nota_pedido: str,
+) -> None:
+    """Intenta liberar backorders FIFO pendientes tras restituir stock por cancelación parcial."""
+    if unidades <= 0 or not sku:
+        return
+    try:
+        from ..core.backorder_allocator import disparar_fifo_por_connect_fn
+
+        p_store_ef = product_store or (getattr(stock_mgr, "product_store", None) if stock_mgr is not None else None)
+        disparar_fifo_por_connect_fn(
+            connect_fn,
+            items_ingresados={sku: int(unidades)},
+            product_store=p_store_ef,
+            usuario=usuario,
+        )
+    except Exception as exc_fifo:
+        logger.warning("No se pudo ejecutar asignación FIFO tras cancelación parcial #%s: %s", nota_pedido, exc_fifo)
+
+
 def restituir_stock_cancelacion_parcial(
     connect_fn: OrderConnectFn,
     *,
@@ -187,6 +214,15 @@ def restituir_stock_cancelacion_parcial(
     if unidades_fisicas > 0 and stock_mgr is not None:
         try:
             stock_mgr.registrar_ingreso_fabrica({sku: unidades_fisicas}, sobrescribir=False)
+            _activar_fifo_post_restitucion(
+                connect_fn,
+                sku=sku,
+                unidades=unidades_fisicas,
+                stock_mgr=stock_mgr,
+                product_store=product_store,
+                usuario=usuario,
+                nota_pedido=nota_pedido,
+            )
             return unidades_fisicas
         except Exception as exc:
             logger.error("Error restituyendo stock en cancelación parcial #%s: %s", nota_pedido, exc)
@@ -213,6 +249,15 @@ def restituir_stock_cancelacion_parcial(
                     usuario=usuario,
                     detalle=f"Cancelación parcial pedido #{nota_pedido}: {motivo}",
                 )
+            _activar_fifo_post_restitucion(
+                connect_fn,
+                sku=sku,
+                unidades=unidades_fisicas,
+                stock_mgr=stock_mgr,
+                product_store=product_store,
+                usuario=usuario,
+                nota_pedido=nota_pedido,
+            )
             return unidades_fisicas
         except Exception as exc:
             logger.error("Error restituyendo stock vía ProductStore en cancelación parcial #%s: %s", nota_pedido, exc)
@@ -232,6 +277,15 @@ def restituir_stock_cancelacion_parcial(
                 referencia_id=nota_pedido,
                 referencia_tipo="pedido",
                 motivo=f"Cancelación parcial SKU {sku} (-{cantidad_total_cancelada} un.): {motivo}",
+            )
+            _activar_fifo_post_restitucion(
+                connect_fn,
+                sku=sku,
+                unidades=restante_no_bo,
+                stock_mgr=stock_mgr,
+                product_store=product_store,
+                usuario=usuario,
+                nota_pedido=nota_pedido,
             )
         except Exception as exc:
             logger.warning("No se pudo liberar reserva en cancelación parcial #%s: %s", nota_pedido, exc)

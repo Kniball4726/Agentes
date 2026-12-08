@@ -9,9 +9,10 @@ from typing import Any, Callable
 import flet as ft
 
 from ...orders import calcular_hash_archivo
-from ...paths import application_root
+from ...paths import get_data_dir
 from ..components.debounce import Debouncer
 from ..design import colores_de
+from .dlg_remito_alta_productos import verificar_y_ofrecer_alta_productos_remito
 from .pedidos_crear_modales import parsear_comprobante_pedido
 
 
@@ -180,9 +181,10 @@ class SelectorComprobantePedido:
     async def seleccionar_comprobante(self, _e: ft.Event) -> None:
         try:
             archivos = await self.interfaz.subir_archivos_desde_pc(
-                carpeta_destino=application_root() / "data" / "pedidos_archivos",
+                carpeta_destino=get_data_dir() / "pedidos_archivos",
                 extensiones=["pdf", "xlsx", "xls", "docx"],
                 titulo="Seleccionar Comprobante de Pedido (.pdf, .xlsx, .docx)",
+                notificar_cambio_estado=False,
             )
             if not archivos:
                 return
@@ -220,6 +222,8 @@ class SelectorComprobantePedido:
                     self.datos_doc_ref.clear()
                     self.datos_doc_ref.append(datos_doc)
                     self.on_datos_extraidos(datos_doc, arch_candidato, hash_candidato)
+                    if arch_candidato.suffix.lower() in (".pdf", ".xlsx", ".xls"):
+                        verificar_y_ofrecer_alta_productos_remito(self.interfaz, datos_doc, arch_candidato)
             except Exception:
                 pass
             self.interfaz.page.update()

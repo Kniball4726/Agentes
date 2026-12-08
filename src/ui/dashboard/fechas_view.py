@@ -5,6 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 import flet as ft
+from ..components.card_styles import (
+    avatar_icono_sync,
+    borde_tarjeta_sync,
+    sombra_tarjeta_sync,
+)
 from ..design import par_accion_tarjeta
 from ..theme import ROJO
 
@@ -94,13 +99,17 @@ def renderizar_pedidos_armados_por_fecha(interfaz: Any, resumen_fechas: list[dic
         etiqueta_fecha = f"{fecha_fmt} · Hoy" if es_hoy else fecha_fmt
         txt_pedidos = f"{cant_pedidos} pedido" if cant_pedidos == 1 else f"{cant_pedidos} pedidos"
 
+        es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
+        acento_fecha = ROJO if es_hoy else ft.Colors.BLUE_500
         info_fecha = ft.Row(
             [
-                ft.Container(
-                    content=ft.Icon(ft.Icons.CALENDAR_MONTH, size=18, color=ROJO),
-                    bgcolor=ft.Colors.RED_50,
-                    padding=6,
-                    border_radius=6,
+                avatar_icono_sync(
+                    ft.Icons.CALENDAR_MONTH,
+                    acento_fecha,
+                    modo_oscuro=es_oscuro,
+                    tamano=36,
+                    tamano_icono=18,
+                    radio=9,
                 ),
                 ft.Column(
                     [
@@ -139,10 +148,11 @@ def renderizar_pedidos_armados_por_fecha(interfaz: Any, resumen_fechas: list[dic
             border_radius=12,
         )
         card_fecha = ft.Container(
-            bgcolor=interfaz.superficie,
-            border=ft.Border.all(1, interfaz.borde),
-            border_radius=8,
-            padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+            bgcolor=interfaz.fondo_acento if es_oscuro else ft.Colors.WHITE,
+            border=borde_tarjeta_sync(interfaz, acento_fecha, acento_izquierdo=True, grosor_acento=3.0),
+            border_radius=10,
+            padding=ft.Padding.symmetric(horizontal=12, vertical=9),
+            shadow=sombra_tarjeta_sync(es_oscuro, sutil=True),
             ink=True,
             tooltip="Clic para abrir el Historial de Pedidos",
             on_click=lambda _e: interfaz.mostrar_historial_pedidos() if hasattr(interfaz, "mostrar_historial_pedidos") else None,

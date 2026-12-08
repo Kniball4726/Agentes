@@ -316,6 +316,33 @@ class FulfillmentRepository:
         envios = [e for e in self.listar_envios_pedido(pedido_id) if e["id"] == int(envio_id)]
         res = envios[0]
         res["pedido_estado_ciclo"] = nuevo_ciclo
+        try:
+            from ..webhook_manager import despachar_evento_webhook
+
+            if destino == "despachado":
+                despachar_evento_webhook(
+                    "ENVIO_PARCIAL_DESPACHADO",
+                    {
+                        "pedido_id": pedido_id,
+                        "envio_id": int(envio_id),
+                        "numero_envio": int(res["numero_envio"]),
+                        "bultos": int(res["bultos"]),
+                        "numero_guia": str(res.get("numero_guia", "")),
+                        "estado_pedido": nuevo_ciclo,
+                        "usuario": usuario,
+                    },
+                )
+            if nuevo_ciclo == "entregado":
+                despachar_evento_webhook(
+                    "PEDIDO_ENTREGADO",
+                    {
+                        "pedido_id": pedido_id,
+                        "envio_id": int(envio_id),
+                        "usuario": usuario,
+                    },
+                )
+        except Exception as exc_wh:
+            logger.warning("No se pudo despachar webhook OMS en envío #%s: %s", envio_id, exc_wh)
         return res
 
     def cancelar_linea_pedido(

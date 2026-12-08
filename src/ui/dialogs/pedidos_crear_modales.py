@@ -9,6 +9,7 @@ import flet as ft
 
 from ...agent import AgenteRemitosStock
 from ..theme import ROJO
+from ..thread_safe_ui import ejecutar_en_loop_ui
 from ._shared import resolve_stock_manager
 
 
@@ -119,6 +120,38 @@ def _mostrar_dialogo_exito_pedido(
         interfaz.page.show_dialog(dialogo_exito)
     except Exception as ex_post:
         print(f"[AVISO] Error al mostrar diálogo posterior: {ex_post}")
+
+
+def _notificar_exito_pedido_en_ui(
+    *,
+    interfaz: Any,
+    remito: str,
+    cli: str,
+    bultos_val: int,
+    log: str,
+    resumen_items: str,
+    reporte: Any,
+    aviso_colaborativo: str,
+    solo_reserva: bool = False,
+) -> None:
+    """Despacha el refresco de UI y diálogo de éxito en el event loop principal de Flet."""
+
+    def _aplicar_ui() -> None:
+        interfaz.actualizar_listas()
+        interfaz.sincronizar_sesiones(aviso_colaborativo=aviso_colaborativo)
+        interfaz.reproducir_sonido("exito")
+        _mostrar_dialogo_exito_pedido(
+            interfaz,
+            remito,
+            cli,
+            bultos_val,
+            log,
+            resumen_items,
+            reporte,
+            solo_reserva=solo_reserva,
+        )
+
+    ejecutar_en_loop_ui(getattr(interfaz, "page", None), _aplicar_ui)
 
 
 def _formatear_fila_alerta_preventiva(entry: Any) -> ft.Text:
@@ -305,11 +338,18 @@ def ejecutar_descuento_y_registro_pedido(
     _, _, reporte, _ = resultado
     total_descontado = sum(d.cantidad_descontada for d in reporte.reporte_stock.descuentos_aplicados)
     resumen_items = f"{len(reporte.reporte_stock.descuentos_aplicados)} productos ({total_descontado} un.)"
-    interfaz.actualizar_listas()
-    interfaz.sincronizar_sesiones(aviso_colaborativo=f"📦 {armador_nom} preparó el Pedido #{remito} ({cli})")
-    interfaz.reproducir_sonido("exito")
     print(f"[PEDIDO REGISTRADO] Remito/Factura: {remito} | Pedido: {num_ped} | Cliente: {cli} | Descontados: {resumen_items} | Retiro: {f_retiro}")
-    _mostrar_dialogo_exito_pedido(interfaz, remito, cli, bultos_val, log, resumen_items, reporte)
+    _notificar_exito_pedido_en_ui(
+        interfaz=interfaz,
+        remito=remito,
+        cli=cli,
+        bultos_val=bultos_val,
+        log=log,
+        resumen_items=resumen_items,
+        reporte=reporte,
+        aviso_colaborativo=f"📦 {armador_nom} preparó el Pedido #{remito} ({cli})",
+        solo_reserva=False,
+    )
 
 
 def _resolver_sm_y_simulacion_comprobante(
@@ -381,19 +421,15 @@ def ejecutar_reserva_y_registro_pedido(
     total_res = int(res_reserva.get("total_unidades_reservadas", 0))
     cant_skus = len(res_reserva.get("reservas", []))
     resumen_items = f"{cant_skus} productos ({total_res} un.)"
-    interfaz.actualizar_listas()
-    interfaz.sincronizar_sesiones(
-        aviso_colaborativo=f"🔖 {armador_nom} reservó stock para el Pedido #{remito} ({cli})"
-    )
-    interfaz.reproducir_sonido("exito")
-    _mostrar_dialogo_exito_pedido(
-        interfaz,
-        remito,
-        cli,
-        bultos_val,
-        log,
-        resumen_items,
-        reporte,
+    _notificar_exito_pedido_en_ui(
+        interfaz=interfaz,
+        remito=remito,
+        cli=cli,
+        bultos_val=bultos_val,
+        log=log,
+        resumen_items=resumen_items,
+        reporte=reporte,
+        aviso_colaborativo=f"🔖 {armador_nom} reservó stock para el Pedido #{remito} ({cli})",
         solo_reserva=True,
     )
 
@@ -441,18 +477,14 @@ def ejecutar_armado_parcial_y_backorder_pedido(
         return
 
     resumen_items = f"{res['total_disponible']} un. en Envío #1 · {res['total_faltante']} un. en Backorder FIFO"
-    interfaz.actualizar_listas()
-    interfaz.sincronizar_sesiones(
-        aviso_colaborativo=f"⏳ {armador_nom} armó parcial #{remito} ({cli}): {resumen_items}"
-    )
-    interfaz.reproducir_sonido("exito")
-    _mostrar_dialogo_exito_pedido(
-        interfaz,
-        remito,
-        cli,
-        bultos_val,
-        log,
-        resumen_items,
-        res["reporte"],
+    _notificar_exito_pedido_en_ui(
+        interfaz=interfaz,
+        remito=remito,
+        cli=cli,
+        bultos_val=bultos_val,
+        log=log,
+        resumen_items=resumen_items,
+        reporte=res["reporte"],
+        aviso_colaborativo=f"⏳ {armador_nom} armó parcial #{remito} ({cli}): {resumen_items}",
         solo_reserva=False,
     )

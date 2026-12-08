@@ -290,7 +290,21 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                     on_click=lambda _: interfaz.mostrar_crear_pedido(),
                     interfaz=interfaz,
                 )
-                botones_h = [btn_ped_h, btn_ent_h, btn_sal_h]
+                btn_etiq_h = _crear_pildora_horizontal(
+                    texto="Crear Etiqueta",
+                    icono=ft.Icons.QR_CODE_2,
+                    color_icono=ft.Colors.WHITE,
+                    color_texto=ft.Colors.WHITE,
+                    bgcolor=ROJO,
+                    height=32,
+                    icon_size=16,
+                    padding_h=10,
+                    spacing=6,
+                    tooltip="⚡ Crear etiquetas A4 o térmicas con contenido por caja y QR grande",
+                    on_click=lambda _: interfaz.mostrar_creador_etiquetas(),
+                    interfaz=interfaz,
+                )
+                botones_h = [btn_ped_h, btn_etiq_h, btn_ent_h, btn_sal_h]
             elif rol == "picker":
                 btn_meli_h = _crear_pildora_horizontal(
                     texto="Mercado Libre",
@@ -315,6 +329,7 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
                     ("Gestionar productos", ft.Icons.INVENTORY_2, "⚡ Gestionar Productos", "mostrar_gestion_productos"),
                     ("Ajuste de inventario", ft.Icons.TUNE, "⚡ Escanear mercadería o registrar ajuste de stock", "mostrar_ingreso_fabrica"),
                     ("Generar Pedido", ft.Icons.FACT_CHECK, "⚡ Calcular y generar planilla de pedido a fábrica", "generar_pedido_fabrica"),
+                    ("Crear Etiqueta", ft.Icons.QR_CODE_2, "⚡ Crear etiquetas A4 o térmicas con contenido por caja y QR grande", "mostrar_creador_etiquetas"),
                     ("Sincronizar", ft.Icons.SYNC, "⚡ Sincronizar catálogo SQLite con Productos.xlsx", "sincronizar_catalogo_excel"),
                 ]
                 botones_h = [
@@ -345,6 +360,21 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
             ft.VerticalDivider(width=12, color=interfaz.borde),
             btn_cierre_directo,
         ])
+
+    btn_salir_h = _crear_pildora_horizontal(
+        texto="Salir",
+        icono=ft.Icons.LOGOUT,
+        color_icono=ROJO,
+        color_texto=ROJO,
+        bgcolor=ft.Colors.with_opacity(0.08, ROJO),
+        border_color=ft.Colors.with_opacity(0.4, ROJO),
+        tooltip="Cerrar sesión y volver al inicio de sesión",
+        on_click=lambda e: interfaz.cerrar_sesion(e),
+    )
+    controls.extend([
+        ft.VerticalDivider(width=12, color=interfaz.borde),
+        btn_salir_h,
+    ])
 
     return controls
 

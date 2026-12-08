@@ -204,6 +204,56 @@ class CatalogWriteRepository:
                     _revertir_plantilla(restore_template, "el alta")
                 raise
 
+    def add_product_at_end(
+        self,
+        code: str,
+        name: str,
+        stock: int,
+        stock_minimo: int = 5,
+        stock_maximo: int = 100,
+        cod_barras: str = "",
+    ) -> int:
+        """Inserta un nuevo producto al final del catálogo (útil cuando el catálogo está vacío)."""
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                if connection.execute(
+                    "SELECT 1 FROM products WHERE code = ?", (code,)
+                ).fetchone():
+                    raise ValueError(f"El código '{code}' ya existe en el catálogo.")
+
+                row_max = connection.execute(
+                    "SELECT COALESCE(MAX(display_order), 0) AS max_orden FROM product_catalog_rows"
+                ).fetchone()
+                orden = int(row_max["max_orden"]) + 1 if row_max is not None else 1
+
+                connection.execute(
+                    "INSERT INTO products (code, name, stock, stock_minimo, stock_maximo, cod_barras) VALUES (?, ?, ?, ?, ?, ?)",
+                    (code, name, stock, stock_minimo, stock_maximo, cod_barras.strip()),
+                )
+                connection.execute(
+                    """
+                    INSERT INTO product_catalog_rows (
+                        product_code, display_name, display_order, template_row
+                    )
+                    VALUES (?, ?, ?, NULL)
+                    """,
+                    (code, name, orden),
+                )
+                connection.execute(
+                    """
+                    INSERT INTO product_catalog_metadata (key, value)
+                    VALUES ('template_imported', '1')
+                    ON CONFLICT(key) DO NOTHING
+                    """
+                )
+                connection.commit()
+                self.invalidar_cache()
+                return orden
+            except BaseException:
+                connection.rollback()
+                raise
+
     def update_product(self, *args, **kwargs):
         """Actualiza código, nombre, stock y umbrales de un producto invalidando el caché."""
         self.invalidar_cache()

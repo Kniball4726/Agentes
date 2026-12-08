@@ -9,6 +9,7 @@ from typing import Any
 from .protocols import OrderConnectFn
 from .state_machine import ESTADOS_ESTANCABLES_SLA
 
+DEFAULT_SLA_ALERTA_TEMPRANA_HORAS = 24
 DEFAULT_SLA_ESTANCADOS_HORAS = 48
 
 
@@ -121,15 +122,64 @@ class OrderEventsRepository:
             for r in rows
         ]
 
+    def registrar_evento_personalizado(
+        self,
+        *,
+        pedido_id: int,
+        tipo_evento: str,
+        usuario: str = "Sistema",
+        rol: str = "",
+        motivo: str = "",
+        accion_auditoria: str = "",
+    ) -> int:
+        """Registra un evento personalizado del pedido y su asiento de auditoría en `BEGIN IMMEDIATE`."""
+        with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT nota_pedido, estado, estado_despacho, estado_ciclo FROM pedidos WHERE id = ?",
+                (int(pedido_id),),
+            ).fetchone()
+            if row is None:
+                from ..core.exceptions import OrderStoreError
+
+                raise OrderStoreError(f"No se encontró el pedido #{pedido_id}.")
+            ciclo = str(row["estado_ciclo"] or row["estado_despacho"] or row["estado"] or "armado").strip().lower()
+            nota = str(row["nota_pedido"] or "")
+            ev_id = registrar_evento_pedido_en_tx(
+                connection,
+                pedido_id=int(pedido_id),
+                nota_pedido=nota,
+                tipo_evento=tipo_evento,
+                estado_anterior=ciclo,
+                estado_nuevo=ciclo,
+                usuario=usuario,
+                rol=rol,
+                motivo=motivo,
+            )
+            registrar_auditoria_en_tx(
+                connection,
+                usuario=usuario,
+                accion=(accion_auditoria or tipo_evento).strip().upper(),
+                detalle=f"Pedido #{nota}: {motivo}" if motivo else f"Pedido #{nota}: {tipo_evento}",
+            )
+            return ev_id
+
     def listar_pedidos_estancados(
         self,
         horas_sla: int = DEFAULT_SLA_ESTANCADOS_HORAS,
         limit: int = 100,
         *,
         ahora: datetime | None = None,
+        horas_critico: int | None = None,
     ) -> list[dict[str, Any]]:
-        """Lista pedidos en `reservado` o `armado` cuya antigüedad supera `horas_sla`."""
+        """Lista pedidos en `reservado`, `armado` o `parcialmente_despachado` cuya antigüedad supera `horas_sla`."""
         umbral_h = max(1, int(horas_sla or DEFAULT_SLA_ESTANCADOS_HORAS))
+        if horas_critico is not None:
+            umbral_crit = max(umbral_h, int(horas_critico))
+        elif umbral_h < DEFAULT_SLA_ESTANCADOS_HORAS:
+            umbral_crit = DEFAULT_SLA_ESTANCADOS_HORAS
+        else:
+            umbral_crit = umbral_h
         limite_seguro = max(1, min(int(limit or 100), 500))
         ref_ahora = ahora or datetime.now()
         corte = ref_ahora - timedelta(hours=umbral_h)
@@ -156,6 +206,7 @@ class OrderEventsRepository:
             if creado is None or creado > corte:
                 continue
             horas_espera = round((ref_ahora - creado).total_seconds() / 3600.0, 1)
+            nivel_sla = "critico" if horas_espera >= umbral_crit else "alerta"
             estancados.append(
                 {
                     "id": int(r["id"]),
@@ -168,14 +219,76 @@ class OrderEventsRepository:
                     "estado_ciclo": str(r["ciclo"] or "armado"),
                     "created_at": str(r["created_at"] or ""),
                     "horas_espera": horas_espera,
+                    "nivel_sla": nivel_sla,
                 }
             )
             if len(estancados) >= limite_seguro:
                 break
         return estancados
 
+    def listar_envios_pendientes_estancados(
+        self,
+        horas_sla: int = DEFAULT_SLA_ALERTA_TEMPRANA_HORAS,
+        limit: int = 100,
+        *,
+        ahora: datetime | None = None,
+        horas_critico: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Lista envíos parciales (`pedido_envios`) en `pendiente` o `armado` que exceden `horas_sla`."""
+        umbral_h = max(1, int(horas_sla or DEFAULT_SLA_ALERTA_TEMPRANA_HORAS))
+        umbral_crit = (
+            max(umbral_h, int(horas_critico))
+            if horas_critico is not None
+            else max(umbral_h, DEFAULT_SLA_ESTANCADOS_HORAS)
+        )
+        limite_seguro = max(1, min(int(limit or 100), 500))
+        ref_ahora = ahora or datetime.now()
+        corte = ref_ahora - timedelta(hours=umbral_h)
+
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT e.id AS envio_id, e.pedido_id, e.numero_envio, e.estado_envio,
+                       e.bultos, e.logistica, e.created_at,
+                       p.nota_pedido, p.cliente
+                FROM pedido_envios e
+                JOIN pedidos p ON p.id = e.pedido_id
+                WHERE p.estado != 'anulado'
+                  AND e.estado_envio IN ('pendiente', 'armado')
+                ORDER BY e.created_at ASC, e.id ASC
+                LIMIT ?
+                """,
+                (limite_seguro * 2,),
+            ).fetchall()
+
+        demorados: list[dict[str, Any]] = []
+        for r in rows:
+            creado = _parsear_timestamp_pedido(str(r["created_at"] or ""))
+            if creado is None or creado > corte:
+                continue
+            horas_espera = round((ref_ahora - creado).total_seconds() / 3600.0, 1)
+            demorados.append(
+                {
+                    "envio_id": int(r["envio_id"]),
+                    "pedido_id": int(r["pedido_id"]),
+                    "nota_pedido": str(r["nota_pedido"] or ""),
+                    "cliente": str(r["cliente"] or ""),
+                    "numero_envio": int(r["numero_envio"] or 1),
+                    "estado_envio": str(r["estado_envio"] or "pendiente"),
+                    "bultos": int(r["bultos"] or 1),
+                    "logistica": str(r["logistica"] or ""),
+                    "created_at": str(r["created_at"] or ""),
+                    "horas_espera": horas_espera,
+                    "nivel_sla": "critico" if horas_espera >= umbral_crit else "alerta",
+                }
+            )
+            if len(demorados) >= limite_seguro:
+                break
+        return demorados
+
 
 __all__ = [
+    "DEFAULT_SLA_ALERTA_TEMPRANA_HORAS",
     "DEFAULT_SLA_ESTANCADOS_HORAS",
     "OrderEventsRepository",
     "registrar_auditoria_en_tx",

@@ -77,10 +77,11 @@ def construir_manual_operador(ruta_destino: Path) -> Path:
                 "pasos_procedimiento": [
                     "Pulsar el botón azul <b>'Cargar Pedido'</b> en la botonera superior.",
                     "Adjuntar el remito PDF/Excel, verificar cliente y asignar transporte/bultos.",
+                    "Si el remito contiene códigos inexistentes (<b>NUEVO</b>) o desactivados (<b>INACTIVO</b>), el sistema desplegará el modal <b>'Productos no encontrados en catálogo'</b>: confirmar cuáles dar de alta/reactivar (ajustando descripción, stock inicial sugerido 0 y producto de referencia donde insertarlo) o pulsar <b>'Omitir por ahora'</b> para continuar.",
                     "Opcional: activar <b>'Solo reservar stock (descontar recién al despachar)'</b> si se desea bloquear existencias en `Disponible Neto` manteniendo intacto el `Físico` hasta la salida en muelle.",
                     "Confirmar con <b>'Cargar y Descontar'</b> (o <b>'Cargar y Reservar'</b>).",
                 ],
-                "resultado_obtenido": "Pedido registrado en tiempo real; si se reservó stock, el saldo disponible queda protegido y se descontará por FEFO automáticamente al despachar.",
+                "resultado_obtenido": "Pedido registrado en tiempo real; los productos nuevos o reactivados desde remito quedan disponibles al instante con auditoría forense y notificación al administrador. Si se reservó stock, el saldo disponible queda protegido y se descontará por FEFO automáticamente al despachar.",
                 "validaciones_advertencias": "Valida hash SHA-256 anti-duplicados, suficiencia de `Disponible Neto` (Físico - Reservado) y evita doble descuento.",
             },
             {
@@ -135,6 +136,21 @@ def construir_manual_operador(ruta_destino: Path) -> Path:
                 "validaciones_advertencias": "Verifica hash criptográfico SHA-256 para bloquear comprobantes ya procesados y valida `Disponible Neto`.",
             },
             {
+                "nombre_boton": "Crear Etiqueta",
+                "icono_str": "[🏷️ QR]",
+                "modulo": "ACCESO RÁPIDO (BOTÓN ROJO)",
+                "proposito_funcional": "Generación manual de etiquetas de despacho en A4 (2 etiquetas grandes por hoja) o Térmica 100×150 mm con cliente, remito, cantidad de bultos, detalle individual de qué contiene cada caja y código QR grande de alta legibilidad.",
+                "datos_modificados": "Emite PDF en `Rotulos/` del ambiente activo y registra evento `CREAR_ETIQUETA_MANUAL` en `logs_auditoria` sin alterar stock ni crear pedidos.",
+                "pasos_procedimiento": [
+                    "Pulsar el botón rojo <b>'Crear Etiqueta'</b> en los accesos rápidos del menú lateral/superior (o F2 / Ctrl+K -> 'Crear Etiqueta').",
+                    "Ingresar el número de remito (opcionalmente pulsar la lupa para precargar datos de un pedido existente) y seleccionar o tipear el cliente y dirección.",
+                    "Ajustar la cantidad de bultos (`1..100`) y detallar el contenido de cada caja (o usar <b>'Aplicar a todas'</b> si todas llevan la misma descripción).",
+                    "Elegir <b>'Generar PDF A4'</b> (QR 5,4 cm) o <b>'Térmica 100×150'</b> (QR 5,0 cm).",
+                ],
+                "resultado_obtenido": "Etiquetas listas para imprimir con contenido por caja visible y QR grande compatible con el escáner de despacho.",
+                "validaciones_advertencias": "Exclusivo de Operador y Administrador (SoD). No modifica inventario.",
+            },
+            {
                 "nombre_boton": "Descontar Mercado Libre",
                 "icono_str": "[🏪]",
                 "modulo": "PREPARACIÓN Y DESPACHO",
@@ -168,8 +184,8 @@ def construir_manual_operador(ruta_destino: Path) -> Path:
                 "proposito_funcional": "Consulta en tarjetas responsivas (móvil/tablet/PC), reimpresión de comprobantes y rótulos QR (A4 o térmico 80 mm), edición exclusiva de bultos/transporte y baja diferenciada mediante Desarmar (borrado lógico) o Eliminar (borrado físico definitivo), detectando pedidos con reserva activa.",
                 "datos_modificados": "Tabla `pedidos`: actualiza bultos, fecha o estado despachado. En <b>Anular / Desarmar / Eliminar</b>, si el pedido tenía reserva activa sin descontar (`stock_reservations`), libera únicamente la reserva sin devolver stock físico duplicado; si ya había descontado stock, restituye existencias en SQLite y Excel.",
                 "pasos_procedimiento": [
-                    "Abrir <b>'Historial de Pedidos'</b> (menú lateral o F2) o revisar el panel de pedidos del turno. Desde la barra superior también puede abrir la cola FIFO de <b>'Backorders'</b> (o consultar <code>/backorders</code> en el Asistente Bot). Al cargar un remito con faltante de stock, la alerta preventiva ofrece el botón 1-clic <b>'Armar disponible + Backorder faltante'</b> para crear automáticamente el Envío #1 y encolar el resto en FIFO.",
-                    "Filtrar por cliente, remito o estado (incluidos pedidos reservados, en backorder o parcialmente despachados) y usar: Ver Detalle (con <b>Envíos Parciales / Split Shipments</b> y <b>Cancelación parcial por línea</b> con motivo obligatorio para unidades aún no despachadas), Rótulos QR, Editar (Operador), <b>Desarmar pedido</b> (icono naranja) o <b>Eliminar definitivamente</b> (icono rojo).",
+                    "Abrir <b>'Historial de Pedidos'</b> (menú lateral o F2) o revisar el panel de pedidos del turno. Desde la barra superior también puede abrir la cola FIFO de <b>'Backorders'</b> (con botón <b>'Aviso Cliente'</b> 1-clic o consulta <code>/backorders</code> en el Asistente Bot). Al cargar un remito con faltante de stock, la alerta preventiva ofrece el botón 1-clic <b>'Armar disponible + Backorder faltante'</b> para crear automáticamente el Envío #1 y encolar el resto en FIFO.",
+                    "Filtrar por cliente, remito o estado (incluidos pedidos reservados, en backorder o parcialmente despachados) y usar: Ver Detalle (con <b>Envíos Parciales / Split Shipments</b>, emisión de <b>QR Envío</b> individual con <code>ENVIO:&lt;N&gt;</code>, <b>Cancelación parcial por línea</b> con motivo obligatorio y <b>Aviso Cliente</b> por WhatsApp/Correo auditado como <code>CLIENTE_NOTIFICADO</code>), Rótulos QR, Editar (Operador), <b>Desarmar pedido</b> (icono naranja) o <b>Eliminar definitivamente</b> (icono rojo).",
                 ],
                 "resultado_obtenido": "Reimpresión ágil y control exacto sobre cancelaciones o errores de carga con liberación limpia de reservas o retorno atómico de inventario.",
                 "validaciones_advertencias": "Desarmar conserva la trazabilidad del remito; Eliminar borra el registro permitiendo volver a procesar el archivo original. Nunca produce doble devolución sobre pedidos reservados.",

@@ -7,18 +7,24 @@ import flet as ft
 from ..design import es_viewport_estrecho, fila_cabecera_responsiva, grilla_tarjetas_responsiva
 from ..theme import ROJO
 from .admin_operations_bar import construir_panel_seguimiento_admin
+from .card_styles import (
+    sombra_tarjeta_sync,
+    tarjeta_accion_rapida_sync,
+    tarjeta_kpi_sync,
+    tarjeta_panel_sync,
+)
 
 
 def construir_panel_metricas(interfaz: Any) -> ft.Control:
-    """Genera las tarjetas de métricas en vivo para la jornada activa."""
+    """Genera las tarjetas KPI estilo Syncfusion para la jornada activa según el rol."""
     if interfaz.usuario_actual and interfaz.usuario_actual.role == "master":
         metricas = [
-            ("Usuarios Registrados", "usuarios_total", ft.Icons.GROUP),
-            ("Cuentas Activas", "usuarios_activos", ft.Icons.VERIFIED_USER),
-            ("Eventos Auditoría", "auditoria_eventos", ft.Icons.SECURITY),
-            ("Copias de Respaldo", "backups_total", ft.Icons.BACKUP),
-            ("Espacio en Disco", "telemetria_disco", ft.Icons.STORAGE),
-            ("Salud Servidor", "telemetria_salud", ft.Icons.HEALTH_AND_SAFETY),
+            ("Usuarios Registrados", "usuarios_total", ft.Icons.GROUP, ft.Colors.BLUE_500, "Cuentas IAM"),
+            ("Cuentas Activas", "usuarios_activos", ft.Icons.VERIFIED_USER, ft.Colors.GREEN_500, "Habilitadas"),
+            ("Eventos Auditoría", "auditoria_eventos", ft.Icons.SECURITY, ROJO, "Bitácora forense"),
+            ("Copias de Respaldo", "backups_total", ft.Icons.BACKUP, ft.Colors.PURPLE_500, "Respaldos .ZIP"),
+            ("Espacio en Disco", "telemetria_disco", ft.Icons.STORAGE, ft.Colors.AMBER_500, "Almacenamiento"),
+            ("Salud Servidor", "telemetria_salud", ft.Icons.HEALTH_AND_SAFETY, ft.Colors.TEAL_500, "Estado en vivo"),
         ]
     elif interfaz.usuario_actual and interfaz.usuario_actual.role in ("picker", "administrador", "despachador"):
         # Administrador, Picker y Despachador no muestran esta hilera superior de tarjetas clásicas
@@ -29,19 +35,19 @@ def construir_panel_metricas(interfaz: Any) -> ft.Control:
         return ft.Container(visible=False, height=0)
     else:
         metricas = [
-            ("PDF de la jornada", "pdf", ft.Icons.DESCRIPTION),
-            ("Canjes de la jornada", "canjes", ft.Icons.SHOPPING_BAG),
-            ("Pedidos ML", "ml", ft.Icons.LOCAL_SHIPPING),
-            ("Total Jornada", "total", ft.Icons.RECEIPT_LONG),
-            ("Informes", "informes", ft.Icons.INSERT_CHART),
+            ("PDF de la jornada", "pdf", ft.Icons.DESCRIPTION, ROJO, "Remitos procesados"),
+            ("Canjes de la jornada", "canjes", ft.Icons.SHOPPING_BAG, ft.Colors.AMBER_500, "Planillas canje"),
+            ("Pedidos ML", "ml", ft.Icons.LOCAL_SHIPPING, ft.Colors.BLUE_500, "Mercado Libre"),
+            ("Total Jornada", "total", ft.Icons.RECEIPT_LONG, ft.Colors.GREEN_500, "Pedidos activos"),
+            ("Informes", "informes", ft.Icons.INSERT_CHART, ft.Colors.PURPLE_500, "Comprobantes"),
         ]
 
     estrecho = es_viewport_estrecho(interfaz)
     tarjetas = []
-    for titulo, clave, icono in metricas:
+    for titulo, clave, icono, color_acento, subtitulo in metricas:
         valor = ft.Text(
             "0",
-            size=22 if estrecho else 25,
+            size=20 if estrecho else 23,
             weight=ft.FontWeight.BOLD,
             color=interfaz.texto,
             max_lines=1,
@@ -49,38 +55,14 @@ def construir_panel_metricas(interfaz: Any) -> ft.Control:
         )
         interfaz.contadores[clave] = valor
         tarjetas.append(
-            ft.Container(
-                bgcolor=interfaz.superficie,
-                border=ft.Border.all(1, interfaz.borde),
-                border_radius=12,
-                padding=10 if estrecho else 14,
-                content=ft.Row(
-                    [
-                        ft.Container(
-                            width=36 if estrecho else 40,
-                            height=36 if estrecho else 40,
-                            border_radius=10,
-                            bgcolor=ft.Colors.with_opacity(0.16, ROJO) if interfaz.modo_oscuro else ft.Colors.RED_50,
-                            alignment=ft.Alignment.CENTER,
-                            content=ft.Icon(icono, color=ROJO, size=18 if estrecho else 20),
-                        ),
-                        ft.Column(
-                            [
-                                ft.Text(
-                                    titulo,
-                                    size=11,
-                                    color=interfaz.secundario,
-                                    max_lines=2,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                ),
-                                valor,
-                            ],
-                            spacing=3,
-                            expand=True,
-                        ),
-                    ],
-                    spacing=10 if estrecho else 12,
-                ),
+            tarjeta_kpi_sync(
+                interfaz,
+                titulo=titulo,
+                valor_control=valor,
+                icono=icono,
+                color_acento=color_acento,
+                subtitulo=subtitulo,
+                compacto=estrecho,
             )
         )
     return grilla_tarjetas_responsiva(
@@ -128,13 +110,19 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
     interfaz._refrescar_modulo_despacho = None
     if es_master:
         titulo_derecha = "Eventos de auditoría recientes"
+        subtitulo_derecha = "Trazabilidad forense de seguridad e IAM"
         icono_derecha = ft.Icons.SECURITY
+        color_derecha = ROJO
     elif es_operador:
         titulo_derecha = "Pedidos armados por fecha"
+        subtitulo_derecha = "Resumen histórico agrupado por jornada"
         icono_derecha = ft.Icons.CALENDAR_MONTH
+        color_derecha = ft.Colors.BLUE_500
     else:
         titulo_derecha = "Informes generados"
+        subtitulo_derecha = "Comprobantes, remitos y planillas recientes"
         icono_derecha = ft.Icons.DESCRIPTION
+        color_derecha = ft.Colors.PURPLE_500
 
     # En pantallas móviles o apiladas el dashboard usa scroll=AUTO (altura vertical no acotada).
     # Por ello desactivamos expand=True vertical y asignamos alturas acotadas
@@ -144,79 +132,15 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
     interfaz.lista_pedidos_preparados.expand = not apilar_vertical
     interfaz.lista_pedidos_preparados.height = 260 if apilar_vertical else None
 
-    # Panel LADO DERECHO: Informes generados
-    acciones_derecha: list[ft.Control] = [ft.Icon(icono_derecha, color=ROJO, size=18)]
-
-    contenido_derecha = ft.Column(
-        [
-            ft.Row(
-                [
-                    ft.Text(
-                        titulo_derecha,
-                        size=15,
-                        weight=ft.FontWeight.BOLD,
-                        color=interfaz.texto,
-                        expand=True,
-                        max_lines=2,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                    ),
-                    ft.Row(acciones_derecha, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                ],
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            interfaz.lista_informes,
-        ],
+    tarjeta_der = tarjeta_panel_sync(
+        interfaz,
+        titulo=titulo_derecha,
+        subtitulo=subtitulo_derecha,
+        icono=icono_derecha,
+        color_acento=color_derecha,
+        contenido=interfaz.lista_informes,
         expand=not apilar_vertical,
-        tight=apilar_vertical,
-        spacing=8,
     )
-
-    # Panel LADO IZQUIERDO: Pedidos preparados en tiempo real (descendiente)
-    contenido_izq = ft.Column(
-        [
-            # Header con fecha y contador de bultos acumulados
-            ft.Container(
-                bgcolor=ft.Colors.with_opacity(0.16, ROJO) if interfaz.modo_oscuro else ft.Colors.RED_50,
-                border=ft.Border.all(1, ft.Colors.with_opacity(0.3, ROJO)),
-                border_radius=8,
-                padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-                content=fila_cabecera_responsiva(
-                    ft.Column(
-                        [
-                            ft.Row(
-                                [
-                                    ft.Icon(
-                                        ft.Icons.CALENDAR_TODAY,
-                                        size=14,
-                                        color=ft.Colors.RED_300 if interfaz.modo_oscuro else ROJO,
-                                    ),
-                                    interfaz.header_pedidos_fecha,
-                                ],
-                                spacing=6,
-                                tight=True,
-                            ),
-                            interfaz.header_pedidos_subtitulo,
-                        ],
-                        spacing=2,
-                        tight=True,
-                    ),
-                    ft.Container(
-                        content=interfaz.header_pedidos_bultos,
-                        bgcolor=ROJO,
-                        padding=ft.Padding.symmetric(horizontal=10, vertical=4),
-                        border_radius=12,
-                    ),
-                ),
-            ),
-            interfaz.lista_pedidos_preparados,
-        ],
-        expand=not apilar_vertical,
-        tight=apilar_vertical,
-        spacing=8,
-    )
-
-    tarjeta_der = interfaz.tarjeta(contenido_derecha, expand=not apilar_vertical)
 
     # El Administrador dispone del panel ejecutivo de estadísticas y flujo de stock en tiempo real
     es_admin = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "administrador")
@@ -231,7 +155,56 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
     if es_master or es_picker:
         return tarjeta_der
 
-    tarjeta_izq = interfaz.tarjeta(contenido_izq, expand=not apilar_vertical)
+    # Panel LADO IZQUIERDO: Pedidos preparados en tiempo real (estilo Syncfusion Card)
+    banner_turno = ft.Container(
+        bgcolor=ft.Colors.with_opacity(0.12, ROJO) if interfaz.modo_oscuro else ft.Colors.RED_50,
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.28, ROJO)),
+        border_radius=10,
+        padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+        content=fila_cabecera_responsiva(
+            ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Icon(
+                                ft.Icons.CALENDAR_TODAY,
+                                size=14,
+                                color=ft.Colors.RED_300 if interfaz.modo_oscuro else ROJO,
+                            ),
+                            interfaz.header_pedidos_fecha,
+                        ],
+                        spacing=6,
+                        tight=True,
+                    ),
+                    interfaz.header_pedidos_subtitulo,
+                ],
+                spacing=2,
+                tight=True,
+            ),
+            ft.Container(
+                content=interfaz.header_pedidos_bultos,
+                bgcolor=ROJO,
+                padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+                border_radius=14,
+                shadow=sombra_tarjeta_sync(bool(interfaz.modo_oscuro), sutil=True),
+            ),
+        ),
+    )
+    contenido_izq = ft.Column(
+        [banner_turno, interfaz.lista_pedidos_preparados],
+        expand=not apilar_vertical,
+        tight=apilar_vertical,
+        spacing=8,
+    )
+    tarjeta_izq = tarjeta_panel_sync(
+        interfaz,
+        titulo="Pedidos preparados del turno",
+        subtitulo="Actividad operativa en tiempo real",
+        icono=ft.Icons.LOCAL_SHIPPING,
+        color_acento=ROJO,
+        contenido=contenido_izq,
+        expand=not apilar_vertical,
+    )
 
     if apilar_vertical:
         return ft.Column(
@@ -371,58 +344,17 @@ def construir_panel_acceso_rapido(interfaz: Any) -> ft.Control:
     if not items_config:
         return ft.Container(height=0, visible=False)
 
-    tarjetas = []
-    for titulo, subtitulo, icono, color_icono, accion in items_config:
-        bg_icon_container = (
-            ft.Colors.with_opacity(0.18, color_icono)
-            if es_oscuro
-            else ft.Colors.with_opacity(0.12, color_icono)
-        )
-        card = ft.Container(
-            bgcolor=interfaz.superficie,
-            border=ft.Border.all(1, ft.Colors.with_opacity(0.15, interfaz.texto)),
-            border_radius=12,
-            padding=ft.Padding.symmetric(horizontal=14, vertical=12),
-            ink=True,
+    tarjetas = [
+        tarjeta_accion_rapida_sync(
+            interfaz,
+            titulo=titulo,
+            subtitulo=subtitulo,
+            icono=icono,
+            color_acento=color_icono,
             on_click=accion,
-            content=ft.Row(
-                [
-                    ft.Container(
-                        width=42,
-                        height=42,
-                        border_radius=10,
-                        bgcolor=bg_icon_container,
-                        alignment=ft.Alignment.CENTER,
-                        content=ft.Icon(icono, color=color_icono, size=22),
-                    ),
-                    ft.Column(
-                        [
-                            ft.Text(
-                                titulo,
-                                size=13,
-                                weight=ft.FontWeight.BOLD,
-                                color=interfaz.texto,
-                                max_lines=2,
-                                overflow=ft.TextOverflow.ELLIPSIS,
-                            ),
-                            ft.Text(
-                                subtitulo,
-                                size=11,
-                                color=interfaz.secundario,
-                                max_lines=2,
-                                overflow=ft.TextOverflow.ELLIPSIS,
-                            ),
-                        ],
-                        spacing=2,
-                        expand=True,
-                    ),
-                    ft.Icon(ft.Icons.ARROW_FORWARD_IOS, size=12, color=interfaz.secundario),
-                ],
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
         )
-        tarjetas.append(card)
+        for titulo, subtitulo, icono, color_icono, accion in items_config
+    ]
 
     contenedor_tarjetas = grilla_tarjetas_responsiva(
         tarjetas,

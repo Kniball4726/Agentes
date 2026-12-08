@@ -17,7 +17,10 @@ from ..stock.physical_inventory import (
     comparar_stock_fisico_dict,
     generar_documento_comparativo_excel,
 )
-from ..stock.replenishment import generar_pedido_sugerido_fabrica_excel
+from ..stock.replenishment import (
+    enriquecer_analisis_con_backorders,
+    generar_pedido_sugerido_fabrica_excel,
+)
 from .catalog_loader import CatalogLoaderService
 from .discount_engine import DiscountEngineService
 from .template_sync import ResultadoSincronizacionExcel, TemplateSyncService
@@ -187,9 +190,30 @@ class StockManager:
         self,
         ruta_salida: Path | str | None = None,
         solo_criticos: bool = True,
+        backorders_por_sku: dict[str, int] | None = None,
     ) -> Path:
-        """Genera un archivo Excel con el pedido sugerido a fábrica."""
+        """Genera un archivo Excel con el pedido sugerido a fábrica integrando demanda en backorder."""
         analisis = self.obtener_analisis_reposicion(solo_criticos=solo_criticos)
+        demanda_bo = backorders_por_sku
+        if demanda_bo is None:
+            ruta_pedidos = Path(self.ruta_base_datos).parent / "pedidos.sqlite3"
+            if ruta_pedidos.exists():
+                try:
+                    from ..orders import OrderStore
+
+                    demanda_bo = OrderStore(ruta_pedidos).obtener_demanda_backorders_por_sku()
+                except Exception as exc_bo:
+                    logger.warning("No se pudo leer demanda de backorders para reposición: %s", exc_bo)
+                    demanda_bo = {}
+        if demanda_bo:
+            catalogo_completo = (
+                self.obtener_analisis_reposicion(solo_criticos=False) if solo_criticos else None
+            )
+            analisis = enriquecer_analisis_con_backorders(
+                analisis,
+                demanda_bo,
+                catalogo_completo=catalogo_completo,
+            )
         return generar_pedido_sugerido_fabrica_excel(
             analisis=analisis,
             ruta_excel_base=self.ruta_excel_base,

@@ -5,6 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 import flet as ft
+from ..components.card_styles import (
+    avatar_icono_sync,
+    borde_tarjeta_sync,
+    sombra_tarjeta_sync,
+)
 from ..design import es_viewport_estrecho
 from ..dialogs.pedidos_gestion import construir_botones_baja_pedido
 from ..theme import ROJO
@@ -74,14 +79,10 @@ def renderizar_pedidos_preparados_turno(interfaz: Any, pedidos_pendientes_turno:
             ),
         )
 
+        es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
         bloque_info = ft.Row(
             [
-                ft.Container(
-                    content=ft.Icon(ft.Icons.INVENTORY_2, size=18, color=ROJO),
-                    bgcolor=ft.Colors.RED_50,
-                    padding=6,
-                    border_radius=6,
-                ),
+                avatar_icono_sync(ft.Icons.INVENTORY_2, ROJO, modo_oscuro=es_oscuro, tamano=36, tamano_icono=18, radio=9),
                 ft.Column(
                     [
                         ft.Row(
@@ -170,10 +171,11 @@ def renderizar_pedidos_preparados_turno(interfaz: Any, pedidos_pendientes_turno:
             )
 
         card_pedido = ft.Container(
-            bgcolor=interfaz.superficie,
-            border=ft.Border.all(1, interfaz.borde),
-            border_radius=8,
-            padding=ft.Padding.symmetric(horizontal=10, vertical=8),
+            bgcolor=interfaz.fondo_acento if es_oscuro else ft.Colors.WHITE,
+            border=borde_tarjeta_sync(interfaz, ROJO, acento_izquierdo=True, grosor_acento=3.0),
+            border_radius=10,
+            padding=ft.Padding.symmetric(horizontal=11, vertical=9),
+            shadow=sombra_tarjeta_sync(es_oscuro, sutil=True),
             ink=True,
             tooltip="Clic para abrir y modificar este pedido" if es_operador else "Clic para ver detalle del pedido",
             on_click=lambda _e, p_obj=ped: abrir_modificar_o_ver(p_obj),

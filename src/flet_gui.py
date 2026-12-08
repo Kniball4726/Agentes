@@ -211,6 +211,7 @@ class InterfazFlet:
     mostrar_detalle_pedido_modal = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_escaner_qr_despacho = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_modulo_despacho = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
+    mostrar_creador_etiquetas = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_imprimir_descuentos = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_cierre_jornada = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_cierre_mercado = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
@@ -466,6 +467,29 @@ class InterfazFlet:
     def _configurar_ventana(self) -> None:
         icon_path = Path(__file__).resolve().parent / "img" / "ultratech.ico"
         configurar_ventana_shell(self, icon_path)
+
+    def _al_reconectar(self, _evento: Any = None) -> None:
+        """Restaura servicios cliente (FilePicker, audio y sesión activa) tras F5 o microcorte."""
+        SESIONES_ACTIVAS.add(self)
+        svc = self.__dict__.get("file_transfer_svc")
+        if svc is not None and hasattr(svc, "resetear_estado_picker"):
+            try:
+                svc.resetear_estado_picker()
+            except Exception:
+                pass
+        else:
+            try:
+                self._asegurar_file_picker(forzar_recrear=True)
+            except Exception:
+                pass
+        try:
+            from .ui.components.audio_manager import registrar_servicio_audio_web
+
+            registrar_servicio_audio_web(self)
+        except Exception:
+            pass
+        if self.usuario_actual is not None and not self._heartbeat_iniciado:
+            self._iniciar_heartbeat_red()
 
     def _al_desconectar(self, _evento: Any = None) -> None:
         """Libera recursos y detiene hilos de monitoreo cuando la sesión cliente se desconecta."""

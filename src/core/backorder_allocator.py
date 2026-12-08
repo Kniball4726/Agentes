@@ -9,6 +9,31 @@ from unittest.mock import NonCallableMock
 logger = logging.getLogger("stockagent.backorders.fifo")
 
 
+def _encolar_compensacion_reserva_fifo(
+    order_store: Any,
+    *,
+    asig: dict[str, Any],
+    error_detalle: str,
+    usuario: str,
+) -> bool:
+    """Registra una compensación pendiente `RESERVA_FIFO_BACKORDER` cuando falla la reserva en stock."""
+    if not hasattr(order_store, "registrar_compensacion_pendiente"):
+        return False
+    try:
+        ref = f"{asig.get('nota_pedido', '')}-E{asig.get('numero_envio', 1)}"
+        order_store.registrar_compensacion_pendiente(
+            tipo_operacion="RESERVA_FIFO_BACKORDER",
+            nota_pedido=ref,
+            items={str(asig["product_code"]): int(asig["cantidad_asignada"])},
+            error_detalle=error_detalle,
+            usuario=usuario,
+        )
+        return True
+    except Exception as exc_comp:
+        logger.error("No se pudo encolar compensación RESERVA_FIFO_BACKORDER para %s: %s", asig.get("nota_pedido"), exc_comp)
+        return False
+
+
 def asignar_backorders_fifo_por_ingreso(
     *,
     order_store: Any,
@@ -22,14 +47,26 @@ def asignar_backorders_fifo_por_ingreso(
 
     Funciona con cualquier producto sin requerir fecha de vencimiento: ordena por
     prioridad (`urgente > alta > normal`) y antigüedad del pedido en espera (`created_at ASC`).
+    Si falla la reserva de stock en `ProductStore`, encola una compensación `RESERVA_FIFO_BACKORDER`.
     """
     if order_store is None or isinstance(order_store, NonCallableMock):
-        return {"total_unidades_asignadas": 0, "envios_creados": 0, "asignaciones": []}
+        return {
+            "total_unidades_asignadas": 0,
+            "envios_creados": 0,
+            "asignaciones": [],
+            "compensaciones_encoladas": 0,
+        }
     if not hasattr(order_store, "aplicar_asignacion_fifo_backorders"):
-        return {"total_unidades_asignadas": 0, "envios_creados": 0, "asignaciones": []}
+        return {
+            "total_unidades_asignadas": 0,
+            "envios_creados": 0,
+            "asignaciones": [],
+            "compensaciones_encoladas": 0,
+        }
 
     todas_asignaciones: list[dict[str, Any]] = []
     total_asignadas = 0
+    compensaciones_encoladas = 0
 
     for sku_raw, cant_raw in (items_ingresados or {}).items():
         sku = str(sku_raw or "").strip()
@@ -73,7 +110,7 @@ def asignar_backorders_fifo_por_ingreso(
                 and hasattr(product_store, "reservar_stock")
             ):
                 try:
-                    product_store.reservar_stock(
+                    res_reserva = product_store.reservar_stock(
                         [(asig["product_code"], int(asig["cantidad_asignada"]))],
                         referencia_id=f"{asig['nota_pedido']}-E{asig['numero_envio']}",
                         referencia_tipo="pedido",
@@ -82,6 +119,18 @@ def asignar_backorders_fifo_por_ingreso(
                         asignar_fefo=False,
                         permitir_parcial=True,
                     )
+                    if isinstance(res_reserva, dict) and res_reserva.get("ok") is False:
+                        detalle_err = str(res_reserva.get("mensaje") or "Reserva rechazada por ProductStore")
+                        logger.warning(
+                            "Reserva FIFO rechazada para #%s (%s): %s",
+                            asig["nota_pedido"],
+                            asig["product_code"],
+                            detalle_err,
+                        )
+                        if _encolar_compensacion_reserva_fifo(
+                            order_store, asig=asig, error_detalle=detalle_err, usuario=usuario
+                        ):
+                            compensaciones_encoladas += 1
                 except Exception as exc_res:
                     logger.warning(
                         "No se pudo crear reserva automática FIFO para #%s (%s): %s",
@@ -89,6 +138,10 @@ def asignar_backorders_fifo_por_ingreso(
                         asig["product_code"],
                         exc_res,
                     )
+                    if _encolar_compensacion_reserva_fifo(
+                        order_store, asig=asig, error_detalle=str(exc_res), usuario=usuario
+                    ):
+                        compensaciones_encoladas += 1
 
     if notificar_chat and todas_asignaciones and hasattr(order_store, "enviar_mensaje_chat"):
         lineas = ["📦 [FIFO Backorders] Stock recibido asignado automáticamente:"]
@@ -108,10 +161,36 @@ def asignar_backorders_fifo_por_ingreso(
         except Exception as exc_chat:
             logger.warning("No se pudo enviar aviso FIFO al Chat de Equipo: %s", exc_chat)
 
+    if todas_asignaciones:
+        try:
+            from ..webhook_manager import despachar_evento_webhook
+
+            despachar_evento_webhook(
+                "BACKORDER_ASIGNADO",
+                {
+                    "total_unidades_asignadas": total_asignadas,
+                    "envios_creados": len(todas_asignaciones),
+                    "asignaciones": [
+                        {
+                            "nota_pedido": a.get("nota_pedido", ""),
+                            "cliente": a.get("cliente", ""),
+                            "product_code": a.get("product_code", ""),
+                            "cantidad_asignada": int(a.get("cantidad_asignada", 0) or 0),
+                            "numero_envio": int(a.get("numero_envio", 1) or 1),
+                        }
+                        for a in todas_asignaciones
+                    ],
+                    "usuario": usuario,
+                },
+            )
+        except Exception as exc_wh:
+            logger.warning("No se pudo despachar webhook BACKORDER_ASIGNADO: %s", exc_wh)
+
     return {
         "total_unidades_asignadas": total_asignadas,
         "envios_creados": len(todas_asignaciones),
         "asignaciones": todas_asignaciones,
+        "compensaciones_encoladas": compensaciones_encoladas,
     }
 
 
@@ -127,4 +206,44 @@ def disparar_fifo_desde_interfaz(interfaz: Any, stock_mgr: Any, items: dict[str,
     )
 
 
-__all__ = ["asignar_backorders_fifo_por_ingreso", "disparar_fifo_desde_interfaz"]
+def disparar_fifo_por_connect_fn(
+    connect_fn: Any,
+    *,
+    items_ingresados: dict[str, int],
+    product_store: Any | None = None,
+    usuario: str = "Sistema",
+    rol: str = "",
+) -> dict[str, Any]:
+    """Ejecuta asignación FIFO desde repositorios internos que solo disponen de `connect_fn`."""
+    if not items_ingresados:
+        return {
+            "total_unidades_asignadas": 0,
+            "envios_creados": 0,
+            "asignaciones": [],
+            "compensaciones_encoladas": 0,
+        }
+    from ..orders.backorder_repo import BackorderRepository
+    from ..orders.compensation_repo import CompensationRepository
+
+    bo_repo = BackorderRepository(connect_fn)
+    comp_repo = CompensationRepository(connect_fn)
+
+    class _RepoBridge:
+        aplicar_asignacion_fifo_backorders = bo_repo.aplicar_asignacion_fifo_backorders
+        registrar_compensacion_pendiente = comp_repo.registrar_compensacion_pendiente
+
+    return asignar_backorders_fifo_por_ingreso(
+        order_store=_RepoBridge(),
+        items_ingresados=items_ingresados,
+        product_store=product_store,
+        usuario=usuario,
+        rol=rol,
+        notificar_chat=False,
+    )
+
+
+__all__ = [
+    "asignar_backorders_fifo_por_ingreso",
+    "disparar_fifo_desde_interfaz",
+    "disparar_fifo_por_connect_fn",
+]

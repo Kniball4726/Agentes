@@ -29,13 +29,54 @@ def construir_bloque_envios_y_lineas(interfaz: Any, ped: Pedido) -> ft.Container
         for env in envios:
             guia = f" · Guía: {env['numero_guia']}" if env["numero_guia"] else ""
             resumen_it = ", ".join(f"{it['codigo']} x{it['cantidad']}" for it in env["items"])
-            controles.append(
+            fila_env_controles: list[ft.Control] = [
                 ft.Text(
                     f"• Envío #{env['numero_envio']} [{env['estado_envio'].upper()}] · {env['bultos']} bulto(s){guia} ({resumen_it})",
                     size=11,
                     color=interfaz.secundario,
+                    expand=True,
                 )
-            )
+            ]
+            if puede_cancelar and env["estado_envio"] != "cancelado":
+                def _imprimir_etiqueta_envio(_e: Any, env_data: dict[str, Any] = env) -> None:
+                    try:
+                        from ...core.environment import get_data_dir
+                        from ...labels import SolicitudEtiquetaManual, generar_etiquetas_manuales_pdf
+
+                        detalle_caja = "\n".join(
+                            f"{it['codigo']} x{it['cantidad']}" for it in env_data.get("items", [])
+                        )
+                        sol = SolicitudEtiquetaManual(
+                            cliente=ped.cliente,
+                            numero_remito=ped.nota_pedido,
+                            cantidad_bultos=max(1, int(env_data.get("bultos", 1) or 1)),
+                            contenidos_por_caja=(detalle_caja,),
+                            logistica=str(env_data.get("logistica") or ped.logistica or ""),
+                            fecha_retiro=str(getattr(ped, "fecha_retiro", "") or ""),
+                            formato="a4",
+                            numero_envio=int(env_data["numero_envio"]),
+                        )
+                        ruta_pdf = generar_etiquetas_manuales_pdf(
+                            sol,
+                            rol_usuario=rol,
+                            usuario=usuario,
+                            carpeta_destino=get_data_dir() / "rotulos",
+                            order_store=store,
+                        )
+                        interfaz.notificar(f"Etiqueta QR Envío #{env_data['numero_envio']} generada: {ruta_pdf.name}")
+                        if hasattr(interfaz, "abrir_archivo_o_descargar"):
+                            interfaz.abrir_archivo_o_descargar(ruta_pdf)
+                    except Exception as exc:
+                        interfaz.notificar(f"Error al emitir etiqueta QR de envío: {exc}")
+
+                fila_env_controles.append(
+                    ft.TextButton(
+                        "QR Envío",
+                        icon=ft.Icons.QR_CODE_2,
+                        on_click=_imprimir_etiqueta_envio,
+                    )
+                )
+            controles.append(ft.Row(fila_env_controles, spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER))
 
     if puede_cancelar and lineas:
         lineas_cancelables = [

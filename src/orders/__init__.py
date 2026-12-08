@@ -43,12 +43,25 @@ from .client_repo import ClientRepository
 from .closure_repo import ClosureRepository
 from .compensation_repo import CompensationRepository
 from .concurrency_repo import ConcurrencyRepository
+from .customer_notifications import (
+    CANALES_AVISO_CLIENTE,
+    ETIQUETAS_TIPO_AVISO,
+    ROLES_AVISO_CLIENTE,
+    TIPOS_AVISO_CLIENTE,
+    construir_mensaje_cliente_oms,
+    detectar_tipo_aviso_sugerido,
+    registrar_notificacion_cliente_oms,
+)
 from .dispatch_repo import DispatchRepository
 from .factory_plan_repo import FactoryPlanRepository
 from .fulfillment_repo import ESTADOS_ENVIO, FulfillmentRepository
 from .full_plan_repo import FullPlanRepository
 from .order_core_repo import OrderCoreRepository
-from .order_events_repo import DEFAULT_SLA_ESTANCADOS_HORAS, OrderEventsRepository
+from .order_events_repo import (
+    DEFAULT_SLA_ALERTA_TEMPRANA_HORAS,
+    DEFAULT_SLA_ESTANCADOS_HORAS,
+    OrderEventsRepository,
+)
 from .rma_repo import DEFAULT_UBICACION_CUARENTENA, RmaRepository
 from .state_machine import (
     ESTADOS_CICLO_OMS,
@@ -109,6 +122,14 @@ __all__ = [
     "ClosureRepository",
     "CompensationRepository",
     "ConcurrencyRepository",
+    "CANALES_AVISO_CLIENTE",
+    "ETIQUETAS_TIPO_AVISO",
+    "ROLES_AVISO_CLIENTE",
+    "TIPOS_AVISO_CLIENTE",
+    "construir_mensaje_cliente_oms",
+    "detectar_tipo_aviso_sugerido",
+    "registrar_notificacion_cliente_oms",
+    "DEFAULT_SLA_ALERTA_TEMPRANA_HORAS",
     "DEFAULT_SLA_ESTANCADOS_HORAS",
     "DispatchRepository",
     "ESTADOS_CICLO_OMS",
