@@ -26,9 +26,9 @@ def construir_panel_metricas(interfaz: Any) -> ft.Control:
             ("Espacio en Disco", "telemetria_disco", ft.Icons.STORAGE, ft.Colors.AMBER_500, "Almacenamiento"),
             ("Salud Servidor", "telemetria_salud", ft.Icons.HEALTH_AND_SAFETY, ft.Colors.TEAL_500, "Estado en vivo"),
         ]
-    elif interfaz.usuario_actual and interfaz.usuario_actual.role in ("picker", "administrador", "despachador"):
-        # Administrador, Picker y Despachador no muestran esta hilera superior de tarjetas clásicas
-        # ("PDF de la jornada", "Canjes", etc.) para maximizar el espacio vertical de sus paneles dedicados.
+    elif interfaz.usuario_actual and interfaz.usuario_actual.role in ("picker", "administrador", "despachador", "consulta"):
+        # Administrador, Picker, Despachador y Consulta usan sus propios paneles/KPIs dedicados
+        # en lugar de la hilera clásica del operador ("PDF de la jornada", "Canjes", etc.).
         if hasattr(interfaz, "contadores") and isinstance(interfaz.contadores, dict):
             for clave in ("pdf", "canjes", "ml", "total", "informes", "quiebres"):
                 interfaz.contadores[clave] = ft.Text("0", visible=False)
@@ -98,6 +98,7 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
     es_picker = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "picker")
     es_operador = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "operador")
     es_despachador = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "despachador")
+    es_consulta = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "consulta")
     es_movil = bool(interfaz.es_pantalla_movil)
     apilar_vertical = es_movil or es_viewport_estrecho(interfaz, umbral=900.0)
     if es_despachador:
@@ -106,8 +107,15 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
             interfaz, modo_dialogo=False
         )
         interfaz._refrescar_modulo_despacho = refrescar_despacho
+        interfaz._refrescar_panel_consulta = None
         return vista_despacho
     interfaz._refrescar_modulo_despacho = None
+    if es_consulta:
+        from .consulta_dashboard import construir_vista_consulta_clasificada
+        vista_consulta, refrescar_consulta = construir_vista_consulta_clasificada(interfaz)
+        interfaz._refrescar_panel_consulta = refrescar_consulta
+        return vista_consulta
+    interfaz._refrescar_panel_consulta = None
     if es_master:
         titulo_derecha = "Eventos de auditoría recientes"
         subtitulo_derecha = "Trazabilidad forense de seguridad e IAM"
@@ -244,7 +252,6 @@ def construir_panel_acceso_rapido(interfaz: Any) -> ft.Control:
 
     es_movil = bool(getattr(interfaz, "es_pantalla_movil", False))
     es_estrecho = es_viewport_estrecho(interfaz, umbral=900.0)
-    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
 
     # El Administrador no tiene tarjetas de accesos rápidos; en su lugar muestra el seguimiento operativo en vivo
     if rol == "administrador":

@@ -1,50 +1,36 @@
-"""Panel de navegación lateral (Sidebar) interactivo para StockAgent."""
+"""Panel de navegación lateral (Sidebar) estilo Syncfusion con íconos semánticos para StockAgent."""
 
 from pathlib import Path
 from typing import Any, Callable
 import flet as ft
 
 from ..help import envolver_accion_con_ayuda, obtener_tooltip_boton
-from ..theme import FUENTE_MENU, FUENTE_MENU_BOLD, ROJO, estilo_boton_menu_sidebar
+from ..theme import FUENTE_MENU, FUENTE_MENU_BOLD, ROJO
 from ..user_preferences import (
     guardar_preferencia_usuario,
     obtener_preferencias_usuario,
 )
-from .sidebar_sections import (
-    SeccionMenu,
-    obtener_secciones_rol,
-    _obtener_seccion_predeterminada,
-    verificar_pendientes_categoria,
-    actualizar_puntos_pendientes_sidebar,
-    _crear_boton_cierre_jornada,
+from .sidebar_button_styles import (
+    boton_outline_salir_sync,
+    chip_pendiente_sidebar_sync,
+    color_categoria_sidebar,
+    estilo_boton_flat_icono_sync,
 )
 from .sidebar_horizontal import construir_sidebar_horizontal_controls
 from .sidebar_quick_actions import construir_acceso_rapido_sidebar
+from .sidebar_sections import (
+    SeccionMenu,
+    _crear_boton_cierre_jornada,
+    _obtener_seccion_predeterminada,
+    actualizar_puntos_pendientes_sidebar,
+    obtener_secciones_rol,
+    verificar_pendientes_categoria,
+)
 
 
 def _crear_boton_salir_sidebar(interfaz: Any) -> ft.OutlinedButton:
     """Construye el botón 'Salir' visible en el pie del menú lateral para todos los roles."""
-    def _al_salir(evento: Any) -> None:
-        cerrar_drawer = getattr(interfaz, "cerrar_drawer_si_movil", None)
-        if callable(cerrar_drawer):
-            cerrar_drawer()
-        interfaz.cerrar_sesion(evento)
-
-    return ft.OutlinedButton(
-        content="Salir",
-        icon=ft.Icons.LOGOUT,
-        width=218,
-        height=44 if getattr(interfaz, "es_pantalla_movil", False) else 38,
-        tooltip="Cerrar sesión y volver al inicio de sesión",
-        style=ft.ButtonStyle(
-            color=ROJO,
-            icon_color=ROJO,
-            side=ft.BorderSide(1, ft.Colors.with_opacity(0.45, ROJO)),
-            shape=ft.RoundedRectangleBorder(radius=8),
-            overlay_color=ft.Colors.with_opacity(0.08, ROJO),
-        ),
-        on_click=_al_salir,
-    )
+    return boton_outline_salir_sync(interfaz, ancho=218)
 
 
 def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
@@ -53,6 +39,7 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
         raise ValueError("No hay un usuario autenticado para construir el menú lateral.")
     logo_path = Path(__file__).resolve().parent.parent.parent / "img" / "ultratech.png"
     logo_bytes = logo_path.read_bytes() if logo_path.exists() else b""
+    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
 
     controls: list[ft.Control] = [
         ft.Row(
@@ -61,10 +48,10 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
                     width=42,
                     height=42,
                     border_radius=12,
-                    bgcolor=ft.Colors.GREY_900 if interfaz.modo_oscuro else ft.Colors.RED_50,
+                    bgcolor=ft.Colors.GREY_900 if es_oscuro else ft.Colors.RED_50,
                     border=ft.Border.all(
                         1,
-                        ft.Colors.with_opacity(0.18, ft.Colors.WHITE) if interfaz.modo_oscuro else ft.Colors.RED_100,
+                        ft.Colors.with_opacity(0.18, ft.Colors.WHITE) if es_oscuro else ft.Colors.RED_100,
                     ),
                     alignment=ft.Alignment.CENTER,
                     content=ft.Image(
@@ -102,13 +89,24 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
             font_family=FUENTE_MENU,
         ),
         ft.Divider(height=16, color=interfaz.borde),
-        ft.Container(
+        ft.OutlinedButton(
+            width=218,
+            height=38,
+            tooltip="Búsqueda Rápida Universal (Ctrl + K o F2)",
+            on_click=lambda _: interfaz.mostrar_command_palette(),
+            style=ft.ButtonStyle(
+                bgcolor=ft.Colors.with_opacity(0.04, interfaz.texto),
+                side=ft.BorderSide(1, ft.Colors.with_opacity(0.32, interfaz.borde)),
+                shape=ft.RoundedRectangleBorder(radius=8),
+                padding=ft.Padding.symmetric(horizontal=10, vertical=0),
+                overlay_color=ft.Colors.with_opacity(0.10, interfaz.texto),
+            ),
             content=ft.Row(
                 [
                     ft.Icon(ft.Icons.SEARCH, size=15, color=ROJO),
                     ft.Text(
-                        "Buscar módulo...",
-                        size=11,
+                        "Buscar módulo…",
+                        size=11.5,
                         color=interfaz.secundario,
                         expand=True,
                         font_family=FUENTE_MENU,
@@ -121,21 +119,14 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
                             color=interfaz.secundario,
                             font_family=FUENTE_MENU_BOLD,
                         ),
-                        padding=ft.Padding.symmetric(horizontal=4, vertical=1),
-                        border=ft.Border.all(1, ft.Colors.with_opacity(0.25, interfaz.borde)),
+                        padding=ft.Padding.symmetric(horizontal=5, vertical=1),
+                        border=ft.Border.all(1, ft.Colors.with_opacity(0.28, interfaz.borde)),
                         border_radius=4,
                     ),
                 ],
                 spacing=6,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            padding=ft.Padding.symmetric(horizontal=10, vertical=7),
-            border_radius=8,
-            border=ft.Border.all(1, ft.Colors.with_opacity(0.3, interfaz.borde)),
-            bgcolor=ft.Colors.with_opacity(0.04, interfaz.texto),
-            tooltip="Búsqueda Rápida Universal (Ctrl + K o F2)",
-            on_click=lambda _: interfaz.mostrar_command_palette(),
-            ink=True,
         ),
         ft.Container(height=4),
     ]
@@ -152,9 +143,12 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
     prefs = obtener_preferencias_usuario(username)
     seccion_abierta_pref = prefs.get("seccion_abierta")
     seccion_por_defecto = _obtener_seccion_predeterminada(rol)
-
-    # Si el usuario tiene una sección preferida guardada, abrir esa; si no, abrir la predeterminada del rol
-    seccion_a_abrir = seccion_abierta_pref if seccion_abierta_pref is not None else seccion_por_defecto
+    titulos_validos = {s.titulo for s in secciones}
+    seccion_a_abrir = (
+        seccion_abierta_pref
+        if (seccion_abierta_pref in titulos_validos or seccion_abierta_pref == "")
+        else seccion_por_defecto
+    )
 
     lista_tiles: list[ft.ExpansionTile] = []
 
@@ -177,6 +171,7 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
 
     for sec in secciones:
         esta_expandido = (sec.titulo == seccion_a_abrir)
+        color_cat = color_categoria_sidebar(sec.titulo, es_oscuro)
         sec_buttons: list[ft.Control] = []
 
         for texto, icono, accion in sec.items:
@@ -185,27 +180,24 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
             else:
                 accion_envuelta = envolver_accion_con_ayuda(interfaz, texto, accion)
                 btn = interfaz.boton(texto, icono, accion_envuelta)
-                btn.icon = None
+                btn.icon = icono
+                btn.icon_color = color_cat
                 btn.bgcolor = ft.Colors.TRANSPARENT
                 btn.color = interfaz.texto
                 btn.elevation = 0
-                btn.height = 44 if getattr(interfaz, "es_pantalla_movil", False) else 36
-                btn.style = estilo_boton_menu_sidebar(interfaz.texto)
+                btn.height = 44 if getattr(interfaz, "es_pantalla_movil", False) else 38
+                btn.style = estilo_boton_flat_icono_sync(
+                    interfaz.texto,
+                    color_cat,
+                    modo_oscuro=es_oscuro,
+                )
                 tooltip_ayuda = obtener_tooltip_boton(texto, rol)
                 if tooltip_ayuda and not getattr(btn, "tooltip", None):
                     btn.tooltip = tooltip_ayuda
                 sec_buttons.append(btn)
 
-        # Encabezado del título con punto rojo indicador si hay pendientes
         tiene_pendientes, tooltip_pendientes = verificar_pendientes_categoria(interfaz, sec.titulo)
-        punto_rojo = ft.Container(
-            width=7,
-            height=7,
-            border_radius=4,
-            bgcolor=ROJO,
-            tooltip=tooltip_pendientes if tiene_pendientes else None,
-            visible=tiene_pendientes,
-        )
+        punto_rojo = chip_pendiente_sidebar_sync(tooltip_pendientes, tiene_pendientes)
         if not isinstance(getattr(interfaz, "puntos_pendientes_sidebar", None), dict):
             interfaz.puntos_pendientes_sidebar = {}
         if isinstance(interfaz.puntos_pendientes_sidebar, dict):
@@ -222,6 +214,8 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
                     weight=ft.FontWeight.BOLD,
                     color=interfaz.texto,
                     font_family=FUENTE_MENU_BOLD,
+                    max_lines=1,
+                    overflow=ft.TextOverflow.ELLIPSIS,
                 ),
                 punto_rojo,
             ],
@@ -232,9 +226,9 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
 
         tile = ft.ExpansionTile(
             title=titulo_tile,
-            leading=ft.Icon(sec.icono, size=18, color=ROJO),
+            leading=ft.Icon(sec.icono, size=18, color=color_cat),
             controls=sec_buttons,
-            controls_padding=ft.Padding.only(left=2, right=2, top=4, bottom=6),
+            controls_padding=ft.Padding.only(left=4, right=2, top=4, bottom=6),
             tile_padding=ft.Padding.symmetric(horizontal=4, vertical=0),
             maintain_state=True,
             expanded=esta_expandido,

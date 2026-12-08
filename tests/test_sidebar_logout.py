@@ -47,12 +47,10 @@ def test_sidebar_horizontal_incluye_boton_salir_en_todos_los_roles(rol: str) -> 
     interfaz = _crear_interfaz_mock(rol)
     controles = construir_sidebar_horizontal_controls(interfaz)
 
-    pildoras_salir = [
+    botones_salir = [
         c for c in controles
-        if isinstance(c, ft.Container)
-        and isinstance(c.content, ft.Row)
-        and any(isinstance(ch, ft.Text) and ch.value == "Salir" for ch in c.content.controls)
+        if isinstance(c, ft.OutlinedButton) and c.content == "Salir"
     ]
-    assert len(pildoras_salir) == 1
-    pildoras_salir[0].on_click(None)
+    assert len(botones_salir) == 1
+    botones_salir[0].on_click(None)
     interfaz.cerrar_sesion.assert_called_once()

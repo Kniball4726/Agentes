@@ -17,10 +17,65 @@ from .auth_styles import (
     _gradiente_tarjeta_espejo,
     _sombra_espejo,
     limpiar_chrome_auth,
+    notificar_fondo_3d_login,
     renderizar_en_fondo_espejo,
 )
 
 logger = logging.getLogger("stockagent")
+
+
+def _enfocar_control(ctrl: Any) -> None:
+    """Enfoca un control Flet de forma segura (soporta focus síncrono y asíncrono)."""
+    try:
+        fn = getattr(ctrl, "focus", None)
+        if callable(fn):
+            res = fn()
+            if hasattr(res, "close"):
+                res.close()
+    except Exception:
+        pass
+
+
+def _construir_controles_utilidad_login(interfaz: Any, modo_oscuro: bool) -> ft.Row:
+    """Botones discretos de tema Claro/Oscuro y pausa de animación 3D (WCAG 2.2.2)."""
+    es_web = getattr(getattr(interfaz, "page", None), "web", False) is True
+    botones: list[ft.Control] = []
+
+    if es_web:
+        pausado_inicial = bool(getattr(interfaz, "_login_bg_pausado", False))
+        btn_pausa = ft.IconButton(
+            icon=ft.Icons.PLAY_CIRCLE_OUTLINE if pausado_inicial else ft.Icons.PAUSE_CIRCLE_OUTLINE,
+            icon_size=19,
+            icon_color=interfaz.secundario,
+            tooltip="Reanudar animación 3D del fondo" if pausado_inicial else "Pausar animación 3D del fondo",
+        )
+
+        def _alternar_pausa(_e: Any) -> None:
+            nuevo = not bool(getattr(interfaz, "_login_bg_pausado", False))
+            interfaz._login_bg_pausado = nuevo
+            btn_pausa.icon = ft.Icons.PLAY_CIRCLE_OUTLINE if nuevo else ft.Icons.PAUSE_CIRCLE_OUTLINE
+            btn_pausa.tooltip = "Reanudar animación 3D del fondo" if nuevo else "Pausar animación 3D del fondo"
+            notificar_fondo_3d_login(interfaz, True, bool(getattr(interfaz, "modo_oscuro", True)), pausado=nuevo)
+            try:
+                interfaz.page.update()
+            except Exception:
+                pass
+
+        btn_pausa.on_click = _alternar_pausa
+        botones.append(btn_pausa)
+
+    if callable(getattr(interfaz, "alternar_tema", None)):
+        botones.append(
+            ft.IconButton(
+                icon=ft.Icons.WB_SUNNY_OUTLINED if modo_oscuro else ft.Icons.DARK_MODE_OUTLINED,
+                icon_size=19,
+                icon_color=ft.Colors.AMBER_300 if modo_oscuro else interfaz.secundario,
+                tooltip="Cambiar a modo claro" if modo_oscuro else "Cambiar a modo oscuro",
+                on_click=lambda e: interfaz.alternar_tema(e),
+            )
+        )
+
+    return ft.Row(botones, spacing=2, tight=True, alignment=ft.MainAxisAlignment.END)
 
 
 def _logo_badge(logo_bytes: bytes, container_size: int, image_size: int, radius: int, with_shadow: bool = False) -> ft.Container:
@@ -154,24 +209,45 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
     modo_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
     interfaz._modo_movil_previo = es_movil
 
-    usuario = ft.TextField(
-        label="Usuario",
-        prefix_icon=ft.Icons.PERSON_OUTLINE,
-        autofocus=not es_movil,
-        on_submit=lambda e: iniciar(e),
-    )
     clave = ft.TextField(
         label="Contraseña",
         prefix_icon=ft.Icons.LOCK_OUTLINE,
         password=True,
         can_reveal_password=True,
+        autocorrect=False,
+        enable_suggestions=False,
+        autofill_hints=[ft.AutofillHint.PASSWORD],
         on_submit=lambda e: iniciar(e),
+    )
+    usuario = ft.TextField(
+        label="Usuario",
+        prefix_icon=ft.Icons.PERSON_OUTLINE,
+        autofocus=not es_movil,
+        autocorrect=False,
+        enable_suggestions=False,
+        autofill_hints=[ft.AutofillHint.USERNAME],
+        on_submit=lambda _e: _enfocar_control(clave),
     )
     _estilizar_campo_espejo(usuario, modo_oscuro)
     _estilizar_campo_espejo(clave, modo_oscuro)
 
     colores = colores_de(interfaz)
-    mensaje = ft.Text(error, color=colores.error, size=12, visible=bool(error))
+    mensaje = ft.Text(error, color=colores.error, size=12, expand=True)
+    banner_error = ft.Container(
+        visible=bool(error),
+        bgcolor=ft.Colors.with_opacity(0.14 if modo_oscuro else 0.10, ROJO),
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.45, ROJO)),
+        border_radius=10,
+        padding=ft.Padding.symmetric(horizontal=10, vertical=8),
+        content=ft.Row(
+            [
+                ft.Icon(ft.Icons.ERROR_OUTLINE, size=17, color=colores.error),
+                mensaje,
+            ],
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+    )
     btn_login_ref: list[ft.Button] = []
     en_progreso = [False]
 
@@ -180,7 +256,7 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
             return
         en_progreso[0] = True
         for b in btn_login_ref:
-            fijar_ocupado(b, True, "Ingresando...")
+            fijar_ocupado(b, True, "Ingresando…")
         try:
             interfaz.page.update()
         except Exception:
@@ -190,8 +266,14 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
             nom_intento = (usuario.value or "").strip() or "desconocido"
             res = interfaz.user_store.authenticate_detailed(usuario.value or "", clave.value or "")
             if res.user is None:
-                mensaje.value = res.error or "Usuario o contraseña incorrectos, o cuenta inactiva."
-                mensaje.visible = True
+                base_err = res.error or "Usuario o contraseña incorrectos, o cuenta inactiva."
+                sugerencia = (
+                    " Contactá a Master o Administrador si tu cuenta requiere desbloqueo."
+                    if res.locked
+                    else " Verificá tus credenciales e intentá nuevamente."
+                )
+                mensaje.value = base_err if base_err.endswith(".") and "contact" in base_err.lower() else f"{base_err}{sugerencia}"
+                banner_error.visible = True
                 try:
                     interfaz.order_store.registrar_auditoria(
                         usuario=nom_intento,
@@ -203,6 +285,7 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
                 logger.warning("Intento de login fallido para '%s': %s", nom_intento, res.error)
                 for b in btn_login_ref:
                     fijar_ocupado(b, False)
+                _enfocar_control(usuario if not (usuario.value or "").strip() else clave)
                 interfaz.page.update()
                 return
 
@@ -256,7 +339,8 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
                 expand=True,
             )
         )
-        btn_ingresar_movil = ft.Button("Ingresar", icon=ft.Icons.LOGIN, on_click=iniciar, bgcolor=ROJO, color=ft.Colors.WHITE, width=ancho_boton, height=42)
+        utilidades_login = _construir_controles_utilidad_login(interfaz, modo_oscuro)
+        btn_ingresar_movil = ft.Button("Ingresar", icon=ft.Icons.LOGIN, on_click=iniciar, bgcolor=ROJO, color=ft.Colors.WHITE, width=ancho_boton, height=46)
         btn_login_ref.append(btn_ingresar_movil)
         tarjeta_contenido = ft.Container(
             width=ancho_tarjeta,
@@ -268,10 +352,10 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
             shadow=_sombra_espejo(modo_oscuro),
             content=ft.Column(
                 [
-                    ft.Row(encabezado_movil, spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    ft.Row([*encabezado_movil, utilidades_login], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                     usuario,
                     clave,
-                    mensaje,
+                    banner_error,
                     btn_ingresar_movil,
                 ],
                 width=ancho_boton,
@@ -294,10 +378,11 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
         padding_derecho = 28 if ancho_tarjeta < 820 else 40
         ancho_form = max(340, ancho_tarjeta - ancho_panel_izq)
         ancho_boton = ancho_form - (padding_derecho * 2)
-        alto_tarjeta = 450
+        alto_tarjeta = 468
         usuario.width = ancho_boton
         clave.width = ancho_boton
 
+        utilidades_login = _construir_controles_utilidad_login(interfaz, modo_oscuro)
         btn_ingresar_desk = ft.Button(
             "Ingresar al sistema",
             icon=ft.Icons.LOGIN,
@@ -311,28 +396,28 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
         panel_izquierdo = _construir_panel_izquierdo_login(interfaz, modo_oscuro, logo_bytes, ancho_panel_izq, alto_tarjeta)
         panel_derecho = ft.Container(
             width=ancho_form,
-            height=alto_tarjeta,
             padding=padding_derecho,
             alignment=ft.Alignment.CENTER,
             content=ft.Column(
                 [
-                    ft.Column(
+                    ft.Row(
                         [
-                            ft.Text("Iniciar sesión", size=28, weight=ft.FontWeight.BOLD, color=interfaz.texto),
-                            ft.Text(
-                                "Ingresa tu usuario y contraseña para acceder al panel de control.",
-                                size=14,
-                                color=interfaz.secundario,
-                            ),
+                            ft.Text("Iniciar sesión", size=28, weight=ft.FontWeight.BOLD, color=interfaz.texto, expand=True),
+                            utilidades_login,
                         ],
-                        spacing=6,
-                        tight=True,
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     ),
-                    ft.Container(height=4),
+                    ft.Text(
+                        "Ingresa tu usuario y contraseña para acceder al panel de control.",
+                        size=14,
+                        color=interfaz.secundario,
+                    ),
+                    ft.Container(height=2),
                     usuario,
                     clave,
-                    mensaje,
-                    ft.Container(height=4),
+                    banner_error,
+                    ft.Container(height=2),
                     btn_ingresar_desk,
                 ],
                 width=ancho_boton,
@@ -340,12 +425,11 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
                 alignment=ft.MainAxisAlignment.CENTER,
                 horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 scroll=ft.ScrollMode.AUTO,
-                spacing=16,
+                spacing=14,
             ),
         )
         tarjeta_contenido = ft.Container(
             width=ancho_tarjeta,
-            height=alto_tarjeta,
             gradient=_gradiente_tarjeta_espejo(modo_oscuro),
             blur=ft.Blur(22, 22),
             border=_borde_espejo(modo_oscuro),

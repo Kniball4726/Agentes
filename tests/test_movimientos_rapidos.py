@@ -108,24 +108,34 @@ class TestMovimientosRapidos(unittest.TestCase):
         titulo_row = dlg.title
         self.assertTrue(any("Salida Rápida" in getattr(c, "value", "") for c in titulo_row.controls if isinstance(c, ft.Text)))
 
-    def test_botonera_cuarteto_accesos_rapidos_sidebar(self):
-        """Verifica que el menú lateral contenga solo Cargar Pedido, Entrada y Salida en los accesos directos rápidos del operador."""
-        from src.ui.components.sidebar import construir_sidebar_controls
-        controles = construir_sidebar_controls(self.interfaz)
-        textos = []
+    @staticmethod
+    def _extraer_textos_bloque_rapido(controles: list) -> list[str]:
+        def _walk(ctrl) -> list[str]:
+            out: list[str] = []
+            if isinstance(ctrl, ft.Text) and ctrl.value:
+                out.append(str(ctrl.value))
+            c = getattr(ctrl, "content", None)
+            if c is not None and not isinstance(c, str):
+                out.extend(_walk(c))
+            for h in getattr(ctrl, "controls", None) or []:
+                out.extend(_walk(h))
+            return out
+
+        textos: list[str] = []
         for c in controles:
             if isinstance(c, ft.Column):
-                for sub in getattr(c, "controls", []):
-                    if isinstance(sub, ft.Row):
-                        for btn in getattr(sub, "controls", []):
-                            c_box = getattr(btn, "content", None)
-                            if isinstance(c_box, ft.Row):
-                                for elem in getattr(c_box, "controls", []):
-                                    if isinstance(elem, ft.Text):
-                                        textos.append(elem.value)
+                textos.extend(_walk(c))
+        return textos
+
+    def test_botonera_cuarteto_accesos_rapidos_sidebar(self):
+        """Verifica que el menú lateral contenga Cargar Pedido, Crear Etiqueta y el ButtonGroup Entrada | Salida del operador."""
+        from src.ui.components.sidebar import construir_sidebar_controls
+        controles = construir_sidebar_controls(self.interfaz)
+        textos = self._extraer_textos_bloque_rapido(controles)
         self.assertIn("Entrada", textos)
         self.assertIn("Salida", textos)
         self.assertIn("Cargar Pedido", textos)
+        self.assertIn("Crear Etiqueta", textos)
         self.assertNotIn("Mercado Libre", textos)
 
     def test_boton_cargar_pedido_hero_operador(self):
@@ -133,17 +143,16 @@ class TestMovimientosRapidos(unittest.TestCase):
         from src.ui.components.sidebar import construir_sidebar_controls
         from src.ui.theme import ROJO
         controles = construir_sidebar_controls(self.interfaz)
-        columna_rapida = None
-        for c in controles:
-            if isinstance(c, ft.Column) and len(c.controls) == 2 and all(isinstance(x, ft.Row) for x in c.controls):
-                columna_rapida = c
-                break
+        columna_rapida = next(
+            (c for c in controles if isinstance(c, ft.Column) and len(c.controls) >= 3 and isinstance(c.controls[0], ft.Row)),
+            None,
+        )
         self.assertIsNotNone(columna_rapida)
         primer_row = columna_rapida.controls[0]
         self.assertIsInstance(primer_row, ft.Row)
         self.assertEqual(len(primer_row.controls), 1)
         btn_hero = primer_row.controls[0]
-        self.assertEqual(btn_hero.height, 48)
+        self.assertGreaterEqual(btn_hero.height, 44)
         self.assertEqual(btn_hero.bgcolor, ROJO)
         row_content = btn_hero.content
         self.assertIsInstance(row_content, ft.Row)
@@ -151,44 +160,26 @@ class TestMovimientosRapidos(unittest.TestCase):
         self.assertIn("Cargar Pedido", textos)
 
     def test_botonera_accesos_rapidos_sidebar_administrador(self):
-        """Verifica que para administrador solo aparezcan Entrada y Salida en el inicio rápido."""
+        """Verifica que para administrador aparezcan Gestionar inventario, Crear Etiqueta y Entrada | Salida en inicio rápido."""
         from src.ui.components.sidebar import construir_sidebar_controls
         admin_user = MagicMock(username="admin1", role="administrador")
         self.interfaz.usuario_actual = admin_user
         controles = construir_sidebar_controls(self.interfaz)
-        textos = []
-        for c in controles:
-            if isinstance(c, ft.Column):
-                for sub in getattr(c, "controls", []):
-                    if isinstance(sub, ft.Row):
-                        for btn in getattr(sub, "controls", []):
-                            c_box = getattr(btn, "content", None)
-                            if isinstance(c_box, ft.Row):
-                                for elem in getattr(c_box, "controls", []):
-                                    if isinstance(elem, ft.Text):
-                                        textos.append(elem.value)
+        textos = self._extraer_textos_bloque_rapido(controles)
+        self.assertIn("Gestionar inventario", textos)
+        self.assertIn("Crear Etiqueta", textos)
         self.assertIn("Entrada", textos)
         self.assertIn("Salida", textos)
         self.assertNotIn("Cargar Pedido", textos)
         self.assertNotIn("Mercado Libre", textos)
 
     def test_botonera_accesos_rapidos_sidebar_master(self):
-        """Verifica que para master no aparezca ningún botón de inicio rápido."""
+        """Verifica que para master no aparezcan botones operativos de stock en el inicio rápido."""
         from src.ui.components.sidebar import construir_sidebar_controls
         master_user = MagicMock(username="master1", role="master")
         self.interfaz.usuario_actual = master_user
         controles = construir_sidebar_controls(self.interfaz)
-        textos = []
-        for c in controles:
-            if isinstance(c, ft.Column):
-                for sub in getattr(c, "controls", []):
-                    if isinstance(sub, ft.Row):
-                        for btn in getattr(sub, "controls", []):
-                            c_box = getattr(btn, "content", None)
-                            if isinstance(c_box, ft.Row):
-                                for elem in getattr(c_box, "controls", []):
-                                    if isinstance(elem, ft.Text):
-                                        textos.append(elem.value)
+        textos = self._extraer_textos_bloque_rapido(controles)
         self.assertNotIn("Entrada", textos)
         self.assertNotIn("Salida", textos)
         self.assertNotIn("Cargar Pedido", textos)

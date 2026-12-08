@@ -2,11 +2,48 @@
 
 from __future__ import annotations
 
+import itertools
 from typing import Any
 
 import flet as ft
 
 from ..theme import ROJO
+
+_SP_LOGIN_BG_KEY = "__sa_login_bg_state"
+_BG_SEQ = itertools.count(1)
+
+
+def notificar_fondo_3d_login(
+    interfaz: Any,
+    activo: bool,
+    modo_oscuro: bool = True,
+    *,
+    pausado: bool = False,
+) -> None:
+    """Enciende, pausa o apaga el fondo 3D de depósito en modo Web vía SharedPreferences/localStorage."""
+    try:
+        page = getattr(interfaz, "page", None)
+        if page is None or getattr(page, "web", False) is not True:
+            return
+        from ..components.audio_manager import _obtener_shared_prefs
+
+        sp = _obtener_shared_prefs(interfaz, page)
+        run_task = getattr(page, "run_task", None)
+        if sp is None or not callable(run_task):
+            return
+        tema = "dark" if modo_oscuro else "light"
+        estado = ("pause" if pausado else "on") if activo else "off"
+        payload = f"{estado}:{tema}:{next(_BG_SEQ)}"
+
+        async def _emitir_bg() -> None:
+            try:
+                await sp.set(_SP_LOGIN_BG_KEY, payload)
+            except Exception:
+                pass
+
+        run_task(_emitir_bg)
+    except Exception:
+        pass
 
 
 def _borde_espejo(modo_oscuro: bool) -> ft.Border:
@@ -57,16 +94,16 @@ def _gradiente_fondo_espejo(modo_oscuro: bool) -> ft.LinearGradient:
 
 
 def _gradiente_tarjeta_espejo(modo_oscuro: bool) -> ft.LinearGradient:
-    """Gradiente diagonal con franja de reflejo de luz sobre cristal."""
+    """Gradiente diagonal con franja de reflejo y opacidad calibrada para contraste WCAG AA sobre 3D."""
     if modo_oscuro:
         return ft.LinearGradient(
             begin=ft.Alignment.TOP_LEFT,
             end=ft.Alignment.BOTTOM_RIGHT,
             colors=[
-                ft.Colors.with_opacity(0.84, "#1E293B"),
-                ft.Colors.with_opacity(0.76, "#162032"),
-                ft.Colors.with_opacity(0.88, "#283548"),
-                ft.Colors.with_opacity(0.78, "#0F172A"),
+                ft.Colors.with_opacity(0.88, "#1E293B"),
+                ft.Colors.with_opacity(0.84, "#162032"),
+                ft.Colors.with_opacity(0.92, "#283548"),
+                ft.Colors.with_opacity(0.86, "#0F172A"),
             ],
             stops=[0.0, 0.38, 0.54, 1.0],
         )
@@ -74,10 +111,10 @@ def _gradiente_tarjeta_espejo(modo_oscuro: bool) -> ft.LinearGradient:
         begin=ft.Alignment.TOP_LEFT,
         end=ft.Alignment.BOTTOM_RIGHT,
         colors=[
-            ft.Colors.with_opacity(0.88, ft.Colors.WHITE),
-            ft.Colors.with_opacity(0.75, "#F8FAFC"),
-            ft.Colors.with_opacity(0.94, ft.Colors.WHITE),
-            ft.Colors.with_opacity(0.82, "#F1F5F9"),
+            ft.Colors.with_opacity(0.93, ft.Colors.WHITE),
+            ft.Colors.with_opacity(0.88, "#F8FAFC"),
+            ft.Colors.with_opacity(0.96, ft.Colors.WHITE),
+            ft.Colors.with_opacity(0.90, "#F1F5F9"),
         ],
         stops=[0.0, 0.4, 0.56, 1.0],
     )
@@ -113,13 +150,32 @@ def limpiar_chrome_auth(interfaz: Any) -> None:
 
 
 def renderizar_en_fondo_espejo(interfaz: Any, content: ft.Control, es_movil: bool, modo_oscuro: bool) -> None:
-    """Envuelve una vista de autenticación en el contenedor de fondo degradado y actualiza la página."""
+    """Envuelve una vista de autenticación en fondo 3D transparente (Web) o degradado (Desktop)."""
+    es_web = getattr(getattr(interfaz, "page", None), "web", False) is True
+    pausado = bool(getattr(interfaz, "_login_bg_pausado", False))
+    if es_web:
+        interfaz.page.bgcolor = ft.Colors.TRANSPARENT
+        notificar_fondo_3d_login(interfaz, True, modo_oscuro, pausado=pausado)
+        fondo_cont = ft.Colors.TRANSPARENT
+        gradiente_cont = ft.LinearGradient(
+            begin=ft.Alignment.TOP_CENTER,
+            end=ft.Alignment.BOTTOM_CENTER,
+            colors=(
+                [ft.Colors.with_opacity(0.24, "#080B11"), ft.Colors.with_opacity(0.38, "#080B11")]
+                if modo_oscuro
+                else [ft.Colors.with_opacity(0.14, "#FFFFFF"), ft.Colors.with_opacity(0.24, "#E2E8F0")]
+            ),
+        )
+    else:
+        fondo_cont = interfaz.fondo
+        gradiente_cont = _gradiente_fondo_espejo(modo_oscuro)
+
     interfaz.page.add(
         ft.Container(
             expand=True,
             alignment=ft.Alignment.CENTER,
-            bgcolor=interfaz.fondo,
-            gradient=_gradiente_fondo_espejo(modo_oscuro),
+            bgcolor=fondo_cont,
+            gradient=gradiente_cont,
             padding=12 if es_movil else 24,
             content=content,
         )

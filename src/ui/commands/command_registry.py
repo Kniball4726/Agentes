@@ -18,7 +18,7 @@ def obtener_comandos_rol(rol: str, interfaz: Any) -> list[TipoComando]:
         comandos.extend([
             ("Ver Stock", "Consulta de existencias y niveles en tiempo real", ft.Icons.VISIBILITY, ft.Colors.CYAN_400, interfaz.mostrar_ver_stock),
             ("Cargar / Armar Pedido", "Formulario rápido de remitos y canjes", ft.Icons.POST_ADD, ft.Colors.BLUE_400, interfaz.mostrar_crear_pedido),
-            ("Crear Etiqueta", "Generar etiquetas A4 o térmicas con contenido por caja y QR grande", ft.Icons.QR_CODE_2, ROJO, interfaz.mostrar_creador_etiquetas),
+            ("Crear Etiqueta", "Generar etiquetas A4 o térmicas con contenido por caja y QR grande", ft.Icons.QR_CODE_2, ROJO, getattr(interfaz, "mostrar_creador_etiquetas", lambda *_a: None)),
             ("Ingreso de Fábrica", "Escáner rápido de recepción de mercadería", ft.Icons.INVENTORY_2, ft.Colors.ORANGE_400, interfaz.mostrar_ingreso_fabrica),
             ("Inventario en Vivo (Escáner)", "Conteo con cámara de celular o lector USB", ft.Icons.DOCUMENT_SCANNER, ft.Colors.GREEN_400, interfaz.mostrar_dialogo_inventario_vivo),
             ("Cierre de Jornada", "Consolidar turnos y generar hoja de ruta PDF", ft.Icons.TASK_ALT, ROJO, interfaz.mostrar_cierre_jornada),
@@ -37,7 +37,7 @@ def obtener_comandos_rol(rol: str, interfaz: Any) -> list[TipoComando]:
     elif rol == "administrador":
         comandos.extend([
             ("Despacho (Pedidos Despachados)", "Consulta en solo lectura de pedidos despachados", ft.Icons.LOCAL_SHIPPING, ROJO, interfaz.mostrar_modulo_despacho),
-            ("Crear Etiqueta", "Generar etiquetas A4 o térmicas con contenido por caja y QR grande", ft.Icons.QR_CODE_2, ROJO, interfaz.mostrar_creador_etiquetas),
+            ("Crear Etiqueta", "Generar etiquetas A4 o térmicas con contenido por caja y QR grande", ft.Icons.QR_CODE_2, ROJO, getattr(interfaz, "mostrar_creador_etiquetas", lambda *_a: None)),
             ("Ver Stock", "Consulta de existencias y niveles en tiempo real", ft.Icons.VISIBILITY, ft.Colors.CYAN_400, interfaz.mostrar_ver_stock),
             ("Gestionar Productos", "Catálogo maestro y existencias en Productos.xlsx", ft.Icons.ADD_BOX, ft.Colors.BLUE_400, interfaz.mostrar_gestion_productos),
             ("Métricas y Rendimiento", "Dashboard ejecutivo, rotación y volumen", ft.Icons.INSIGHTS, ft.Colors.PURPLE_400, interfaz.mostrar_dashboard_metricas),

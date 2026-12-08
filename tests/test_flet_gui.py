@@ -145,8 +145,8 @@ class FletGuiTests(unittest.TestCase):
             page.window.icon,
             str(Path(__file__).resolve().parent.parent / "src" / "img" / "ultratech.ico"),
         )
-        # Comandos para administrador en secciones del sidebar (Crear Etiqueta es botón rojo rápido)
-        self.assertEqual(len(interfaz.controles_tarea), 20)
+        # Comandos para administrador en secciones del sidebar rediseñado (sin duplicados; Crear Etiqueta y Gestionar inventario son rápidos)
+        self.assertEqual(len(interfaz.controles_tarea), 25)
         bienvenida = cast(ft.Container, interfaz.conversacion.controls[0])
         contenido = cast(ft.Column, bienvenida.content)
         self.assertEqual(cast(ft.Text, contenido.controls[0]).value, "Agente")
@@ -485,10 +485,10 @@ class FletGuiTests(unittest.TestCase):
 
             interfaz.actualizar_estado()
             self.assertEqual(len(interfaz.lista_informes.controls), 2)
-            first_tile = cast(ft.ListTile, interfaz.lista_informes.controls[0])
-            self.assertEqual(cast(ft.Text, first_tile.title).value, "Descuento_Nuevo.xlsx")
-            second_tile = cast(ft.ListTile, interfaz.lista_informes.controls[1])
-            self.assertEqual(cast(ft.Text, second_tile.title).value, "Descuento_Viejo.xlsx")
+            first_card = cast(ft.Container, interfaz.lista_informes.controls[0])
+            self.assertEqual(first_card.tooltip, "Descuento_Nuevo.xlsx")
+            second_card = cast(ft.Container, interfaz.lista_informes.controls[1])
+            self.assertEqual(second_card.tooltip, "Descuento_Viejo.xlsx")
 
     def test_iniciar_runs_web_browser_mode_by_default(self):
         from src import flet_gui
@@ -755,19 +755,18 @@ class FletGuiTests(unittest.TestCase):
             elif isinstance(c, ft.Button) and hasattr(c, "content"):
                 botones_por_seccion[seccion_actual].append(c.content)
 
-        self.assertIn("CLIENTES", secciones)
-        self.assertIn("INFORMES", secciones)
-        self.assertIn("PREPARACIÓN Y DESPACHO", secciones)
+        self.assertIn("PEDIDOS Y DEPÓSITO", secciones)
+        self.assertIn("CANALES E-COMMERCE", secciones)
+        self.assertIn("FÁBRICA Y CONTROL", secciones)
+        self.assertIn("INFORMES Y ENVÍO", secciones)
 
-        self.assertIn("Gestión de Clientes", botones_por_seccion["CLIENTES"])
-        self.assertNotIn("Gestión de Clientes", botones_por_seccion.get("PREPARACIÓN Y DESPACHO", []))
-        self.assertNotIn("Descontar Mercado Full", botones_por_seccion.get("PREPARACIÓN Y DESPACHO", []))
+        self.assertIn("Gestión de Clientes", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
+        self.assertIn("Historial de Pedidos", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
+        self.assertNotIn("Descontar Mercado Full", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
 
-        self.assertIn("Historial de Pedidos", botones_por_seccion["INFORMES"])
-        self.assertNotIn("Imprimir Descuento", botones_por_seccion["INFORMES"])
-        self.assertNotIn("Historial de Pedidos", botones_por_seccion.get("PREPARACIÓN Y DESPACHO", []))
-        self.assertNotIn("Imprimir Descuento", botones_por_seccion.get("PREPARACIÓN Y DESPACHO", []))
-        self.assertNotIn("Imprimir Descuento", botones_por_seccion.get("CLIENTES", []))
+        self.assertIn("Centro de Reportes", botones_por_seccion["INFORMES Y ENVÍO"])
+        self.assertNotIn("Imprimir Descuento", botones_por_seccion["INFORMES Y ENVÍO"])
+        self.assertNotIn("Imprimir Descuento", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
 
 
 

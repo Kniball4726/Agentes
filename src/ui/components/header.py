@@ -174,12 +174,18 @@ def _crear_menu_usuario_desktop(
                     radius=14,
                     bgcolor=ROJO,
                 ),
-                ft.Text(
-                    nombre_mostrar,
-                    size=12,
-                    weight=ft.FontWeight.BOLD,
-                    color=interfaz.texto,
-                    font_family=FUENTE_MENU_BOLD,
+                ft.Container(
+                    width=136,
+                    content=ft.Text(
+                        nombre_mostrar,
+                        size=12,
+                        weight=ft.FontWeight.BOLD,
+                        color=interfaz.texto,
+                        font_family=FUENTE_MENU_BOLD,
+                        max_lines=1,
+                        no_wrap=True,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    ),
                 ),
                 ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=16, color=interfaz.secundario),
             ],
@@ -262,6 +268,10 @@ def _construir_encabezado_movil(
         on_click=interfaz.actualizar_estado,
     )
     interfaz.controles_tarea.append(boton_actualizar_movil)
+
+    if hasattr(interfaz, "pendientes_texto") and interfaz.pendientes_texto is not None:
+        interfaz.pendientes_texto.max_lines = 2
+        interfaz.pendientes_texto.overflow = ft.TextOverflow.ELLIPSIS
 
     badge_qa_movil = _crear_badge_qa("movil")
     controles_titulo: list[ft.Control] = [
@@ -376,14 +386,14 @@ def _obtener_url_red_local() -> str:
 
     ip_red = obtener_ip_local()
     puerto_red = os.environ.get("STOCKAGENT_PORT", str(PUERTO_WEB_DEFAULT))
-    esquema_red = os.environ.get("STOCKAGENT_SCHEME", "http")
+    esquema_red = os.environ.get("STOCKAGENT_SCHEME", "https")
     return f"{esquema_red}://{ip_red}:{puerto_red}"
 
 
 def _construir_encabezado_desktop(
     interfaz: Any,
     opciones_menu_usuario: list[ft.PopupMenuItem],
-    boton_tema: ft.Button,
+    boton_tema: ft.Control,
 ) -> ft.Control:
     semaforo_conexion = _crear_semaforo_conexion(interfaz.modo_oscuro, compacto=False)
     interfaz.semaforo_conexion = semaforo_conexion
@@ -391,10 +401,27 @@ def _construir_encabezado_desktop(
     boton_buscar = ft.IconButton(
         icon=ft.Icons.SEARCH,
         tooltip="Búsqueda Rápida Global (Ctrl + K o F2)",
-        icon_color=ft.Colors.WHITE,
-        bgcolor=ft.Colors.BLUE_GREY_700 if not interfaz.modo_oscuro else interfaz.fondo_acento,
+        icon_color=interfaz.texto,
+        bgcolor=ft.Colors.with_opacity(0.08, interfaz.texto),
         on_click=interfaz.mostrar_command_palette,
     )
+
+    btn_actualizar = ft.OutlinedButton(
+        content="Actualizar",
+        icon=ft.Icons.REFRESH,
+        tooltip="Sincronizar y actualizar datos en pantalla",
+        height=38,
+        style=ft.ButtonStyle(
+            color=interfaz.texto,
+            icon_color=interfaz.texto,
+            side=ft.BorderSide(1, interfaz.borde),
+            shape=ft.RoundedRectangleBorder(radius=8),
+            overlay_color=ft.Colors.with_opacity(0.08, interfaz.texto),
+            text_style=estilo_texto_menu("semibold", size=12),
+        ),
+        on_click=interfaz.actualizar_estado,
+    )
+    interfaz.controles_tarea.append(btn_actualizar)
 
     fila_acciones: list[ft.Control] = [semaforo_conexion]
     if interfaz.usuario_actual.role == "administrador":
@@ -406,14 +433,14 @@ def _construir_encabezado_desktop(
             _crear_boton_dock(interfaz),
             boton_tema,
             _crear_menu_usuario_desktop(interfaz, opciones_menu_usuario),
-            interfaz.boton("Actualizar", ft.Icons.REFRESH, interfaz.actualizar_estado, 130),
+            btn_actualizar,
         ]
     )
 
     return ft.Row(
         [
             _construir_bloque_titulo_desktop(interfaz, _obtener_url_red_local()),
-            ft.Row(fila_acciones, spacing=10, wrap=True),
+            ft.Row(fila_acciones, spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
         ],
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -430,11 +457,12 @@ def construir_encabezado(interfaz: Any) -> ft.Control:
     if interfaz.es_pantalla_movil:
         return _construir_encabezado_movil(interfaz, opciones_menu_usuario)
 
-    boton_tema = ft.Button(
-        content="Modo claro" if interfaz.modo_oscuro else "Modo oscuro",
-        icon=ft.Icons.WB_SUNNY if interfaz.modo_oscuro else ft.Icons.DARK_MODE,
+    boton_tema = ft.IconButton(
+        icon=ft.Icons.WB_SUNNY_OUTLINED if interfaz.modo_oscuro else ft.Icons.DARK_MODE_OUTLINED,
+        icon_size=20,
+        tooltip="Cambiar a modo claro" if interfaz.modo_oscuro else "Cambiar a modo oscuro",
+        icon_color=ft.Colors.AMBER_300 if interfaz.modo_oscuro else interfaz.texto,
+        bgcolor=ft.Colors.with_opacity(0.08, interfaz.texto),
         on_click=interfaz.alternar_tema,
-        bgcolor=ROJO,
-        color=ft.Colors.WHITE,
     )
     return _construir_encabezado_desktop(interfaz, opciones_menu_usuario, boton_tema)

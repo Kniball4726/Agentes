@@ -102,11 +102,6 @@ def construir_tarjeta_pedido_pendiente(
 ) -> ft.Container:
     """Renderiza una tarjeta operativa de pedido en estado `armado` listo para despachar."""
     parcial = len(bultos_escaneados) > 0
-    borde_color = (
-        ROJO
-        if destacado
-        else (ft.Colors.AMBER_500 if parcial else interfaz.borde)
-    )
     guia_txt = f" · Guía: {pedido.numero_guia}" if getattr(pedido, "numero_guia", "") else ""
     fecha_txt = (pedido.created_at or "")[:16]
 

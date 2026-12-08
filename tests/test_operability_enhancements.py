@@ -6,6 +6,7 @@
 """
 from pathlib import Path
 from unittest.mock import MagicMock
+import flet as ft
 import pypdf
 
 from src.auth import User
@@ -128,11 +129,11 @@ def test_master_no_ve_pedidos_dashboard():
     interfaz.header_pedidos_bultos = MagicMock()
     interfaz.tarjeta = lambda contenido, expand=True: {"tipo": "tarjeta", "contenido": contenido}
 
-    # 1. Master: devuelve solo tarjeta_der (eventos auditoría), sin tarjeta_izq (pedidos)
+    # 1. Master: devuelve solo tarjeta_der Syncfusion (eventos auditoría), sin tarjeta_izq (pedidos)
     interfaz.usuario_actual = User(id=1, username="master", role="master", active=True)
     res_master = construir_panel_informes_actividad(interfaz)
-    assert isinstance(res_master, dict)
-    assert res_master.get("tipo") == "tarjeta"
+    assert isinstance(res_master, ft.Container)
+    assert getattr(interfaz, "_panel_tarjetas_row", None) is None
 
     # 2. Administrador: devuelve Row o Column con panel completo
     interfaz.usuario_actual = User(id=2, username="admin", role="administrador", active=True)

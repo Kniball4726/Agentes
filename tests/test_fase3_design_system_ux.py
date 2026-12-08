@@ -311,7 +311,7 @@ class TestFase3DesignSystemUX(unittest.TestCase):
             mock_full.assert_called_once()
 
         # 3. Sección predeterminada para picker
-        self.assertEqual(_obtener_seccion_predeterminada("picker"), "DESPACHO")
+        self.assertEqual(_obtener_seccion_predeterminada("picker"), "PICKING Y E-COMMERCE")
 
         # 4. Command Palette: guardia contra doble apertura y cierre limpio
         self.interfaz.usuario_actual = self.master_user

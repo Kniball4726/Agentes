@@ -747,13 +747,13 @@ Perfil dedicado al control físico de salida en muelle de carga y expedición lo
 
 ### Rol Consulta
 
-Perfil restringido de solo lectura para auditoría externa, vendedores o supervisores:
+Perfil restringido de solo lectura para auditoría externa, gerencia, vendedores o supervisores:
 
-* **Consulta de Stock en Tiempo Real:** Búsqueda ágil de existencias, código, descripción y ubicación de cualquier artículo.
-* **Monitoreo de Catálogo:** Visualización de productos activos sin permisos de edición ni modificación.
-* **Historial e Informes:** Lectura de comprobantes generados previamente.
+* **Panel Ejecutivo 2×2 Clasificado (Solo Lectura):** Grilla responsiva dedicada organizada en **Pedidos Preparados**, **Pedidos de Fábrica**, **Mercado Libre** y **Mercado Full**, con buscador global, filtro de fechas (`Desde`/`Hasta`), ficha detallada de artículos en solo lectura y apertura segura de documentos respaldatorios (incluye lectura ACL de `Fabrica/`).
+* **Consulta de Stock en Tiempo Real:** Búsqueda ágil de existencias, código, descripción y ubicación de cualquier artículo (`Ctrl+K` / `F2`).
+* **Historial e Informes:** Lectura de comprobantes generados previamente vía enlaces efímeros `?dt=`.
 * **Asistente Virtual Restringido:** Comandos permitidos: `/stock`, `/criticos`, `/informes`, `/ayuda`.
-* **Restricción Total:** Bloqueado para cargar pedidos, anular, descontar stock, alterar usuarios o ejecutar cierres.
+* **Restricción Total (SoD):** Bloqueado para cargar pedidos, anular, descontar stock, abrir `Productos.xlsx`/`Rotulos/`/`Manual_Master.pdf`, alterar usuarios o ejecutar cierres.
 
 ---
 

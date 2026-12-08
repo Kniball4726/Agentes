@@ -59,7 +59,7 @@ POLITICA_ROLES_DOCUMENTOS: dict[str, frozenset[str]] = {
     "informes_operativos": frozenset({"administrador", "operador", "picker", "despachador", "consulta"}),
     "rotulos_despacho": frozenset({"administrador", "operador", "picker", "despachador"}),
     "catalogo_maestro_excel": frozenset({"administrador"}),
-    "fabrica": frozenset({"administrador", "operador", "picker"}),
+    "fabrica": frozenset({"administrador", "operador", "picker", "consulta"}),
     "stock_fisico": frozenset({"administrador", "operador", "picker"}),
     "restringido": frozenset(),
 }

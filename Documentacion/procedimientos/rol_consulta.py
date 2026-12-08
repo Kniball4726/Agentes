@@ -39,6 +39,20 @@ def construir_manual_consulta(ruta_destino: Path) -> Path:
         "2. Módulos e Instrucciones Botón por Botón",
         [
             {
+                "nombre_boton": "Panel Consulta 2×2 (Pedidos Preparados, Fábrica, ML y Full)",
+                "icono_str": "[📊]",
+                "modulo": "INICIO (SOLO LECTURA)",
+                "proposito_funcional": "Vista ejecutiva clasificada en 4 tarjetas responsivas (Pedidos Preparados, Pedidos de Fábrica, Mercado Libre y Mercado Full) con buscador global, filtro de fechas (Desde/Hasta), ficha detallada en solo lectura y apertura directa de documentos respaldatorios.",
+                "datos_modificados": "Ninguno (100% solo lectura; catálogo maestro, rótulos QR y auditoría permanecen bloqueados por SoD).",
+                "pasos_procedimiento": [
+                    "Al iniciar sesión con el rol Consulta, utilizar el buscador o el rango de fechas superior para filtrar las 4 tarjetas simultáneamente.",
+                    "Hacer clic en cualquier fila para inspeccionar su ficha en solo lectura (artículos, cantidades, estado y usuario).",
+                    "Presionar <b>'Abrir documento'</b> (o el ícono de apertura directa en la fila) para visualizar el PDF/Excel autorizado con token efímero `?dt=`.",
+                ],
+                "resultado_obtenido": "Seguimiento ágil de remitos, ingresos de fábrica, Mercado Libre y Mercado Full sin riesgo de modificar existencias.",
+                "validaciones_advertencias": "Incluye lectura autorizada de documentos de `Fabrica/` manteniendo bloqueo SoD sobre `Productos.xlsx`, `Rotulos/` y `Manual_Master.pdf`.",
+            },
+            {
                 "nombre_boton": "Centro de Reportes / Abrir informe",
                 "icono_str": "[↗️]",
                 "modulo": "INFORMES",

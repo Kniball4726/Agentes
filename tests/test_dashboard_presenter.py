@@ -72,13 +72,30 @@ class TestDashboardPresenter(unittest.TestCase):
         renderizar_auditoria_master(self.interfaz, [ev1, ev2, ev3])
         self.assertEqual(len(self.interfaz.lista_informes.controls), 3)
 
-        tile_ingreso = self.interfaz.lista_informes.controls[1]
-        self.assertIn("INGRESO_RAPIDO", tile_ingreso.title.value)
-        self.assertEqual(tile_ingreso.leading.icon, ft.Icons.ADD_CIRCLE_OUTLINE)
+        def _textos_e_iconos(ctrl):
+            txts, icos = [], []
+            if isinstance(ctrl, ft.Text) and ctrl.value:
+                txts.append(str(ctrl.value))
+            if isinstance(ctrl, ft.Icon):
+                icos.append(ctrl.icon)
+            c = getattr(ctrl, "content", None)
+            if c is not None and not isinstance(c, str):
+                t2, i2 = _textos_e_iconos(c)
+                txts.extend(t2)
+                icos.extend(i2)
+            for h in getattr(ctrl, "controls", None) or []:
+                t2, i2 = _textos_e_iconos(h)
+                txts.extend(t2)
+                icos.extend(i2)
+            return txts, icos
 
-        tile_salida = self.interfaz.lista_informes.controls[2]
-        self.assertIn("SALIDA_RAPIDA", tile_salida.title.value)
-        self.assertEqual(tile_salida.leading.icon, ft.Icons.REMOVE_CIRCLE_OUTLINE)
+        txts_ing, icos_ing = _textos_e_iconos(self.interfaz.lista_informes.controls[1])
+        self.assertIn("INGRESO_RAPIDO", " ".join(txts_ing))
+        self.assertIn(ft.Icons.ADD_CIRCLE_OUTLINE, icos_ing)
+
+        txts_sal, icos_sal = _textos_e_iconos(self.interfaz.lista_informes.controls[2])
+        self.assertIn("SALIDA_RAPIDA", " ".join(txts_sal))
+        self.assertIn(ft.Icons.REMOVE_CIRCLE_OUTLINE, icos_sal)
 
     def test_renderizar_pedidos_preparados_con_items(self):
         """Verifica el armado de tarjetas para los pedidos preparados."""
@@ -116,15 +133,22 @@ class TestDashboardPresenter(unittest.TestCase):
         renderizar_informes_generados(self.interfaz, [ruta_informe], mtimes)
 
         self.assertEqual(len(self.interfaz.lista_informes.controls), 1)
-        tile = self.interfaz.lista_informes.controls[0]
-        self.assertIsInstance(tile, ft.ListTile)
-        self.assertEqual(tile.title.value, ruta_informe.name)
-        self.assertTrue(tile.title.no_wrap)
-        self.assertEqual(tile.title.max_lines, 1)
-        self.assertEqual(tile.title.overflow, ft.TextOverflow.ELLIPSIS)
-        self.assertTrue(tile.subtitle.no_wrap)
-        self.assertTrue(tile.trailing.tight)
-        iconos = [btn.icon for btn in tile.trailing.controls if isinstance(btn, ft.IconButton)]
+        card = self.interfaz.lista_informes.controls[0]
+        self.assertIsInstance(card, ft.Container)
+        self.assertEqual(card.tooltip, ruta_informe.name)
+        fila = card.content
+        self.assertIsInstance(fila, ft.Row)
+        col_texto = fila.controls[1]
+        titulo_txt = col_texto.controls[0].controls[0]
+        sub_txt = col_texto.controls[1]
+        self.assertEqual(titulo_txt.value, ruta_informe.name)
+        self.assertTrue(titulo_txt.no_wrap)
+        self.assertEqual(titulo_txt.max_lines, 1)
+        self.assertEqual(titulo_txt.overflow, ft.TextOverflow.ELLIPSIS)
+        self.assertTrue(sub_txt.no_wrap)
+        trailing = fila.controls[-1]
+        self.assertTrue(trailing.tight)
+        iconos = [btn.icon for btn in trailing.controls if isinstance(btn, ft.IconButton)]
         self.assertIn(ft.Icons.PRINT, iconos)
 
     def test_renderizar_pedidos_preparados_boton_editar_operador(self):

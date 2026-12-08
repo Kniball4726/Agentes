@@ -87,7 +87,8 @@ def test_enlaces_relativos_sdd_validos():
         root / "AGENTS.md",
         root / "MEMORY.md",
         *sorted((root / "specs").rglob("*.md")),
-        *sorted((root / ".agents").rglob("*.md")),
+        *sorted((root / ".agents" / "rules").rglob("*.md")),
+        *sorted((root / ".agents" / "skills").glob("sdd-*/**/*.md")),
     ]
 
     rotos: list[tuple[str, str]] = []

@@ -171,7 +171,7 @@ def test_escenario_2_matriz_operativa_en_visor_y_descargas_informes(entorno_docs
             "operador": 200,
             "picker": 200,
             "despachador": 403,
-            "consulta": 403,
+            "consulta": 200,
         },
         "StockFisico/Comparativas/Comparativa_Fisico.xlsx": {
             "administrador": 200,

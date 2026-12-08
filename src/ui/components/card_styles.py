@@ -339,6 +339,7 @@ def tarjeta_item_lista_sync(
             weight=ft.FontWeight.W_600,
             color=interfaz.texto,
             max_lines=1,
+            no_wrap=True,
             overflow=ft.TextOverflow.ELLIPSIS,
             expand=True,
         )
@@ -356,6 +357,7 @@ def tarjeta_item_lista_sync(
                         size=10.5,
                         color=interfaz.secundario,
                         max_lines=1,
+                        no_wrap=True,
                         overflow=ft.TextOverflow.ELLIPSIS,
                     )
                 ]

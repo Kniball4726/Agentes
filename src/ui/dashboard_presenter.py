@@ -197,6 +197,17 @@ def actualizar_estado_dashboard(interfaz: Any, _evento: ft.Event | None = None) 
         renderizar_pedidos_preparados_turno(interfaz, pedidos_pendientes_turno)
         resumen_fechas = _obtener_resumen_fechas_operador(interfaz)
         renderizar_pedidos_armados_por_fecha(interfaz, resumen_fechas)
+    elif rol == "consulta":
+        interfaz.banner_alerta_quiebre.visible = False
+        renderizar_informes_generados(interfaz, informes, mtimes_informes)
+        refrescar_consulta = getattr(interfaz, "_refrescar_panel_consulta", None)
+        if callable(refrescar_consulta):
+            try:
+                refrescar_consulta()
+            except Exception:
+                pass
+        else:
+            interfaz.pendientes_texto.value = f"Panel Consulta (Solo Lectura) · Informes: {len(informes)}"
     else:
         total_descontados = conteo_jornada.get("total", 0)
         total_archivados = sum(map(len, archivados))

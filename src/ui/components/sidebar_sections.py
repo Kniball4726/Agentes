@@ -1,25 +1,45 @@
 """Definición de secciones de menú, categorías y permisos por rol para el Sidebar."""
 
+from __future__ import annotations
+
 from typing import Any, Callable
 import flet as ft
 
-from ..theme import estilo_boton_menu_sidebar
 from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
 from ..dialogs.dlg_preferencias import mostrar_dialogo_preferencias
 from ..help import envolver_accion_con_ayuda
+from .sidebar_button_styles import (
+    color_categoria_sidebar,
+    estilo_boton_flat_icono_sync,
+    extraer_etiqueta_pendiente,
+)
+
+
+def _callback_opcional(interfaz: Any, nombre_metodo: str) -> Callable[[Any], None]:
+    """Resuelve métodos opcionales en `interfaz` sin romper mocks mínimos en pruebas."""
+    def _ejecutar(_evento: Any = None) -> None:
+        fn = getattr(interfaz, nombre_metodo, None)
+        if callable(fn):
+            fn()
+
+    return _ejecutar
+
 
 def _crear_boton_cierre_jornada(interfaz: Any, ancho: int | None = 218) -> ft.Button:
-    """Genera y registra el botón de Cierre de Jornada con soporte dinámico de contadores."""
+    """Genera y registra el botón de Cierre de Jornada con ícono semántico y contador dinámico."""
+    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
+    color_icono = color_categoria_sidebar("FÁBRICA Y CONTROL", es_oscuro)
     accion_cierre = envolver_accion_con_ayuda(interfaz, "Cierre de Jornada", interfaz.mostrar_cierre_jornada)
     btn = interfaz.boton("Cierre de Jornada", ft.Icons.TASK_ALT, accion_cierre)
     if ancho is not None:
         btn.width = ancho
-    btn.icon = None
+    btn.icon = ft.Icons.TASK_ALT
+    btn.icon_color = color_icono
     btn.bgcolor = ft.Colors.TRANSPARENT
     btn.color = interfaz.texto
     btn.elevation = 0
-    btn.height = 44 if getattr(interfaz, "es_pantalla_movil", False) else 36
-    btn.style = estilo_boton_menu_sidebar(interfaz.texto)
+    btn.height = 44 if getattr(interfaz, "es_pantalla_movil", False) else 38
+    btn.style = estilo_boton_flat_icono_sync(interfaz.texto, color_icono, modo_oscuro=es_oscuro)
     interfaz.btn_cierre_jornada = btn
     if not hasattr(interfaz, "botones_cierre_jornada") or interfaz.botones_cierre_jornada is None:
         interfaz.botones_cierre_jornada = []
@@ -59,10 +79,9 @@ class SeccionMenu:
 
 
 def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
-    """Retorna la lista de secciones agrupadas por naturaleza funcional según el rol actual."""
+    """Retorna la lista de secciones agrupadas por función según el rol actual."""
     rol = interfaz.usuario_actual.role if interfaz.usuario_actual else "consulta"
 
-    # Herramientas transversales disponibles para todos los roles
     herramientas_comunes = [
         ("Preferencias de Interfaz", ft.Icons.TUNE, lambda _: mostrar_dialogo_preferencias(interfaz)),
         ("Chat Interno", ft.Icons.CHAT_BUBBLE, interfaz.alternar_chat_flotante),
@@ -96,13 +115,13 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
     if rol == "picker":
         return [
             SeccionMenu(
-                titulo="DESPACHO",
+                titulo="PICKING Y E-COMMERCE",
                 icono=ft.Icons.LOCAL_SHIPPING,
                 items=[
                     ("Ola de Picking", ft.Icons.WAVES, lambda _: interfaz.mostrar_dialogo_ola_picking()),
                     ("Preparar Mercado Full", ft.Icons.LOCAL_SHIPPING, interfaz.mostrar_picking_guiado_full),
                     ("Descontar Mercado Libre", ft.Icons.STOREFRONT, interfaz.mostrar_descuento_mercado_libre),
-                    ("Descontar Mercado Full", ft.Icons.LOCAL_SHIPPING, interfaz.mostrar_descuento_mercado_full),
+                    ("Descontar Mercado Full", ft.Icons.MOVE_TO_INBOX, interfaz.mostrar_descuento_mercado_full),
                     ("Cerrar Mercado", ft.Icons.FACT_CHECK, interfaz.mostrar_cierre_mercado),
                 ],
             ),
@@ -111,9 +130,9 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                 icono=ft.Icons.SWAP_VERT,
                 items=[
                     ("Control de Ingreso (Fábrica)", ft.Icons.FACT_CHECK, interfaz.mostrar_control_ingreso_fabrica),
-                    ("Ingreso de Mercadería", ft.Icons.INPUT, interfaz.mostrar_dialogo_ingreso_rapido),
+                    ("Ingreso de Mercadería", ft.Icons.ADD_CIRCLE_OUTLINE, interfaz.mostrar_dialogo_ingreso_rapido),
                     ("Ingreso de Fábrica", ft.Icons.INVENTORY_2, interfaz.mostrar_ingreso_fabrica),
-                    ("Egreso de Mercadería", ft.Icons.OUTPUT, interfaz.mostrar_dialogo_salida_rapida),
+                    ("Egreso de Mercadería", ft.Icons.REMOVE_CIRCLE_OUTLINE, interfaz.mostrar_dialogo_salida_rapida),
                 ],
             ),
             SeccionMenu(
@@ -126,44 +145,38 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
     if rol == "operador":
         return [
             SeccionMenu(
-                titulo="ENTRADA DE MERCADERÍA",
-                icono=ft.Icons.INVENTORY_2,
-                items=[
-                    ("Ingreso de Fábrica", ft.Icons.INVENTORY_2, interfaz.mostrar_ingreso_fabrica),
-                ],
-            ),
-            SeccionMenu(
-                titulo="PREPARACIÓN Y DESPACHO",
+                titulo="PEDIDOS Y DEPÓSITO",
                 icono=ft.Icons.LOCAL_SHIPPING,
                 items=[
                     ("Cargar / Armar Pedido", ft.Icons.POST_ADD, interfaz.mostrar_crear_pedido),
                     ("Ola de Picking", ft.Icons.WAVES, lambda _: interfaz.mostrar_dialogo_ola_picking()),
+                    ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
+                    ("Gestión de Clientes", ft.Icons.PEOPLE_ALT, interfaz.mostrar_gestion_clientes),
+                ],
+            ),
+            SeccionMenu(
+                titulo="CANALES E-COMMERCE",
+                icono=ft.Icons.STOREFRONT,
+                items=[
                     ("Descontar Mercado Libre", ft.Icons.STOREFRONT, interfaz.mostrar_descuento_mercado_libre),
                     ("Cerrar Mercado", ft.Icons.FACT_CHECK, interfaz.mostrar_cierre_mercado),
                 ],
             ),
             SeccionMenu(
-                titulo="CLIENTES",
-                icono=ft.Icons.PEOPLE_ALT,
+                titulo="FÁBRICA Y CONTROL",
+                icono=ft.Icons.INVENTORY_2,
                 items=[
-                    ("Gestión de Clientes", ft.Icons.PEOPLE_ALT, interfaz.mostrar_gestion_clientes),
-                ],
-            ),
-            SeccionMenu(
-                titulo="CONTROL Y CIERRE",
-                icono=ft.Icons.TASK_ALT,
-                items=[
+                    ("Ingreso de Fábrica", ft.Icons.INVENTORY_2, interfaz.mostrar_ingreso_fabrica),
                     ("Inventario en Vivo (Escáner)", ft.Icons.DOCUMENT_SCANNER, interfaz.mostrar_dialogo_inventario_vivo),
                     ("Cierre de Jornada", ft.Icons.TASK_ALT, interfaz.mostrar_cierre_jornada),
                 ],
                 es_control_cierre=True,
             ),
             SeccionMenu(
-                titulo="INFORMES",
+                titulo="INFORMES Y ENVÍO",
                 icono=ft.Icons.ASSESSMENT,
                 items=[
                     ("Centro de Reportes", ft.Icons.ASSESSMENT, interfaz.mostrar_centro_reportes),
-                    ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                     ("Abrir informe", ft.Icons.OPEN_IN_NEW, interfaz.abrir_informe),
                     ("Compartir por correo", ft.Icons.EMAIL, interfaz.compartir_correo),
                     ("WhatsApp Web", ft.Icons.CHAT, interfaz.compartir_whatsapp),
@@ -178,6 +191,24 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
 
     if rol == "administrador":
         return [
+            SeccionMenu(
+                titulo="INVENTARIO Y CATÁLOGO",
+                icono=ft.Icons.INVENTORY_2,
+                items=[
+                    ("Gestionar productos", ft.Icons.INVENTORY_2, _callback_opcional(interfaz, "mostrar_gestion_productos")),
+                    ("Ajuste de inventario", ft.Icons.TUNE, _callback_opcional(interfaz, "mostrar_ingreso_fabrica")),
+                    ("Generar Pedido", ft.Icons.FACT_CHECK, _callback_opcional(interfaz, "generar_pedido_fabrica")),
+                    ("Sincronizar", ft.Icons.SYNC, _callback_opcional(interfaz, "sincronizar_catalogo_excel")),
+                ],
+            ),
+            SeccionMenu(
+                titulo="PLANIFICACIÓN",
+                icono=ft.Icons.EVENT_NOTE,
+                items=[
+                    ("Planificar ingreso de fábrica", ft.Icons.ADD_TASK, _callback_opcional(interfaz, "mostrar_planificar_ingreso_fabrica")),
+                    ("Planificar mercado full", ft.Icons.LOCAL_SHIPPING, _callback_opcional(interfaz, "mostrar_planificar_full")),
+                ],
+            ),
             SeccionMenu(
                 titulo="SUPERVISIÓN",
                 icono=ft.Icons.FACT_CHECK,
@@ -202,7 +233,6 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                 icono=ft.Icons.ASSESSMENT,
                 items=[
                     ("Centro de Reportes", ft.Icons.ASSESSMENT, interfaz.mostrar_centro_reportes),
-                    ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                     ("Abrir informe", ft.Icons.OPEN_IN_NEW, interfaz.abrir_informe),
                     ("Compartir por correo", ft.Icons.EMAIL, interfaz.compartir_correo),
                     ("WhatsApp Web", ft.Icons.CHAT, interfaz.compartir_whatsapp),
@@ -219,23 +249,12 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
             SeccionMenu(
                 titulo="HERRAMIENTAS",
                 icono=ft.Icons.BUILD,
-                items=[
-                    *herramientas_comunes,
-                ],
+                items=[*herramientas_comunes],
             ),
         ]
 
     if rol == "master":
         return [
-            SeccionMenu(
-                titulo="API REST Y SERVICIOS",
-                icono=ft.Icons.API,
-                items=[
-                    ("Gestión de Claves API", ft.Icons.VPN_KEY, interfaz.mostrar_gestion_api_keys),
-                    ("Documentación y Estado", ft.Icons.CODE, interfaz.mostrar_estado_api),
-                    ("Sesiones de API Activas", ft.Icons.DEVICES, interfaz.mostrar_sesiones_api),
-                ],
-            ),
             SeccionMenu(
                 titulo="SEGURIDAD Y ACCESOS",
                 icono=ft.Icons.SECURITY,
@@ -243,6 +262,15 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                     ("Gestionar usuarios", ft.Icons.MANAGE_ACCOUNTS, interfaz.mostrar_gestion_usuarios),
                     ("Registro de Auditoría", ft.Icons.SECURITY, interfaz.mostrar_registro_auditoria),
                     ("Claves de API Externas", ft.Icons.VPN_KEY, getattr(interfaz, "mostrar_dialogo_api_keys", getattr(interfaz, "mostrar_gestion_api_keys", None))),
+                ],
+            ),
+            SeccionMenu(
+                titulo="API REST Y SERVICIOS",
+                icono=ft.Icons.API,
+                items=[
+                    ("Gestión de Claves API", ft.Icons.VPN_KEY, interfaz.mostrar_gestion_api_keys),
+                    ("Documentación y Estado", ft.Icons.CODE, interfaz.mostrar_estado_api),
+                    ("Sesiones de API Activas", ft.Icons.DEVICES, interfaz.mostrar_sesiones_api),
                 ],
             ),
             SeccionMenu(
@@ -260,7 +288,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                 titulo="INTEGRACIONES",
                 icono=ft.Icons.SETTINGS_APPLICATIONS,
                 items=[
-                    ("Configuración SMTP", ft.Icons.SETTINGS_APPLICATIONS, interfaz.mostrar_configuracion_smtp),
+                    ("Configuración SMTP", ft.Icons.EMAIL, interfaz.mostrar_configuracion_smtp),
                     ("Alertas Telegram", ft.Icons.SEND, interfaz.mostrar_configuracion_telegram),
                     ("Mercado Libre API (Credenciales)", ft.Icons.CLOUD_SYNC, interfaz.mostrar_sincronizacion_mercadolibre),
                 ],
@@ -275,12 +303,18 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
     # Rol Consulta
     return [
         SeccionMenu(
-            titulo="INFORMES",
+            titulo="INFORMES Y PEDIDOS",
             icono=ft.Icons.ASSESSMENT,
             items=[
                 ("Centro de Reportes", ft.Icons.ASSESSMENT, interfaz.mostrar_centro_reportes),
                 ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                 ("Abrir informe", ft.Icons.OPEN_IN_NEW, interfaz.abrir_informe),
+            ],
+        ),
+        SeccionMenu(
+            titulo="COMPARTIR",
+            icono=ft.Icons.SHARE,
+            items=[
                 ("Compartir por correo", ft.Icons.EMAIL, interfaz.compartir_correo),
                 ("WhatsApp Web", ft.Icons.CHAT, interfaz.compartir_whatsapp),
             ],
@@ -297,39 +331,46 @@ def _obtener_seccion_predeterminada(rol: str) -> str:
     """Devuelve la sección que debe abrirse por defecto según el rol del usuario."""
     mapa = {
         "despachador": "DESPACHO",
-        "picker": "DESPACHO",
-        "operador": "PREPARACIÓN Y DESPACHO",
+        "picker": "PICKING Y E-COMMERCE",
+        "operador": "PEDIDOS Y DEPÓSITO",
         "administrador": "SUPERVISIÓN",
         "master": "SEGURIDAD Y ACCESOS",
-        "consulta": "INFORMES",
+        "consulta": "INFORMES Y PEDIDOS",
     }
-    return mapa.get(rol, "INFORMES")
+    return mapa.get(rol, "INFORMES Y PEDIDOS")
 
 
 def verificar_pendientes_categoria(interfaz: Any, titulo_categoria: str) -> tuple[bool, str]:
     """Retorna si una categoría tiene tareas o ítems pendientes y su texto explicativo."""
     try:
-        if titulo_categoria in ("CONTROL Y CIERRE", "SUPERVISIÓN"):
+        if titulo_categoria in ("CONTROL Y CIERRE", "FÁBRICA Y CONTROL", "SUPERVISIÓN"):
             if hasattr(interfaz, "order_store") and interfaz.order_store:
                 conteo = interfaz.order_store.contar_pedidos_pendientes_cierre_por_tipo()
                 total = int(conteo.get("total", 0))
                 if total > 0:
                     return (True, f"{total} pedido(s) pendiente(s) de cierre")
 
-        if titulo_categoria in ("ENTRADA DE MERCADERÍA", "MOVIMIENTOS DE STOCK"):
+        if titulo_categoria in ("ENTRADA DE MERCADERÍA", "FÁBRICA Y CONTROL", "MOVIMIENTOS DE STOCK", "PLANIFICACIÓN"):
             if hasattr(interfaz, "menu") and interfaz.menu and hasattr(interfaz.menu, "_obtener_pendientes_fabrica"):
                 fab = interfaz.menu._obtener_pendientes_fabrica()
                 if len(fab) > 0:
                     return (True, f"{len(fab)} remito(s) de fábrica pendiente(s)")
 
-        if titulo_categoria in ("PREPARACIÓN Y DESPACHO", "CANALES DE VENTA", "DESPACHO"):
+        if titulo_categoria in (
+            "PREPARACIÓN Y DESPACHO",
+            "PEDIDOS Y DEPÓSITO",
+            "CANALES DE VENTA",
+            "CANALES E-COMMERCE",
+            "PICKING Y E-COMMERCE",
+            "DESPACHO",
+        ):
             if hasattr(interfaz, "menu") and interfaz.menu:
                 pendientes = interfaz.menu._obtener_pendientes()
                 total_archivos = sum(len(p) for p in pendientes if isinstance(p, list))
                 if total_archivos > 0:
                     return (True, f"{total_archivos} archivo(s) de pedidos pendiente(s)")
 
-        if titulo_categoria in ("INVENTARIO Y REPOSICIÓN", "SUPERVISIÓN", "ANALÍTICA"):
+        if titulo_categoria in ("INVENTARIO Y REPOSICIÓN", "INVENTARIO Y CATÁLOGO", "SUPERVISIÓN", "ANALÍTICA"):
             if getattr(interfaz, "alerta_quiebre_activa", False):
                 return (True, "Productos en quiebre de stock o bajo el mínimo")
     except Exception:
@@ -338,20 +379,15 @@ def verificar_pendientes_categoria(interfaz: Any, titulo_categoria: str) -> tupl
 
 
 def actualizar_puntos_pendientes_sidebar(interfaz: Any) -> None:
-    """Refresca la visibilidad de los puntos rojos indicadores de pendientes en tiempo real."""
-    puntos_v = getattr(interfaz, "puntos_pendientes_sidebar", None)
-    if isinstance(puntos_v, dict):
-        for cat, punto in list(puntos_v.items()):
+    """Refresca visibilidad y contador accesible de los chips de pendientes en tiempo real."""
+    for attr in ("puntos_pendientes_sidebar", "puntos_pendientes_horizontal"):
+        mapa = getattr(interfaz, attr, None)
+        if not isinstance(mapa, dict):
+            continue
+        for cat, badge in list(mapa.items()):
             tiene, tooltip = verificar_pendientes_categoria(interfaz, cat)
-            punto.visible = tiene
-            punto.tooltip = tooltip if tiene else None
-
-    puntos_h = getattr(interfaz, "puntos_pendientes_horizontal", None)
-    if isinstance(puntos_h, dict):
-        for cat, punto_h in list(puntos_h.items()):
-            tiene, tooltip = verificar_pendientes_categoria(interfaz, cat)
-            punto_h.visible = tiene
-            punto_h.tooltip = tooltip if tiene else None
-
-
-
+            badge.visible = tiene
+            badge.tooltip = tooltip if tiene else None
+            txt_interno = getattr(badge, "content", None)
+            if isinstance(txt_interno, ft.Text):
+                txt_interno.value = extraer_etiqueta_pendiente(tooltip) if tiene else ""

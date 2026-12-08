@@ -59,8 +59,8 @@ class TestPickerRole(unittest.TestCase):
             for item in s.items:
                 todos_los_items.append(item[0])
 
-        # Secciones permitidas
-        self.assertIn("DESPACHO", titulos_secciones)
+        # Secciones permitidas (clasificación funcional Syncfusion)
+        self.assertIn("PICKING Y E-COMMERCE", titulos_secciones)
         self.assertIn("MOVIMIENTOS DE STOCK", titulos_secciones)
 
         # Opciones permitidas
@@ -198,7 +198,8 @@ class TestPickerRole(unittest.TestCase):
         self.assertIn("Ingreso de Fábrica", txts_picker)
         self.assertNotIn("Cargar Pedido", txts_picker)
 
-        # 2. Administrador: botonera operativa ejecutiva (Gestionar inventario primero, Planificar ingreso fábrica, Planificar full, Gestionar productos, Entrada, Salida, Ajuste de inventario, Generar Pedido)
+        # 2. Administrador: accesos rápidos depurados (Gestionar inventario, Crear Etiqueta, Entrada | Salida)
+        # y acciones de inventario/planificación agrupadas en sus secciones funcionales
         admin_user = self.u_store.get_user_by_username("admin_test") or self.u_store.create_user("admin_test", "AdminPass1234!", "administrador")
         self.interfaz.usuario_actual = admin_user
         sidebar_admin = self.interfaz._sidebar_controls()
@@ -206,26 +207,22 @@ class TestPickerRole(unittest.TestCase):
         for c in sidebar_admin:
             txts_admin.extend(extraer_textos(c))
         self.assertIn("Gestionar inventario", txts_admin)
-        self.assertIn("Planificar ingreso de fábrica", txts_admin)
-        self.assertIn("Planificar mercado full", txts_admin)
-        self.assertIn("Gestionar productos", txts_admin)
+        self.assertIn("Crear Etiqueta", txts_admin)
         self.assertIn("Entrada", txts_admin)
         self.assertIn("Salida", txts_admin)
-        self.assertIn("Ajuste de inventario", txts_admin)
-        self.assertIn("Generar Pedido", txts_admin)
-        self.assertIn("Sincronizar", txts_admin)
-        # Verificar que Gestionar inventario es el primer botón del menú de administrador
+        secciones_admin = obtener_secciones_rol(self.interfaz)
+        items_admin = [it[0] for s in secciones_admin for it in s.items]
+        self.assertIn("Planificar ingreso de fábrica", items_admin)
+        self.assertIn("Planificar mercado full", items_admin)
+        self.assertIn("Gestionar productos", items_admin)
+        self.assertIn("Ajuste de inventario", items_admin)
+        self.assertIn("Generar Pedido", items_admin)
+        self.assertIn("Sincronizar", items_admin)
         idx_inv = txts_admin.index("Gestionar inventario")
-        idx_fabrica = txts_admin.index("Planificar ingreso de fábrica")
-        self.assertLess(idx_inv, idx_fabrica)
-        # Verificar que Sincronizar está después de Generar Pedido y que Entrada/Salida están debajo de Sincronizar
-        idx_sinc = txts_admin.index("Sincronizar")
-        idx_pedido = txts_admin.index("Generar Pedido")
         idx_entrada = txts_admin.index("Entrada")
         idx_salida = txts_admin.index("Salida")
-        self.assertGreater(idx_sinc, idx_pedido)
-        self.assertGreater(idx_entrada, idx_sinc)
-        self.assertGreater(idx_salida, idx_entrada)
+        self.assertLess(idx_inv, idx_entrada)
+        self.assertLess(idx_entrada, idx_salida)
         self.assertNotIn("Cargar Pedido", txts_admin)
         self.assertNotIn("Mercado Libre", txts_admin)
         self.assertNotIn("Descontar ML", txts_admin)

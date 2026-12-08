@@ -212,6 +212,9 @@ def construir_dashboard_shell(interfaz: Any) -> None:
     page = interfaz.page
     page.bgcolor = interfaz.fondo
     page.theme_mode = ft.ThemeMode.DARK if interfaz.modo_oscuro else ft.ThemeMode.LIGHT
+    from .dialogs.auth_styles import notificar_fondo_3d_login
+
+    notificar_fondo_3d_login(interfaz, False, interfaz.modo_oscuro)
     interfaz.controles_tarea.clear()
     if hasattr(interfaz, "botones_cierre_jornada") and interfaz.botones_cierre_jornada is not None:
         interfaz.botones_cierre_jornada.clear()

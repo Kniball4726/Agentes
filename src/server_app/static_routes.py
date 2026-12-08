@@ -146,6 +146,24 @@ def registrar_rutas_pwa(app, assets_path: Path) -> None:
             no_cache,
         ),
         (
+            ("/js/warehouse_login_bg.js",),
+            assets_path / "js" / "warehouse_login_bg.js",
+            "application/javascript; charset=utf-8",
+            no_cache,
+        ),
+        (
+            ("/vendor/three.module.min.js",),
+            assets_path / "vendor" / "three.module.min.js",
+            "application/javascript; charset=utf-8",
+            {"Cache-Control": "public, max-age=86400"},
+        ),
+        (
+            ("/vendor/three.core.min.js", "/vendor/three.core.js"),
+            assets_path / "vendor" / "three.core.min.js",
+            "application/javascript; charset=utf-8",
+            {"Cache-Control": "public, max-age=86400"},
+        ),
+        (
             ("/css/scanner.css",),
             assets_path / "css" / "scanner.css",
             "text/css; charset=utf-8",
