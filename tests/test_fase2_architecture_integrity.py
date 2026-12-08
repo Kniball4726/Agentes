@@ -91,6 +91,7 @@ def test_montaje_asgi_explicito_sin_monkeypatch_y_uvicorn_https_real(tmp_path: P
                 base_url=f"https://127.0.0.1:{puerto}",
                 verify=False,
                 timeout=5.0,
+                trust_env=False,
             ) as client:
                 r_ping = await client.get("/api/v1/sistema/ping")
                 assert r_ping.status_code == 200

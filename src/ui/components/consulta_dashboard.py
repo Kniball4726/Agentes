@@ -6,9 +6,10 @@ from typing import Any, Callable
 
 import flet as ft
 
-from ..design import es_viewport_estrecho, grilla_tarjetas_responsiva
+from ..design import boton_cancelar, boton_primario, es_viewport_estrecho, grilla_tarjetas_responsiva
 from ..theme import ROJO
 from .card_styles import (
+    RADIO_TARJETA_RAIZ,
     chip_estado_sync,
     tarjeta_item_lista_sync,
     tarjeta_kpi_sync,
@@ -134,16 +135,19 @@ def _abrir_ficha_solo_lectura(interfaz: Any, reg: RegistroConsulta) -> None:
             interfaz.abrir_informe(ruta_especifica=ruta_doc)
 
         acciones.append(
-            ft.Button(
-                content="Abrir documento",
-                icon=ft.Icons.OPEN_IN_NEW,
-                bgcolor=ROJO,
-                color=ft.Colors.WHITE,
-                on_click=_abrir_doc,
+            boton_primario(
+                "Abrir documento",
+                _abrir_doc,
+                icono=ft.Icons.OPEN_IN_NEW,
+                es_movil=bool(getattr(interfaz, "es_pantalla_movil", False)),
             )
         )
     acciones.append(
-        ft.TextButton("Cerrar", on_click=lambda _e: interfaz.page.pop_dialog())
+        boton_cancelar(
+            "Cerrar",
+            lambda _e: interfaz.page.pop_dialog(),
+            es_movil=bool(getattr(interfaz, "es_pantalla_movil", False)),
+        )
     )
 
     dialogo = ft.AlertDialog(
@@ -297,7 +301,8 @@ def construir_vista_consulta_clasificada(interfaz: Any) -> tuple[ft.Control, Cal
     barra_filtros = ft.Container(
         bgcolor=interfaz.superficie,
         border=ft.Border.all(1, interfaz.borde),
-        border_radius=12,
+        border_radius=RADIO_TARJETA_RAIZ,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         padding=ft.Padding.symmetric(horizontal=12, vertical=10),
         content=ft.Column(
             [

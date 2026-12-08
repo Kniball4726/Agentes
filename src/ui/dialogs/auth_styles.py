@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import itertools
-from typing import Any
+from typing import Any, Callable
 
 import flet as ft
 
-from ..theme import ROJO
+from ..design import altura_boton, tamano_boton
+from ..theme import ROJO, estilo_texto_menu
 
 _SP_LOGIN_BG_KEY = "__sa_login_bg_state"
 _BG_SEQ = itertools.count(1)
@@ -181,3 +182,30 @@ def renderizar_en_fondo_espejo(interfaz: Any, content: ft.Control, es_movil: boo
         )
     )
     interfaz.page.update()
+
+
+def boton_cta_auth(
+    texto: str,
+    icono: ft.IconData,
+    *,
+    width: int,
+    es_movil: bool,
+    on_click: Callable[..., Any] | None = None,
+) -> ft.Button:
+    """Botón CTA principal talla `lg` (44 px / 46 px móvil, radio 8 px) para vistas de autenticación."""
+    spec_lg = tamano_boton("lg")
+    return ft.Button(
+        texto,
+        icon=icono,
+        on_click=on_click,
+        bgcolor=ROJO,
+        color=ft.Colors.WHITE,
+        width=width,
+        height=altura_boton("lg", es_movil=es_movil),
+        style=ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=spec_lg.radius),
+            icon_size=spec_lg.icon_size,
+            padding=ft.Padding.symmetric(horizontal=spec_lg.padding_h, vertical=0),
+            text_style=estilo_texto_menu("bold", size=spec_lg.font_size),
+        ),
+    )

@@ -6,6 +6,8 @@ from datetime import datetime
 from typing import Any
 import flet as ft
 from ..components.card_styles import (
+    RADIO_AVATAR_CARD,
+    RADIO_TARJETA_ITEM,
     avatar_icono_sync,
     borde_tarjeta_sync,
     sombra_tarjeta_sync,
@@ -109,7 +111,7 @@ def renderizar_pedidos_armados_por_fecha(interfaz: Any, resumen_fechas: list[dic
                     modo_oscuro=es_oscuro,
                     tamano=36,
                     tamano_icono=18,
-                    radio=9,
+                    radio=RADIO_AVATAR_CARD,
                 ),
                 ft.Column(
                     [
@@ -150,7 +152,8 @@ def renderizar_pedidos_armados_por_fecha(interfaz: Any, resumen_fechas: list[dic
         card_fecha = ft.Container(
             bgcolor=interfaz.fondo_acento if es_oscuro else ft.Colors.WHITE,
             border=borde_tarjeta_sync(interfaz, acento_fecha, acento_izquierdo=True, grosor_acento=3.0),
-            border_radius=10,
+            border_radius=RADIO_TARJETA_ITEM,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             padding=ft.Padding.symmetric(horizontal=12, vertical=9),
             shadow=sombra_tarjeta_sync(es_oscuro, sutil=True),
             ink=True,

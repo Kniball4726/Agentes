@@ -7,9 +7,14 @@ Importar desde aquí en lugar de definir estilos ad-hoc en cada diálogo::
 
 from .buttons import (
     COLOR_PELIGRO,
+    ESCALA_BOTONES,
     MARCA_NEUTRO,
     MARCA_PELIGRO,
     MARCA_PRIMARIO,
+    RADIO_BOTON_ESTANDAR,
+    EspecificacionTamanoBoton,
+    TamanoBoton,
+    altura_boton,
     boton_cancelar,
     boton_dialogo_semantico,
     boton_peligro,
@@ -17,6 +22,7 @@ from .buttons import (
     es_accion_neutra,
     es_accion_peligrosa,
     fijar_ocupado,
+    tamano_boton,
 )
 from .dialogs import (
     MENSAJE_SIN_PERMISO,
@@ -52,6 +58,8 @@ from .tokens import ColoresSemanticos, colores_de, colores_semanticos, fondo_ten
 __all__ = [
     "COLOR_PELIGRO",
     "ColoresSemanticos",
+    "ESCALA_BOTONES",
+    "EspecificacionTamanoBoton",
     "FORMATO_FECHA",
     "HINT_SECRETO_GUARDADO",
     "MARCA_NEUTRO",
@@ -59,6 +67,9 @@ __all__ = [
     "MARCA_PRIMARIO",
     "MASCARA_SECRETO",
     "MENSAJE_SIN_PERMISO",
+    "RADIO_BOTON_ESTANDAR",
+    "TamanoBoton",
+    "altura_boton",
     "ancho_viewport",
     "barra_chips_responsiva",
     "boton_cancelar",
@@ -86,6 +97,7 @@ __all__ = [
     "parsear_fecha_ddmmaaaa",
     "resolver_columnas_grilla",
     "resolver_secreto",
+    "tamano_boton",
     "tono_legible",
     "validar_entero_no_negativo",
     "validar_fecha_ddmmaaaa",

@@ -6,11 +6,13 @@ from datetime import datetime
 from typing import Any
 import flet as ft
 from ..components.card_styles import (
+    RADIO_AVATAR_CARD,
+    RADIO_TARJETA_ITEM,
     avatar_icono_sync,
     borde_tarjeta_sync,
     sombra_tarjeta_sync,
 )
-from ..design import es_viewport_estrecho
+from ..design import es_viewport_estrecho, tono_legible
 from ..dialogs.pedidos_gestion import construir_botones_baja_pedido
 from ..theme import ROJO
 
@@ -82,7 +84,7 @@ def renderizar_pedidos_preparados_turno(interfaz: Any, pedidos_pendientes_turno:
         es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
         bloque_info = ft.Row(
             [
-                avatar_icono_sync(ft.Icons.INVENTORY_2, ROJO, modo_oscuro=es_oscuro, tamano=36, tamano_icono=18, radio=9),
+                avatar_icono_sync(ft.Icons.INVENTORY_2, ROJO, modo_oscuro=es_oscuro, tamano=36, tamano_icono=18, radio=RADIO_AVATAR_CARD),
                 ft.Column(
                     [
                         ft.Row(
@@ -104,7 +106,7 @@ def renderizar_pedidos_preparados_turno(interfaz: Any, pedidos_pendientes_turno:
                         ft.Text(
                             f"Artículos: {ped.resumen_items or f'{ped.articulos_descontados} un.'}",
                             size=10,
-                            color=ft.Colors.GREEN_400,
+                            color=tono_legible("GREEN", es_oscuro),
                             max_lines=2,
                             overflow=ft.TextOverflow.ELLIPSIS,
                         ),
@@ -173,7 +175,8 @@ def renderizar_pedidos_preparados_turno(interfaz: Any, pedidos_pendientes_turno:
         card_pedido = ft.Container(
             bgcolor=interfaz.fondo_acento if es_oscuro else ft.Colors.WHITE,
             border=borde_tarjeta_sync(interfaz, ROJO, acento_izquierdo=True, grosor_acento=3.0),
-            border_radius=10,
+            border_radius=RADIO_TARJETA_ITEM,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             padding=ft.Padding.symmetric(horizontal=11, vertical=9),
             shadow=sombra_tarjeta_sync(es_oscuro, sutil=True),
             ink=True,

@@ -9,13 +9,25 @@ import flet as ft
 
 from ...orders import Pedido
 from ..components.card_styles import (
+    RADIO_AVATAR_CARD,
+    RADIO_TARJETA_RAIZ,
     avatar_icono_sync,
     borde_tarjeta_sync,
+    chip_estado_sync,
     sombra_tarjeta_sync,
     tarjeta_kpi_sync,
 )
-from ..design import par_accion_tarjeta
+from ..design import boton_primario, par_accion_tarjeta, tono_legible
 from ..theme import ROJO
+from .despacho_modales import abrir_modal_confirmar_despacho_manual
+
+__all__ = [
+    "abrir_modal_confirmar_despacho_manual",
+    "construir_kpi_despacho",
+    "construir_tarjeta_pedido_despachado",
+    "construir_tarjeta_pedido_pendiente",
+    "es_fecha_hoy",
+]
 
 
 def construir_kpi_despacho(
@@ -42,11 +54,14 @@ def _construir_chips_bultos(
     escaneados: list[int],
 ) -> ft.Control:
     """Renderiza el avance de escaneo bulto por bulto (1/N … N/N)."""
+    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
     esc_set = set(escaneados)
     total = max(1, int(total_bultos or 1))
     if total > 12:
-        progreso_color = ft.Colors.GREEN_500 if len(esc_set) >= total else (
-            ft.Colors.AMBER_500 if esc_set else interfaz.secundario
+        progreso_color = (
+            tono_legible("GREEN", es_oscuro)
+            if len(esc_set) >= total
+            else (tono_legible("AMBER", es_oscuro) if esc_set else interfaz.secundario)
         )
         return ft.Container(
             bgcolor=ft.Colors.with_opacity(0.14, progreso_color),
@@ -64,7 +79,7 @@ def _construir_chips_bultos(
     chips: list[ft.Control] = []
     for idx in range(1, total + 1):
         ok = idx in esc_set
-        color_chip = ft.Colors.GREEN_500 if ok else interfaz.secundario
+        color_chip = tono_legible("GREEN", es_oscuro) if ok else interfaz.secundario
         chips.append(
             ft.Container(
                 bgcolor=ft.Colors.with_opacity(0.18 if ok else 0.06, color_chip),
@@ -101,6 +116,7 @@ def construir_tarjeta_pedido_pendiente(
     destacado: bool = False,
 ) -> ft.Container:
     """Renderiza una tarjeta operativa de pedido en estado `armado` listo para despachar."""
+    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
     parcial = len(bultos_escaneados) > 0
     guia_txt = f" · Guía: {pedido.numero_guia}" if getattr(pedido, "numero_guia", "") else ""
     fecha_txt = (pedido.created_at or "")[:16]
@@ -116,18 +132,12 @@ def construir_tarjeta_pedido_pendiente(
                         weight=ft.FontWeight.BOLD,
                         color=interfaz.texto,
                     ),
-                    ft.Container(
-                        bgcolor=ft.Colors.with_opacity(0.15, ft.Colors.AMBER_500 if parcial else ft.Colors.BLUE_500),
-                        border_radius=6,
-                        padding=ft.Padding.symmetric(horizontal=7, vertical=2),
-                        content=ft.Text(
-                            f"EN CONTROL ({len(bultos_escaneados)}/{pedido.bultos})"
-                            if parcial
-                            else f"ARMADO · {pedido.bultos} bulto(s)",
-                            size=10,
-                            weight=ft.FontWeight.BOLD,
-                            color=ft.Colors.AMBER_400 if parcial else ft.Colors.BLUE_400,
-                        ),
+                    chip_estado_sync(
+                        f"EN CONTROL ({len(bultos_escaneados)}/{pedido.bultos})"
+                        if parcial
+                        else f"ARMADO · {pedido.bultos} bulto(s)",
+                        ft.Colors.AMBER_500 if parcial else ft.Colors.BLUE_500,
+                        modo_oscuro=es_oscuro,
                     ),
                 ],
                 spacing=8,
@@ -152,15 +162,13 @@ def construir_tarjeta_pedido_pendiente(
         spacing=3,
         expand=True,
     )
-    btn_despachar = ft.Button(
-        content="Despachar manual",
-        icon=ft.Icons.LOCAL_SHIPPING,
-        bgcolor=ROJO,
-        color=ft.Colors.WHITE,
-        on_click=lambda _e, p=pedido: on_despachar_manual(p),
+    btn_despachar = boton_primario(
+        "Despachar manual",
+        lambda _e, p=pedido: on_despachar_manual(p),
+        icono=ft.Icons.LOCAL_SHIPPING,
+        es_movil=bool(getattr(interfaz, "es_pantalla_movil", False)),
     )
 
-    es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
     color_acento_card = ROJO if destacado else (ft.Colors.AMBER_500 if parcial else ft.Colors.BLUE_500)
     return ft.Container(
         bgcolor=interfaz.superficie,
@@ -170,7 +178,8 @@ def construir_tarjeta_pedido_pendiente(
             acento_izquierdo=True,
             grosor_acento=4.0 if (destacado or parcial) else 3.0,
         ),
-        border_radius=12,
+        border_radius=RADIO_TARJETA_RAIZ,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         padding=ft.Padding.symmetric(horizontal=13, vertical=11),
         shadow=sombra_tarjeta_sync(es_oscuro, sutil=not destacado),
         content=ft.Column(
@@ -201,12 +210,20 @@ def construir_tarjeta_pedido_despachado(
     return ft.Container(
         bgcolor=interfaz.superficie,
         border=borde_tarjeta_sync(interfaz, badge_color, acento_izquierdo=True, grosor_acento=3.5),
-        border_radius=12,
+        border_radius=RADIO_TARJETA_RAIZ,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         padding=ft.Padding.symmetric(horizontal=13, vertical=11),
         shadow=sombra_tarjeta_sync(es_oscuro, sutil=True),
         content=ft.Row(
             [
-                avatar_icono_sync(ft.Icons.LOCAL_SHIPPING, badge_color, modo_oscuro=es_oscuro, tamano=38, tamano_icono=19, radio=10),
+                avatar_icono_sync(
+                    ft.Icons.LOCAL_SHIPPING,
+                    badge_color,
+                    modo_oscuro=es_oscuro,
+                    tamano=38,
+                    tamano_icono=19,
+                    radio=RADIO_AVATAR_CARD,
+                ),
                 ft.Column(
                     [
                         ft.Row(
@@ -266,103 +283,6 @@ def construir_tarjeta_pedido_despachado(
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
     )
-
-
-def abrir_modal_confirmar_despacho_manual(
-    interfaz: Any,
-    pedido: Pedido,
-    on_confirmado: Callable[[bool, str], None],
-) -> None:
-    """Abre un diálogo modal para confirmar la cantidad exacta de bultos antes de despachar manualmente."""
-    if not interfaz.exigir_roles("despachador"):
-        return
-
-    campo_bultos = ft.TextField(
-        label="Cantidad de bultos verificados físicamente *",
-        hint_text=f"Ingrese la cantidad de bultos (esperados: {pedido.bultos})",
-        value="",
-        keyboard_type=ft.KeyboardType.NUMBER,
-        autofocus=True,
-        prefix_icon=ft.Icons.INVENTORY_2,
-    )
-    txt_error = ft.Text("", size=12, color=ft.Colors.RED_400)
-
-    def _confirmar(_e: ft.Event | None = None) -> None:
-        if not interfaz.exigir_roles("despachador"):
-            return
-        raw_val = (campo_bultos.value or "").strip()
-        if not raw_val.isdigit():
-            txt_error.value = "Ingrese un número entero válido de bultos."
-            interfaz.page.update()
-            return
-        cant = int(raw_val)
-        usuario_nom = (
-            interfaz.usuario_actual.nombre_identificador
-            if interfaz.usuario_actual
-            else "Despachador"
-        )
-        ok, msg, _ped_upd = interfaz.order_store.despachar_pedido_manual(
-            pedido_id=pedido.id,
-            cantidad_bultos=cant,
-            usuario=usuario_nom,
-        )
-        if not ok:
-            txt_error.value = msg
-            interfaz.page.update()
-            return
-
-        try:
-            interfaz.page.pop_dialog()
-        except Exception:
-            pass
-        on_confirmado(True, msg)
-
-    campo_bultos.on_submit = _confirmar
-
-    dlg = ft.AlertDialog(
-        modal=True,
-        title=ft.Row(
-            [
-                ft.Icon(ft.Icons.LOCAL_SHIPPING, color=ROJO),
-                ft.Text(f"Confirmar despacho · Remito #{pedido.nota_pedido}", weight=ft.FontWeight.BOLD, size=15),
-            ],
-            spacing=8,
-        ),
-        content=ft.Container(
-            width=440,
-            content=ft.Column(
-                [
-                    ft.Text(f"Cliente: {pedido.cliente}", size=13, weight=ft.FontWeight.BOLD, color=interfaz.texto),
-                    ft.Text(
-                        f"Logística: {pedido.logistica} · Bultos registrados en remito: {pedido.bultos}",
-                        size=12,
-                        color=interfaz.secundario,
-                    ),
-                    ft.Divider(height=8),
-                    campo_bultos,
-                    txt_error,
-                    ft.Text(
-                        "Al confirmar, el estado del pedido pasará a DESPACHADO con tu usuario y horario actual.",
-                        size=11,
-                        color=interfaz.secundario,
-                    ),
-                ],
-                tight=True,
-                spacing=8,
-            ),
-        ),
-        actions=[
-            ft.TextButton("Cancelar", on_click=lambda _e: interfaz.page.pop_dialog()),
-            ft.Button(
-                content="Confirmar Despacho",
-                icon=ft.Icons.CHECK_CIRCLE,
-                bgcolor=ROJO,
-                color=ft.Colors.WHITE,
-                on_click=_confirmar,
-            ),
-        ],
-    )
-    interfaz.page.show_dialog(dlg)
 
 
 def es_fecha_hoy(fecha_str: str) -> bool:

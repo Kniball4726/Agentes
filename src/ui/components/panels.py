@@ -8,6 +8,7 @@ from ..design import es_viewport_estrecho, fila_cabecera_responsiva, grilla_tarj
 from ..theme import ROJO
 from .admin_operations_bar import construir_panel_seguimiento_admin
 from .card_styles import (
+    RADIO_TARJETA_ITEM,
     sombra_tarjeta_sync,
     tarjeta_accion_rapida_sync,
     tarjeta_kpi_sync,
@@ -167,7 +168,8 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
     banner_turno = ft.Container(
         bgcolor=ft.Colors.with_opacity(0.12, ROJO) if interfaz.modo_oscuro else ft.Colors.RED_50,
         border=ft.Border.all(1, ft.Colors.with_opacity(0.28, ROJO)),
-        border_radius=10,
+        border_radius=RADIO_TARJETA_ITEM,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         padding=ft.Padding.symmetric(horizontal=12, vertical=8),
         content=fila_cabecera_responsiva(
             ft.Column(

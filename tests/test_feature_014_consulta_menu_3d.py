@@ -276,6 +276,147 @@ def test_web_design_guidelines_header_sidebar_y_pendientes() -> None:
     assert botones_actualizar[0] in itf.controles_tarea
 
 
+def test_escala_estandar_tamanos_botones_syncfusion() -> None:
+    """Verifica el contrato de 3 tallas (sm=34 / md=38 / lg=44, radio 8px) en toda la botonera."""
+    from src.ui.design import (
+        ESCALA_BOTONES,
+        RADIO_BOTON_ESTANDAR,
+        altura_boton,
+        boton_cancelar,
+        boton_peligro,
+        boton_primario,
+    )
+
+    assert RADIO_BOTON_ESTANDAR == 8
+    assert ESCALA_BOTONES["sm"].height == 34
+    assert ESCALA_BOTONES["md"].height == 38
+    assert ESCALA_BOTONES["lg"].height == 44
+    assert altura_boton("sm", es_movil=True) >= 44
+    assert altura_boton("md", es_movil=True) >= 44
+    assert altura_boton("lg", es_movil=True) >= 44
+
+    # Botones de diálogo estándar (md = 38px)
+    for b in (
+        boton_primario("Guardar", lambda _e: None),
+        boton_cancelar("Cancelar", lambda _e: None),
+        boton_peligro("Eliminar", lambda _e: None),
+    ):
+        assert b.height == 38
+
+    # Barra horizontal: todos los botones rápidos y Salir exactamente 34px (sm)
+    for rol in USER_ROLES:
+        itf = _crear_mock_interfaz(rol)
+        controles_h = construir_sidebar_horizontal_controls(itf)
+        botones_h = [
+            c for ctrl in controles_h for c in _recolectar_controles(ctrl)
+            if isinstance(c, (ft.Button, ft.OutlinedButton))
+        ]
+        for btn_h in botones_h:
+            assert btn_h.height == 34, f"Botón horizontal fuera de talla sm (34px) en rol '{rol}': {btn_h.height}"
+
+        # Sidebar vertical desktop: solo alturas estándar md (38px) o lg (44px)
+        controles_v = construir_sidebar_controls(itf)
+        botones_v = [
+            c for ctrl in controles_v for c in _recolectar_controles(ctrl)
+            if isinstance(c, (ft.Button, ft.OutlinedButton))
+        ]
+        for btn_v in botones_v:
+            assert btn_v.height in (38, 44), f"Botón vertical fuera de escala (38/44px) en rol '{rol}': {btn_v.height}"
+
+
+def test_estandar_tarjetas_syncfusion_radios_clip_contraste_y_acciones_pie() -> None:
+    """Verifica radios canónicos (12/10/8), ANTI_ALIAS, pie de acciones y contraste claro/oscuro."""
+    from src.ui.components.card_styles import (
+        RADIO_AVATAR_CARD,
+        RADIO_TARJETA_ITEM,
+        RADIO_TARJETA_RAIZ,
+        avatar_icono_sync,
+        chip_estado_sync,
+        tarjeta_accion_rapida_sync,
+        tarjeta_item_lista_sync,
+        tarjeta_kpi_sync,
+        tarjeta_panel_sync,
+    )
+    from src.ui.design import boton_primario, tono_legible
+    from src.ui.dialogs.auth_styles import boton_cta_auth
+
+    assert RADIO_TARJETA_RAIZ == 12
+    assert RADIO_TARJETA_ITEM == 10
+    assert RADIO_AVATAR_CARD == 8
+
+    itf_claro = _crear_mock_interfaz("operador")
+    itf_claro.modo_oscuro = False
+    itf_claro.superficie = "#ffffff"
+    itf_claro.fondo_acento = "#f8fafc"
+    itf_claro.texto = "#0f172a"
+    itf_claro.secundario = "#475569"
+    itf_claro.borde = "#cbd5e1"
+
+    kpi = tarjeta_kpi_sync(
+        itf_claro,
+        titulo="Pedidos",
+        valor_control=ft.Text("12"),
+        icono=ft.Icons.LOCAL_SHIPPING,
+        color_acento=ft.Colors.AMBER_500,
+    )
+    accion = tarjeta_accion_rapida_sync(
+        itf_claro,
+        titulo="Cargar",
+        subtitulo="Nuevo remito",
+        icono=ft.Icons.POST_ADD,
+        color_acento=ft.Colors.AMBER_400,
+        on_click=lambda _e: None,
+    )
+    panel = tarjeta_panel_sync(
+        itf_claro,
+        titulo="Panel",
+        contenido=ft.Text("Cuerpo"),
+        acciones_pie=[boton_primario("Aplicar", None)],
+    )
+    item = tarjeta_item_lista_sync(
+        itf_claro,
+        titulo="REM-001",
+        subtitulo="Cliente",
+        color_acento=ft.Colors.BLUE_400,
+        badge_texto="OK",
+    )
+
+    for raiz in (kpi, accion, panel):
+        assert raiz.border_radius == 12
+        assert raiz.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
+    assert item.border_radius == 10
+    assert item.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
+
+    # Pie de acciones en tarjeta_panel_sync: cabecera + divider + contenido + divider + row acciones
+    col_panel = panel.content
+    assert isinstance(col_panel, ft.Column)
+    assert len(col_panel.controls) == 5
+    fila_pie = col_panel.controls[-1]
+    assert isinstance(fila_pie, ft.Row)
+    assert fila_pie.alignment == ft.MainAxisAlignment.END
+
+    # Contraste WCAG AA en modo claro para tonos pastel/medios y preservación en oscuro
+    av_claro = avatar_icono_sync(ft.Icons.INFO, ft.Colors.AMBER_400, modo_oscuro=False)
+    assert av_claro.border_radius == 8
+    assert isinstance(av_claro.content, ft.Icon)
+    assert av_claro.content.color == tono_legible("AMBER", False)
+
+    chip_claro = chip_estado_sync("PENDIENTE", ft.Colors.AMBER_500, modo_oscuro=False)
+    assert isinstance(chip_claro.content, ft.Text)
+    assert chip_claro.content.color == tono_legible("AMBER", False)
+
+    chip_oscuro = chip_estado_sync("PENDIENTE", ft.Colors.AMBER_400, modo_oscuro=True)
+    assert isinstance(chip_oscuro.content, ft.Text)
+    assert chip_oscuro.content.color == ft.Colors.AMBER_400
+
+    # Botón CTA de autenticación respeta talla lg (44 px desktop / 46 px móvil, radio 8 px)
+    btn_desk = boton_cta_auth("Ingresar", ft.Icons.LOGIN, width=280, es_movil=False)
+    btn_movil = boton_cta_auth("Ingresar", ft.Icons.LOGIN, width=280, es_movil=True)
+    assert btn_desk.height == 44
+    assert btn_movil.height == 46
+    assert btn_desk.style.shape.radius == 8
+
+
 def test_renderizar_en_fondo_espejo_transparente_en_web_y_opaco_en_desktop() -> None:
     page_web = SimpleNamespace(
         web=True,

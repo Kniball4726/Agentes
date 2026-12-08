@@ -1,4 +1,4 @@
-"""Accesos rápidos estilo Syncfusion (Primary + ButtonGroup) en la barra lateral."""
+"""Accesos rápidos estilo Syncfusion sujetos a la escala estándar (`lg` Hero · `md` Estándar)."""
 
 from __future__ import annotations
 
@@ -71,10 +71,7 @@ def _construir_accesos_operador(interfaz: Any) -> list[ft.Control]:
     btn_pedido = boton_primario_sidebar_sync(
         texto="Cargar Pedido",
         icono=ft.Icons.POST_ADD,
-        height=44,
-        text_size=13.5,
-        icon_size=21,
-        spacing=8,
+        tamano="lg",
         destacado=True,
         tooltip="⚡ Cargar y escanear remito / armar nuevo pedido (Proceso Principal)",
         on_click=lambda _: interfaz.mostrar_crear_pedido(),
@@ -83,9 +80,7 @@ def _construir_accesos_operador(interfaz: Any) -> list[ft.Control]:
     btn_etiqueta = boton_primario_sidebar_sync(
         texto="Crear Etiqueta",
         icono=ft.Icons.QR_CODE_2,
-        height=36,
-        text_size=12,
-        icon_size=17,
+        tamano="md",
         tooltip="⚡ Crear etiquetas A4 o térmicas con contenido por caja y código QR grande",
         on_click=lambda _: interfaz.mostrar_creador_etiquetas(),
         interfaz=interfaz,
@@ -102,9 +97,7 @@ def _construir_accesos_picker(interfaz: Any) -> list[ft.Control]:
     btn_ml = boton_primario_sidebar_sync(
         texto="Descontar ML",
         icono=ft.Icons.STOREFRONT,
-        height=42,
-        text_size=13,
-        icon_size=19,
+        tamano="lg",
         destacado=True,
         tooltip="⚡ Descontar y escanear etiquetas de Mercado Libre",
         on_click=lambda _: interfaz.mostrar_descuento_mercado_libre(),
@@ -141,9 +134,7 @@ def _construir_accesos_admin(interfaz: Any) -> list[ft.Control]:
     btn_inventario = boton_primario_sidebar_sync(
         texto="Gestionar inventario",
         icono=ft.Icons.INVENTORY,
-        height=40,
-        text_size=12.5,
-        icon_size=19,
+        tamano="lg",
         destacado=True,
         tooltip="⚡ Consulta interactiva de existencias y niveles de stock en tiempo real",
         on_click=_opt("mostrar_ver_stock"),
@@ -152,9 +143,7 @@ def _construir_accesos_admin(interfaz: Any) -> list[ft.Control]:
     btn_etiqueta = boton_primario_sidebar_sync(
         texto="Crear Etiqueta",
         icono=ft.Icons.QR_CODE_2,
-        height=36,
-        text_size=12,
-        icon_size=17,
+        tamano="md",
         tooltip="⚡ Crear etiquetas A4 o térmicas con contenido por caja y código QR grande",
         on_click=_opt("mostrar_creador_etiquetas"),
         interfaz=interfaz,
@@ -173,10 +162,7 @@ def construir_acceso_rapido_sidebar(interfaz: Any, rol: str) -> ft.Control | Non
         btn_despacho = boton_primario_sidebar_sync(
             texto="Despacho",
             icono=ft.Icons.QR_CODE_SCANNER,
-            height=44,
-            text_size=13.5,
-            icon_size=20,
-            spacing=8,
+            tamano="lg",
             destacado=True,
             tooltip="⚡ Abrir módulo de Despacho (Pistola QR / Manual)",
             on_click=lambda _: interfaz.mostrar_modulo_despacho(),

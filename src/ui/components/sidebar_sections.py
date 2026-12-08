@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Callable
 import flet as ft
 
+from ..design import altura_boton
 from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
 from ..dialogs.dlg_preferencias import mostrar_dialogo_preferencias
 from ..help import envolver_accion_con_ayuda
@@ -38,7 +39,7 @@ def _crear_boton_cierre_jornada(interfaz: Any, ancho: int | None = 218) -> ft.Bu
     btn.bgcolor = ft.Colors.TRANSPARENT
     btn.color = interfaz.texto
     btn.elevation = 0
-    btn.height = 44 if getattr(interfaz, "es_pantalla_movil", False) else 38
+    btn.height = altura_boton("md", es_movil=bool(getattr(interfaz, "es_pantalla_movil", False)))
     btn.style = estilo_boton_flat_icono_sync(interfaz.texto, color_icono, modo_oscuro=es_oscuro)
     interfaz.btn_cierre_jornada = btn
     if not hasattr(interfaz, "botones_cierre_jornada") or interfaz.botones_cierre_jornada is None:

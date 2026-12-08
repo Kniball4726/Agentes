@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Callable
 import flet as ft
 
+from ..design import tamano_boton
 from ..dialogs.dlg_movimientos_rapidos import (
     mostrar_dialogo_ingreso_rapido,
     mostrar_dialogo_salida_rapida,
@@ -95,8 +96,6 @@ def _construir_accesos_horizontales_por_rol(interfaz: Any, rol: str) -> list[ft.
                 color_icono=ft.Colors.WHITE,
                 color_texto=ft.Colors.WHITE,
                 bgcolor=ROJO,
-                height=32,
-                icon_size=16,
                 tooltip="⚡ Cargar / Armar Pedido (Proceso Principal)",
                 on_click=lambda _: interfaz.mostrar_crear_pedido(),
                 interfaz=interfaz,
@@ -107,8 +106,6 @@ def _construir_accesos_horizontales_por_rol(interfaz: Any, rol: str) -> list[ft.
                 color_icono=ft.Colors.WHITE,
                 color_texto=ft.Colors.WHITE,
                 bgcolor=ROJO,
-                height=32,
-                icon_size=16,
                 tooltip="⚡ Crear etiquetas A4 o térmicas con contenido por caja y QR grande",
                 on_click=lambda _: interfaz.mostrar_creador_etiquetas(),
                 interfaz=interfaz,
@@ -307,13 +304,13 @@ def construir_sidebar_horizontal_controls(interfaz: Any) -> list[ft.Control]:
 
     if rol == "operador":
         btn_cierre_directo = _crear_boton_cierre_jornada(interfaz, ancho=None)
-        btn_cierre_directo.height = 34
+        btn_cierre_directo.height = tamano_boton("sm").height
         controls.extend([
             ft.VerticalDivider(width=12, color=interfaz.borde),
             btn_cierre_directo,
         ])
 
-    btn_salir_h = boton_outline_salir_sync(interfaz, ancho=None, height=34)
+    btn_salir_h = boton_outline_salir_sync(interfaz, ancho=None, tamano="sm")
     controls.extend([
         ft.VerticalDivider(width=12, color=interfaz.borde),
         btn_salir_h,

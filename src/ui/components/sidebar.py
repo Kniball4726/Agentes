@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Callable
 import flet as ft
 
+from ..design import RADIO_BOTON_ESTANDAR, altura_boton
 from ..help import envolver_accion_con_ayuda, obtener_tooltip_boton
 from ..theme import FUENTE_MENU, FUENTE_MENU_BOLD, ROJO
 from ..user_preferences import (
@@ -40,6 +41,8 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
     logo_path = Path(__file__).resolve().parent.parent.parent / "img" / "ultratech.png"
     logo_bytes = logo_path.read_bytes() if logo_path.exists() else b""
     es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
+    es_movil = bool(getattr(interfaz, "es_pantalla_movil", False))
+    alto_md = altura_boton("md", es_movil=es_movil)
 
     controls: list[ft.Control] = [
         ft.Row(
@@ -91,13 +94,13 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
         ft.Divider(height=16, color=interfaz.borde),
         ft.OutlinedButton(
             width=218,
-            height=38,
+            height=alto_md,
             tooltip="Búsqueda Rápida Universal (Ctrl + K o F2)",
             on_click=lambda _: interfaz.mostrar_command_palette(),
             style=ft.ButtonStyle(
                 bgcolor=ft.Colors.with_opacity(0.04, interfaz.texto),
                 side=ft.BorderSide(1, ft.Colors.with_opacity(0.32, interfaz.borde)),
-                shape=ft.RoundedRectangleBorder(radius=8),
+                shape=ft.RoundedRectangleBorder(radius=RADIO_BOTON_ESTANDAR),
                 padding=ft.Padding.symmetric(horizontal=10, vertical=0),
                 overlay_color=ft.Colors.with_opacity(0.10, interfaz.texto),
             ),
@@ -185,7 +188,7 @@ def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:
                 btn.bgcolor = ft.Colors.TRANSPARENT
                 btn.color = interfaz.texto
                 btn.elevation = 0
-                btn.height = 44 if getattr(interfaz, "es_pantalla_movil", False) else 38
+                btn.height = alto_md
                 btn.style = estilo_boton_flat_icono_sync(
                     interfaz.texto,
                     color_cat,

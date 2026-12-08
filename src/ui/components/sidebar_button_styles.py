@@ -1,4 +1,4 @@
-"""Sistema modular de botones de navegación estilo Syncfusion con foco de teclado nativo para Flet."""
+"""Sistema modular de botones de navegación estilo Syncfusion con escala estándar (`sm`/`md`/`lg`)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Any, Callable
 
 import flet as ft
 
+from ..design import RADIO_BOTON_ESTANDAR, TamanoBoton, altura_boton, tamano_boton
 from ..help import envolver_accion_con_ayuda
 from ..theme import FUENTE_MENU_BOLD, ROJO, estilo_texto_menu
 
@@ -81,17 +82,19 @@ def estilo_boton_flat_icono_sync(
     *,
     modo_oscuro: bool = True,
     peso: str = "medium",
+    tamano: TamanoBoton = "md",
 ) -> ft.ButtonStyle:
-    """Estilo Syncfusion `e-flat` con ícono a la izquierda tintado por categoría y foco visible."""
+    """Estilo Syncfusion `e-flat` con ícono a la izquierda tintado y talla estándar."""
+    spec = tamano_boton(tamano)
     return ft.ButtonStyle(
-        shape=ft.RoundedRectangleBorder(radius=8),
+        shape=ft.RoundedRectangleBorder(radius=spec.radius),
         overlay_color=ft.Colors.with_opacity(0.14 if modo_oscuro else 0.09, color_icono),
         alignment=ft.Alignment.CENTER_LEFT,
-        padding=ft.Padding.symmetric(horizontal=10, vertical=0),
+        padding=ft.Padding.symmetric(horizontal=spec.padding_h, vertical=0),
         icon_color=color_icono,
-        icon_size=17,
+        icon_size=spec.icon_size,
         color=texto_color,
-        text_style=estilo_texto_menu(peso, size=12.5),
+        text_style=estilo_texto_menu(peso, size=spec.font_size),
     )
 
 
@@ -103,13 +106,14 @@ def boton_primario_sidebar_sync(
     on_click: Callable[[Any], Any],
     interfaz: Any = None,
     bgcolor: Any = ROJO,
-    height: int = 38,
-    text_size: float = 12,
-    icon_size: int = 18,
-    spacing: int = 7,
+    tamano: TamanoBoton | None = None,
     destacado: bool = False,
 ) -> ft.Button:
-    """Botón nativo `e-primary e-block` con foco de teclado y rol semántico `button`."""
+    """Botón nativo `e-primary e-block` sujeto estrictamente a la escala `sm`/`md`/`lg`."""
+    talla: TamanoBoton = tamano if tamano is not None else ("lg" if destacado else "md")
+    spec = tamano_boton(talla)
+    es_movil = bool(getattr(interfaz, "es_pantalla_movil", False))
+    alto = altura_boton(talla, es_movil=es_movil)
     accion_final = envolver_accion_con_ayuda(interfaz, texto, on_click) if interfaz is not None else on_click
     return ft.Button(
         icon=icono,
@@ -117,7 +121,7 @@ def boton_primario_sidebar_sync(
         bgcolor=bgcolor,
         color=ft.Colors.WHITE,
         expand=True,
-        height=height,
+        height=alto,
         elevation=3 if destacado else 1,
         tooltip=tooltip,
         on_click=accion_final,
@@ -125,17 +129,17 @@ def boton_primario_sidebar_sync(
             bgcolor=bgcolor,
             color=ft.Colors.WHITE,
             icon_color=ft.Colors.WHITE,
-            icon_size=icon_size,
-            shape=ft.RoundedRectangleBorder(radius=9 if destacado else 8),
-            padding=ft.Padding.symmetric(horizontal=10, vertical=0),
+            icon_size=spec.icon_size,
+            shape=ft.RoundedRectangleBorder(radius=spec.radius),
+            padding=ft.Padding.symmetric(horizontal=spec.padding_h, vertical=0),
             overlay_color=ft.Colors.with_opacity(0.18, ft.Colors.WHITE),
-            text_style=estilo_texto_menu("bold", size=text_size),
+            text_style=estilo_texto_menu("bold", size=spec.font_size),
         ),
         content=ft.Row(
             [
                 ft.Text(
                     texto,
-                    size=text_size,
+                    size=spec.font_size,
                     weight=ft.FontWeight.BOLD,
                     color=ft.Colors.WHITE,
                     font_family=FUENTE_MENU_BOLD,
@@ -145,7 +149,6 @@ def boton_primario_sidebar_sync(
                 ),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
-            spacing=spacing,
             tight=True,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
@@ -156,15 +159,21 @@ def grupo_botones_sidebar_sync(
     interfaz: Any,
     segmentos: list[dict[str, Any]],
     *,
-    height: int = 38,
+    tamano: TamanoBoton = "md",
 ) -> ft.Container:
-    """`ButtonGroup` segmentado estilo Syncfusion con botones nativos enfocables por teclado."""
+    """`ButtonGroup` segmentado estilo Syncfusion con talla estándar (`md` = 38 px / 44 px móvil)."""
     es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
+    es_movil = bool(getattr(interfaz, "es_pantalla_movil", False))
+    spec = tamano_boton(tamano)
+    alto = altura_boton(tamano, es_movil=es_movil)
     color_borde = getattr(interfaz, "borde", ft.Colors.GREY_700)
     color_texto = getattr(interfaz, "texto", ft.Colors.WHITE)
+    tam_txt_seg = max(11.5, spec.font_size - 1.0)
+    tam_ico_seg = max(15, spec.icon_size - 2)
 
     controles_fila: list[ft.Control] = []
     total = len(segmentos)
+    r_int = max(0, RADIO_BOTON_ESTANDAR - 1)
     for idx, seg in enumerate(segmentos):
         texto = str(seg["texto"])
         icono = seg["icono"]
@@ -174,9 +183,9 @@ def grupo_botones_sidebar_sync(
         accion_final = envolver_accion_con_ayuda(interfaz, texto, on_click) if interfaz is not None else on_click
 
         if idx == 0:
-            radio = ft.BorderRadius.only(top_left=7, bottom_left=7)
+            radio = ft.BorderRadius.only(top_left=r_int, bottom_left=r_int)
         elif idx == total - 1:
-            radio = ft.BorderRadius.only(top_right=7, bottom_right=7)
+            radio = ft.BorderRadius.only(top_right=r_int, bottom_right=r_int)
         else:
             radio = ft.BorderRadius.all(0)
 
@@ -184,7 +193,7 @@ def grupo_botones_sidebar_sync(
         controles_fila.append(
             ft.Button(
                 expand=True,
-                height=height,
+                height=alto,
                 icon=icono,
                 icon_color=color_ico,
                 bgcolor=bg_seg,
@@ -196,17 +205,17 @@ def grupo_botones_sidebar_sync(
                     bgcolor=bg_seg,
                     color=color_texto,
                     icon_color=color_ico,
-                    icon_size=15,
+                    icon_size=tam_ico_seg,
                     shape=ft.RoundedRectangleBorder(radius=radio),
                     padding=ft.Padding.symmetric(horizontal=6, vertical=0),
                     overlay_color=ft.Colors.with_opacity(0.18, color_ico),
-                    text_style=estilo_texto_menu("bold", size=11),
+                    text_style=estilo_texto_menu("bold", size=tam_txt_seg),
                 ),
                 content=ft.Row(
                     [
                         ft.Text(
                             texto,
-                            size=11,
+                            size=tam_txt_seg,
                             weight=ft.FontWeight.BOLD,
                             color=color_texto,
                             font_family=FUENTE_MENU_BOLD,
@@ -225,14 +234,14 @@ def grupo_botones_sidebar_sync(
             controles_fila.append(
                 ft.Container(
                     width=1,
-                    height=height,
+                    height=alto,
                     bgcolor=ft.Colors.with_opacity(0.45 if es_oscuro else 0.7, color_borde),
                 )
             )
 
     return ft.Container(
         border=ft.Border.all(1, ft.Colors.with_opacity(0.5 if es_oscuro else 0.8, color_borde)),
-        border_radius=8,
+        border_radius=RADIO_BOTON_ESTANDAR,
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         content=ft.Row(controles_fila, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER),
     )
@@ -246,15 +255,18 @@ def boton_secundario_sidebar_sync(
     tooltip: str,
     on_click: Callable[[Any], Any],
     interfaz: Any,
-    height: int = 38,
+    tamano: TamanoBoton = "md",
 ) -> ft.Button:
-    """Botón nativo `e-outline` con tinte semántico suave y foco visible."""
+    """Botón nativo `e-outline` con tinte semántico suave y talla estándar."""
     es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
+    es_movil = bool(getattr(interfaz, "es_pantalla_movil", False))
+    spec = tamano_boton(tamano)
+    alto = altura_boton(tamano, es_movil=es_movil)
     accion_final = envolver_accion_con_ayuda(interfaz, texto, on_click) if interfaz is not None else on_click
     bg_sec = ft.Colors.with_opacity(0.10 if es_oscuro else 0.07, color_acento)
     return ft.Button(
         expand=True,
-        height=height,
+        height=alto,
         icon=icono,
         icon_color=color_acento,
         bgcolor=bg_sec,
@@ -266,18 +278,18 @@ def boton_secundario_sidebar_sync(
             bgcolor=bg_sec,
             color=interfaz.texto,
             icon_color=color_acento,
-            icon_size=15,
+            icon_size=spec.icon_size,
             side=ft.BorderSide(1, ft.Colors.with_opacity(0.38 if es_oscuro else 0.30, color_acento)),
-            shape=ft.RoundedRectangleBorder(radius=8),
-            padding=ft.Padding.symmetric(horizontal=8, vertical=0),
+            shape=ft.RoundedRectangleBorder(radius=spec.radius),
+            padding=ft.Padding.symmetric(horizontal=spec.padding_h, vertical=0),
             overlay_color=ft.Colors.with_opacity(0.16, color_acento),
-            text_style=estilo_texto_menu("bold", size=11),
+            text_style=estilo_texto_menu("bold", size=spec.font_size),
         ),
         content=ft.Row(
             [
                 ft.Text(
                     texto,
-                    size=11,
+                    size=spec.font_size,
                     weight=ft.FontWeight.BOLD,
                     color=interfaz.texto,
                     font_family=FUENTE_MENU_BOLD,
@@ -304,19 +316,17 @@ def pildora_horizontal_sync(
     on_click: Callable[[Any], Any],
     interfaz: Any = None,
     border_color: Any | None = None,
-    height: int = 34,
-    icon_size: int = 15,
-    padding_h: int = 10,
-    spacing: int = 5,
+    tamano: TamanoBoton = "sm",
 ) -> ft.Button:
-    """Botón compacto nativo estilo Syncfusion para la barra horizontal superior."""
+    """Botón compacto nativo talla `sm` (34 px, radio 8 px) para la barra horizontal superior."""
+    spec = tamano_boton(tamano)
     accion_final = envolver_accion_con_ayuda(interfaz, texto, on_click) if interfaz is not None else on_click
     return ft.Button(
         icon=icono,
         icon_color=color_icono,
         bgcolor=bgcolor,
         color=color_texto,
-        height=height,
+        height=spec.height,
         elevation=0,
         tooltip=tooltip,
         on_click=accion_final,
@@ -324,18 +334,18 @@ def pildora_horizontal_sync(
             bgcolor=bgcolor,
             color=color_texto,
             icon_color=color_icono,
-            icon_size=icon_size,
+            icon_size=spec.icon_size,
             side=ft.BorderSide(1, border_color) if border_color else None,
-            shape=ft.RoundedRectangleBorder(radius=7),
-            padding=ft.Padding.symmetric(horizontal=padding_h, vertical=0),
+            shape=ft.RoundedRectangleBorder(radius=spec.radius),
+            padding=ft.Padding.symmetric(horizontal=spec.padding_h, vertical=0),
             overlay_color=ft.Colors.with_opacity(0.16, color_icono),
-            text_style=estilo_texto_menu("bold", size=11.5),
+            text_style=estilo_texto_menu("bold", size=spec.font_size),
         ),
         content=ft.Row(
             [
                 ft.Text(
                     texto,
-                    size=11.5,
+                    size=spec.font_size,
                     weight=ft.FontWeight.BOLD,
                     color=color_texto,
                     font_family=FUENTE_MENU_BOLD,
@@ -343,7 +353,6 @@ def pildora_horizontal_sync(
                     no_wrap=True,
                 ),
             ],
-            spacing=spacing,
             tight=True,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
@@ -354,10 +363,11 @@ def grupo_horizontal_sync(
     interfaz: Any,
     segmentos: list[dict[str, Any]],
     *,
-    height: int = 34,
+    tamano: TamanoBoton = "sm",
 ) -> ft.Container:
-    """`ButtonGroup` compacto para la barra horizontal con botones nativos enfocables."""
+    """`ButtonGroup` talla `sm` (34 px, radio 8 px) para la barra horizontal superior."""
     es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
+    spec = tamano_boton(tamano)
     color_borde = getattr(interfaz, "borde", ft.Colors.GREY_700)
     color_texto = getattr(interfaz, "texto", ft.Colors.WHITE)
 
@@ -373,7 +383,7 @@ def grupo_horizontal_sync(
         bg_seg = ft.Colors.with_opacity(0.10 if es_oscuro else 0.07, color_ico)
         controles_fila.append(
             ft.Button(
-                height=height,
+                height=spec.height,
                 icon=icono,
                 icon_color=color_ico,
                 bgcolor=bg_seg,
@@ -385,17 +395,17 @@ def grupo_horizontal_sync(
                     bgcolor=bg_seg,
                     color=color_texto,
                     icon_color=color_ico,
-                    icon_size=14,
+                    icon_size=spec.icon_size,
                     shape=ft.RoundedRectangleBorder(radius=0),
-                    padding=ft.Padding.symmetric(horizontal=9, vertical=0),
+                    padding=ft.Padding.symmetric(horizontal=spec.padding_h, vertical=0),
                     overlay_color=ft.Colors.with_opacity(0.16, color_ico),
-                    text_style=estilo_texto_menu("bold", size=11),
+                    text_style=estilo_texto_menu("bold", size=spec.font_size),
                 ),
                 content=ft.Row(
                     [
                         ft.Text(
                             texto,
-                            size=11,
+                            size=spec.font_size,
                             weight=ft.FontWeight.BOLD,
                             color=color_texto,
                             font_family=FUENTE_MENU_BOLD,
@@ -403,7 +413,6 @@ def grupo_horizontal_sync(
                             no_wrap=True,
                         ),
                     ],
-                    spacing=4,
                     tight=True,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
@@ -413,28 +422,35 @@ def grupo_horizontal_sync(
             controles_fila.append(
                 ft.Container(
                     width=1,
-                    height=height,
+                    height=spec.height,
                     bgcolor=ft.Colors.with_opacity(0.45 if es_oscuro else 0.7, color_borde),
                 )
             )
 
     return ft.Container(
         border=ft.Border.all(1, ft.Colors.with_opacity(0.5 if es_oscuro else 0.8, color_borde)),
-        border_radius=7,
+        border_radius=spec.radius,
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         content=ft.Row(controles_fila, spacing=0, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
     )
 
 
-def boton_outline_salir_sync(interfaz: Any, *, ancho: int | None = 218, height: int | None = None) -> ft.OutlinedButton:
-    """Botón `e-outline e-danger` de cierre de sesión para el menú lateral y horizontal."""
+def boton_outline_salir_sync(
+    interfaz: Any,
+    *,
+    ancho: int | None = 218,
+    tamano: TamanoBoton = "md",
+) -> ft.OutlinedButton:
+    """Botón `e-outline e-danger` de cierre de sesión sujeto a la escala `sm`/`md`."""
     def _al_salir(evento: Any) -> None:
         cerrar_drawer = getattr(interfaz, "cerrar_drawer_si_movil", None)
         if callable(cerrar_drawer):
             cerrar_drawer()
         interfaz.cerrar_sesion(evento)
 
-    alto = height if height is not None else (44 if getattr(interfaz, "es_pantalla_movil", False) else 38)
+    es_movil = bool(getattr(interfaz, "es_pantalla_movil", False))
+    spec = tamano_boton(tamano)
+    alto = altura_boton(tamano, es_movil=es_movil) if tamano != "sm" else spec.height
     return ft.OutlinedButton(
         content="Salir",
         icon=ft.Icons.LOGOUT,
@@ -444,10 +460,12 @@ def boton_outline_salir_sync(interfaz: Any, *, ancho: int | None = 218, height: 
         style=ft.ButtonStyle(
             color=ROJO,
             icon_color=ROJO,
+            icon_size=spec.icon_size,
             side=ft.BorderSide(1, ft.Colors.with_opacity(0.5, ROJO)),
-            shape=ft.RoundedRectangleBorder(radius=8),
+            shape=ft.RoundedRectangleBorder(radius=spec.radius),
+            padding=ft.Padding.symmetric(horizontal=spec.padding_h, vertical=0),
             overlay_color=ft.Colors.with_opacity(0.10, ROJO),
-            text_style=estilo_texto_menu("semibold", size=12.5),
+            text_style=estilo_texto_menu("semibold", size=spec.font_size),
         ),
         on_click=_al_salir,
     )

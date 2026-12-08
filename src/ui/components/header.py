@@ -6,6 +6,7 @@ from typing import Any
 import flet as ft
 
 from ...paths import is_qa_environment
+from ..design import altura_boton, tamano_boton
 from ..help import crear_boton_modo_ayuda_header
 from ..theme import FUENTE_MENU, FUENTE_MENU_BOLD, ROJO, estilo_texto_menu
 
@@ -406,18 +407,21 @@ def _construir_encabezado_desktop(
         on_click=interfaz.mostrar_command_palette,
     )
 
+    spec_md = tamano_boton("md")
     btn_actualizar = ft.OutlinedButton(
         content="Actualizar",
         icon=ft.Icons.REFRESH,
         tooltip="Sincronizar y actualizar datos en pantalla",
-        height=38,
+        height=altura_boton("md", es_movil=False),
         style=ft.ButtonStyle(
             color=interfaz.texto,
             icon_color=interfaz.texto,
+            icon_size=spec_md.icon_size,
             side=ft.BorderSide(1, interfaz.borde),
-            shape=ft.RoundedRectangleBorder(radius=8),
+            shape=ft.RoundedRectangleBorder(radius=spec_md.radius),
+            padding=ft.Padding.symmetric(horizontal=spec_md.padding_h, vertical=0),
             overlay_color=ft.Colors.with_opacity(0.08, interfaz.texto),
-            text_style=estilo_texto_menu("semibold", size=12),
+            text_style=estilo_texto_menu("semibold", size=spec_md.font_size),
         ),
         on_click=interfaz.actualizar_estado,
     )

@@ -64,7 +64,6 @@ from .ui.dialogs import (
     mostrar_command_palette,
 )
 from .ui.protocols import AppDependencies
-from .ui.theme import ROJO
 
 logger = configurar_logging()
 
@@ -524,12 +523,13 @@ class InterfazFlet:
         accion: Callable,
         ancho: int = 218,
     ) -> ft.Button:
-        control = ft.Button(
-            content=texto,
-            icon=icono,
-            bgcolor=ROJO,
-            color=ft.Colors.WHITE,
-            on_click=accion,
+        from .ui.design import boton_primario
+
+        control = boton_primario(
+            texto,
+            accion,
+            icono=icono,
+            es_movil=bool(getattr(self, "es_pantalla_movil", False)),
             width=ancho,
         )
         self.controles_tarea.append(control)
