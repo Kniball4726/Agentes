@@ -95,16 +95,16 @@ def _gradiente_fondo_espejo(modo_oscuro: bool) -> ft.LinearGradient:
 
 
 def _gradiente_tarjeta_espejo(modo_oscuro: bool) -> ft.LinearGradient:
-    """Gradiente diagonal con franja de reflejo y opacidad calibrada para contraste WCAG AA sobre 3D."""
+    """Gradiente translúcido estilo cristal claro para dejar ver el fondo 3D con contraste WCAG AA."""
     if modo_oscuro:
         return ft.LinearGradient(
             begin=ft.Alignment.TOP_LEFT,
             end=ft.Alignment.BOTTOM_RIGHT,
             colors=[
-                ft.Colors.with_opacity(0.88, "#1E293B"),
-                ft.Colors.with_opacity(0.84, "#162032"),
-                ft.Colors.with_opacity(0.92, "#283548"),
-                ft.Colors.with_opacity(0.86, "#0F172A"),
+                ft.Colors.with_opacity(0.62, "#243247"),
+                ft.Colors.with_opacity(0.56, "#1B2638"),
+                ft.Colors.with_opacity(0.68, "#2F3F57"),
+                ft.Colors.with_opacity(0.58, "#162032"),
             ],
             stops=[0.0, 0.38, 0.54, 1.0],
         )
@@ -112,27 +112,27 @@ def _gradiente_tarjeta_espejo(modo_oscuro: bool) -> ft.LinearGradient:
         begin=ft.Alignment.TOP_LEFT,
         end=ft.Alignment.BOTTOM_RIGHT,
         colors=[
-            ft.Colors.with_opacity(0.93, ft.Colors.WHITE),
-            ft.Colors.with_opacity(0.88, "#F8FAFC"),
-            ft.Colors.with_opacity(0.96, ft.Colors.WHITE),
-            ft.Colors.with_opacity(0.90, "#F1F5F9"),
+            ft.Colors.with_opacity(0.80, ft.Colors.WHITE),
+            ft.Colors.with_opacity(0.72, "#F8FAFC"),
+            ft.Colors.with_opacity(0.84, ft.Colors.WHITE),
+            ft.Colors.with_opacity(0.74, "#F1F5F9"),
         ],
         stops=[0.0, 0.4, 0.56, 1.0],
     )
 
 
 def _estilizar_campo_espejo(campo: ft.TextField, modo_oscuro: bool) -> None:
-    """Aplica acabado translúcido y borde brillante a un campo de texto."""
+    """Aplica acabado translúcido legible y borde definido sobre cristal claro."""
     campo.bgcolor = (
-        ft.Colors.with_opacity(0.07, ft.Colors.WHITE)
+        ft.Colors.with_opacity(0.11, ft.Colors.WHITE)
         if modo_oscuro
-        else ft.Colors.with_opacity(0.65, ft.Colors.WHITE)
+        else ft.Colors.with_opacity(0.78, ft.Colors.WHITE)
     )
-    campo.border_radius = 12
+    campo.border_radius = 10
     campo.border_color = (
-        ft.Colors.with_opacity(0.24, ft.Colors.WHITE)
+        ft.Colors.with_opacity(0.28, ft.Colors.WHITE)
         if modo_oscuro
-        else ft.Colors.with_opacity(0.22, ft.Colors.BLUE_GREY_400)
+        else ft.Colors.with_opacity(0.24, ft.Colors.BLUE_GREY_400)
     )
     campo.focused_border_color = ROJO
 
@@ -162,9 +162,9 @@ def renderizar_en_fondo_espejo(interfaz: Any, content: ft.Control, es_movil: boo
             begin=ft.Alignment.TOP_CENTER,
             end=ft.Alignment.BOTTOM_CENTER,
             colors=(
-                [ft.Colors.with_opacity(0.24, "#080B11"), ft.Colors.with_opacity(0.38, "#080B11")]
+                [ft.Colors.with_opacity(0.06, "#080B11"), ft.Colors.with_opacity(0.14, "#080B11")]
                 if modo_oscuro
-                else [ft.Colors.with_opacity(0.14, "#FFFFFF"), ft.Colors.with_opacity(0.24, "#E2E8F0")]
+                else [ft.Colors.with_opacity(0.04, "#FFFFFF"), ft.Colors.with_opacity(0.10, "#E2E8F0")]
             ),
         )
     else:

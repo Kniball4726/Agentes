@@ -190,9 +190,9 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
             width=ancho_tarjeta,
             padding=padding_tarjeta,
             gradient=_gradiente_tarjeta_espejo(modo_oscuro),
-            blur=ft.Blur(20, 20),
+            blur=ft.Blur(12, 12),
             border=_borde_espejo(modo_oscuro),
-            border_radius=18,
+            border_radius=16,
             shadow=_sombra_espejo(modo_oscuro),
             content=ft.Column(
                 [
@@ -217,12 +217,12 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         )
     else:
-        ancho_tarjeta = interfaz.ancho_adaptable(880, margen=48)
-        ancho_panel_izq = 320 if ancho_tarjeta < 820 else 380
-        padding_derecho = 28 if ancho_tarjeta < 820 else 40
-        ancho_form = max(340, ancho_tarjeta - ancho_panel_izq)
+        ancho_tarjeta = interfaz.ancho_adaptable(780, margen=48)
+        ancho_panel_izq = 270 if ancho_tarjeta < 760 else 300
+        padding_derecho = 24 if ancho_tarjeta < 760 else 30
+        ancho_form = max(320, ancho_tarjeta - ancho_panel_izq)
         ancho_boton = ancho_form - (padding_derecho * 2)
-        alto_tarjeta = 468
+        alto_tarjeta = 416
         usuario.width = ancho_boton
         clave.width = ancho_boton
 
@@ -244,7 +244,7 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
                 [
                     ft.Row(
                         [
-                            ft.Text("Iniciar sesión", size=28, weight=ft.FontWeight.BOLD, color=interfaz.texto, expand=True),
+                            ft.Text("Iniciar sesión", size=24, weight=ft.FontWeight.BOLD, color=interfaz.texto, expand=True),
                             utilidades_login,
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -252,7 +252,7 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
                     ),
                     ft.Text(
                         "Ingresa tu usuario y contraseña para acceder al panel de control.",
-                        size=14,
+                        size=13,
                         color=interfaz.secundario,
                     ),
                     ft.Container(height=2),
@@ -267,23 +267,23 @@ def mostrar_inicio_sesion(interfaz: Any, error: str = "") -> None:
                 alignment=ft.MainAxisAlignment.CENTER,
                 horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 scroll=ft.ScrollMode.AUTO,
-                spacing=14,
+                spacing=12,
             ),
         )
         tarjeta_contenido = ft.Container(
             width=ancho_tarjeta,
             gradient=_gradiente_tarjeta_espejo(modo_oscuro),
-            blur=ft.Blur(22, 22),
+            blur=ft.Blur(14, 14),
             border=_borde_espejo(modo_oscuro),
-            border_radius=20,
+            border_radius=16,
             shadow=_sombra_espejo(modo_oscuro),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=ft.Row([panel_izquierdo, panel_derecho], spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER),
         )
         reflejo_espejo = ft.Container(
             width=ancho_tarjeta - 16,
-            height=28,
-            border_radius=ft.BorderRadius.only(top_left=20, top_right=20),
+            height=20,
+            border_radius=ft.BorderRadius.only(top_left=16, top_right=16),
             gradient=ft.LinearGradient(
                 begin=ft.Alignment.TOP_CENTER,
                 end=ft.Alignment.BOTTOM_CENTER,

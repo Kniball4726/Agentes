@@ -89,10 +89,10 @@ def _construir_panel_izquierdo_login(
             begin=ft.Alignment.TOP_LEFT,
             end=ft.Alignment.BOTTOM_RIGHT,
             colors=[
-                ft.Colors.with_opacity(0.28, ROJO),
-                ft.Colors.with_opacity(0.12, ROJO),
-                ft.Colors.with_opacity(0.08, ft.Colors.WHITE),
                 ft.Colors.with_opacity(0.18, ROJO),
+                ft.Colors.with_opacity(0.08, ROJO),
+                ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
+                ft.Colors.with_opacity(0.12, ROJO),
             ],
             stops=[0.0, 0.45, 0.62, 1.0],
         )
@@ -101,9 +101,9 @@ def _construir_panel_izquierdo_login(
             begin=ft.Alignment.TOP_LEFT,
             end=ft.Alignment.BOTTOM_RIGHT,
             colors=[
-                ft.Colors.with_opacity(0.85, ft.Colors.RED_50),
-                ft.Colors.with_opacity(0.92, ft.Colors.WHITE),
-                ft.Colors.with_opacity(0.75, ft.Colors.RED_100),
+                ft.Colors.with_opacity(0.68, ft.Colors.RED_50),
+                ft.Colors.with_opacity(0.78, ft.Colors.WHITE),
+                ft.Colors.with_opacity(0.58, ft.Colors.RED_100),
             ],
             stops=[0.0, 0.5, 1.0],
         )
@@ -130,7 +130,7 @@ def _construir_panel_izquierdo_login(
     return ft.Container(
         width=ancho_panel_izq,
         height=alto_tarjeta,
-        padding=36,
+        padding=28,
         alignment=ft.Alignment.CENTER_LEFT,
         gradient=gradiente_izq,
         border=ft.Border(right=ft.BorderSide(1, ft.Colors.with_opacity(0.22 if modo_oscuro else 0.45, ft.Colors.WHITE))),
@@ -140,33 +140,33 @@ def _construir_panel_izquierdo_login(
                     [
                         ft.Row(
                             [
-                                _logo_badge(logo_bytes, 54, 44, 14, with_shadow=True),
+                                _logo_badge(logo_bytes, 48, 38, 12, with_shadow=True),
                                 ft.Column(
                                     [
-                                        ft.Text("StockAgent", size=24, weight=ft.FontWeight.BOLD, color=interfaz.texto),
-                                        ft.Text("Depósito Pasteur", size=13, color=interfaz.secundario),
+                                        ft.Text("StockAgent", size=21, weight=ft.FontWeight.BOLD, color=interfaz.texto),
+                                        ft.Text("Depósito Pasteur", size=12, color=interfaz.secundario),
                                     ],
                                     spacing=2,
                                     tight=True,
                                 ),
                             ],
-                            spacing=14,
+                            spacing=12,
                             vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         ),
                         ft.Divider(
-                            height=24,
+                            height=18,
                             color=ft.Colors.with_opacity(0.20, ft.Colors.WHITE) if modo_oscuro else interfaz.borde,
                         ),
-                        ft.Text("Sistema de Gestión de Inventario, Pedidos y Despacho", size=16, weight=ft.FontWeight.BOLD, color=interfaz.texto),
+                        ft.Text("Sistema de Gestión de Inventario, Pedidos y Despacho", size=14.5, weight=ft.FontWeight.BOLD, color=interfaz.texto),
                         ft.Text(
                             "Plataforma centralizada para control de stock en tiempo real, preparación de remitos, canjes y sincronización logística.",
-                            size=13,
+                            size=12,
                             color=interfaz.secundario,
                         ),
-                        ft.Container(height=4),
+                        ft.Container(height=2),
                         features_col,
                     ],
-                    spacing=12,
+                    spacing=10,
                     tight=True,
                 ),
                 ft.Container(

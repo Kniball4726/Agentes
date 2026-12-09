@@ -442,3 +442,50 @@ def test_renderizar_en_fondo_espejo_transparente_en_web_y_opaco_en_desktop() -> 
     itf_desk = SimpleNamespace(page=page_desk, fondo="#0f172a")
     renderizar_en_fondo_espejo(itf_desk, ft.Text("Login"), es_movil=False, modo_oscuro=False)
     assert page_desk.controls[0].bgcolor == "#0f172a"
+
+
+def test_login_glass_claro_compacto_y_visible_sobre_3d() -> None:
+    """Verifica tarjeta de login compacta (780 px, radio 16, blur <= 14) y fondo 3D despejado."""
+    from src.ui.dialogs.auth_login import mostrar_inicio_sesion
+    from src.ui.dialogs.auth_styles import _gradiente_tarjeta_espejo
+
+    grad_dark = _gradiente_tarjeta_espejo(True)
+    grad_light = _gradiente_tarjeta_espejo(False)
+    assert len(grad_dark.colors) == 4
+    assert len(grad_light.colors) == 4
+
+    page_web = SimpleNamespace(
+        web=True,
+        width=1280,
+        height=800,
+        bgcolor="#000000",
+        controls=[],
+        overlay=[],
+        floating_action_button=None,
+        navigation_bar=None,
+        drawer=None,
+        add=lambda c: page_web.controls.append(c),
+        update=lambda: None,
+        run_task=MagicMock(),
+        _services=[],
+    )
+    itf = SimpleNamespace(
+        page=page_web,
+        es_pantalla_movil=False,
+        modo_oscuro=True,
+        fondo="#0f172a",
+        texto="#ffffff",
+        secundario="#94a3b8",
+        borde="#334155",
+        chat_visible=True,
+        ancho_adaptable=lambda d, margen=24: min(d, int(page_web.width - margen)),
+        alternar_tema=lambda _e: None,
+    )
+    mostrar_inicio_sesion(itf)
+    cont_raiz = page_web.controls[0]
+    assert cont_raiz.bgcolor == ft.Colors.TRANSPARENT
+    # En desktop: Column([tarjeta_contenido, reflejo_espejo])
+    tarjeta = cont_raiz.content.controls[0]
+    assert tarjeta.width == 780
+    assert tarjeta.border_radius == 16
+    assert tarjeta.blur.sigma_x <= 14 and tarjeta.blur.sigma_y <= 14
