@@ -27,6 +27,7 @@
 ## 2. Entorno Local y Comandos Prácticos (Windows)
 
 - **Intérprete del workspace:** Usar siempre `.\.venv\Scripts\python.exe` (no depender del `python` global).
+- **CD del APK y versión mínima de AGP:** Flutter stable sube el AGP mínimo sin aviso (3.50.2 exige `>= 9.1.1`) y rompe el CD aunque no cambie código móvil. El error real se ve en las anotaciones del job que publica `scripts/ci/build_android_apk.sh`; actualizar AGP en `stockagent_mobile/android/settings.gradle`.
 - **Pytest sin bloqueo de caché en Windows:** Preferir `.\.venv\Scripts\python.exe -m pytest tests/ -q -p no:cacheprovider`.
 - **Aislamiento de pruebas y `.env_active`:** Nunca tocar `data/` ni `Descuentos/` desde tests ni scripts de prueba; usar `tmp_path` y fijar `STOCKAGENT_ENV` explícitamente porque `.env_active` local puede estar en `qa`.
 - **Gitignore:** `.gitignore` ignora `*.spec` (PyInstaller), lo cual **no** afecta a `spec.md` ni a `specs/`.

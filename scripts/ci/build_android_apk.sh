@@ -47,10 +47,8 @@ if ! flutter pub get 2>&1 | tee "$LOG_DIR/pub_get.log"; then
   exit 1
 fi
 
-BUILD_FLAGS=(--release)
-if flutter build apk -h 2>/dev/null | grep -q -- "--android-skip-build-dependency-validation"; then
-  BUILD_FLAGS+=(--android-skip-build-dependency-validation)
-fi
+# El flag es oculto en `flutter build apk -h`, por eso se pasa siempre.
+BUILD_FLAGS=(--release --android-skip-build-dependency-validation)
 
 for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
   log_file="$LOG_DIR/build_attempt_${attempt}.log"
