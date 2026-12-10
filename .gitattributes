@@ -1,5 +1,7 @@
 # Garantizar fin de linea CRLF para scripts batch de Windows en CI/CD
 *.bat text eol=crlf
 *.cmd text eol=crlf
+# Scripts bash ejecutados en runners Linux de CI/CD
+*.sh text eol=lf
 
 
