@@ -92,6 +92,46 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      - name: Set up Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure Gradle Maven Central mirror
+        run: |
+          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME_DIR/init.d"
+          cat <<'EOF' > "$GRADLE_HOME_DIR/init.d/maven-mirror.init.gradle"
+          def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven {
+                  name = "GoogleMavenCentralMirror"
+                  url = uri(mirrorUrl)
+              }
+          }
+          gradle.settingsEvaluated { settings ->
+              def mode = settings.dependencyResolutionManagement.repositoriesMode.get().name()
+              if (mode != "PREFER_PROJECT") {
+                  settings.dependencyResolutionManagement.repositories.maven {
+                      name = "GoogleMavenCentralMirror"
+                      url = uri(mirrorUrl)
+                  }
+              }
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.maven {
+                  name = "GoogleMavenCentralMirror"
+                  url = uri(mirrorUrl)
+              }
+              try {
+                  project.repositories.maven {
+                      name = "GoogleMavenCentralMirror"
+                      url = uri(mirrorUrl)
+                  }
+              } catch (IllegalStateException ignored) {
+                  // Respeta FAIL_ON_PROJECT_REPOS si un subproyecto incluido lo exige.
+              }
+          }
+          EOF
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -122,7 +162,19 @@ jobs:
         working-directory: stockagent_mobile
         run: |
           flutter pub get
-          flutter build apk --release --android-skip-build-dependency-validation
+          for attempt in 1 2 3; do
+            echo "Intentando compilar APK (intento ${attempt}/3)..."
+            if flutter build apk --release --android-skip-build-dependency-validation; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Falló la compilación del APK tras 3 intentos."
+              exit 1
+            fi
+            wait_secs=$((attempt * 15))
+            echo "Error transitorio en Gradle/red; reintentando en ${wait_secs}s..."
+            sleep "$wait_secs"
+          done
           cp build/app/outputs/flutter-apk/app-release.apk ../StockAgent-Android.apk
 
       - name: Clean up Android Keystore files
