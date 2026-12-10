@@ -117,3 +117,68 @@ def test_etiquetas_agregado_concatena_nombre_cliente(tmp_path: Path):
     texto_ya_agr_unido = " ".join(texto_ya_agr.split())
     assert "Ferretería San Martín" in texto_ya_agr_unido
     assert texto_ya_agr_unido.count("Agregado") == 1
+
+
+def test_etiqueta_a4_hibrida_emision_retiro_y_ficha_operativa(tmp_path: Path):
+    """Verifica el modelo híbrido Variante B con fecha de creación del pedido, retiro, logística, armador y guía."""
+    p_con_guia = Pedido(
+        id=70,
+        nota_pedido="42145",
+        numero_pedido="2",
+        cliente="Ruben Blale",
+        bultos=1,
+        logistica="Expreso",
+        armador="Lucas",
+        tipo_archivo="pdf",
+        nombre_archivo="doc.pdf",
+        agregado=True,
+        articulos_descontados=8,
+        resumen_items="8 un.",
+        created_at="2026-11-18 09:35:00",
+        estado="descontado",
+        fecha_retiro="20/11/2026",
+        numero_guia="0012-99881",
+    )
+    pdf_guia = generar_etiquetas_bultos_pdf(p_con_guia, tmp_path)
+    reader_guia = pypdf.PdfReader(str(pdf_guia))
+    assert len(reader_guia.pages) == 1
+    txt = " ".join(reader_guia.pages[0].extract_text().split())
+
+    assert "RÓTULO DE DESPACHO" in txt
+    assert "Emisión: 18/11/2026 09:35" in txt
+    assert "Ruben Blale" in txt
+    assert "Agregado Pedido Nro 2" in txt
+    assert "Remito 42145" in txt
+    assert "Caja 1/1" in txt
+    assert "Logística: Expreso" in txt
+    assert "Retiro: 20/11/2026" in txt
+    assert "Armador: Lucas" in txt
+    assert "N° Guía: 0012-99881" in txt
+    assert "CONTROL QR" in txt
+
+    p_sin_guia = Pedido(
+        id=71,
+        nota_pedido="42146",
+        numero_pedido="3",
+        cliente="Comercial Sin Guia",
+        bultos=1,
+        logistica="Domicilio",
+        armador="Marta",
+        tipo_archivo="pdf",
+        nombre_archivo="doc.pdf",
+        agregado=False,
+        articulos_descontados=3,
+        resumen_items="3 un.",
+        created_at="2026-11-19 14:05:00",
+        estado="descontado",
+        fecha_retiro="",
+        numero_guia="",
+    )
+    pdf_sin_guia = generar_etiquetas_bultos_pdf(p_sin_guia, tmp_path)
+    txt_sin = " ".join(pypdf.PdfReader(str(pdf_sin_guia)).pages[0].extract_text().split())
+
+    assert "Emisión: 19/11/2026 14:05" in txt_sin
+    assert "Retiro: Inmediato" in txt_sin
+    assert "Logística: Domicilio" in txt_sin
+    assert "Armador: Marta" in txt_sin
+    assert "N° Guía:" not in txt_sin
