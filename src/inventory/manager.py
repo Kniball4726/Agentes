@@ -6,7 +6,7 @@ import logging
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import openpyxl
 
@@ -186,13 +186,16 @@ class StockManager:
             return self.product_store.obtener_mapa_runway_inventario(dias_ventana=dias_ventana)
         return {}
 
-    def generar_pedido_sugerido_fabrica(
+    def obtener_items_pedido_fabrica(
         self,
-        ruta_salida: Path | str | None = None,
         solo_criticos: bool = True,
         backorders_por_sku: dict[str, int] | None = None,
-    ) -> Path:
-        """Genera un archivo Excel con el pedido sugerido a fábrica integrando demanda en backorder."""
+    ) -> list[dict[str, Any]]:
+        """Devuelve el análisis de reposición enriquecido con backorders, como filas dict.
+
+        Es la misma fuente que consume la planilla Excel, de modo que la vista previa
+        del pedido y el archivo generado no puedan diferir.
+        """
         analisis = self.obtener_analisis_reposicion(solo_criticos=solo_criticos)
         demanda_bo = backorders_por_sku
         if demanda_bo is None:
@@ -205,19 +208,34 @@ class StockManager:
                 except Exception as exc_bo:
                     logger.warning("No se pudo leer demanda de backorders para reposición: %s", exc_bo)
                     demanda_bo = {}
-        if demanda_bo:
-            catalogo_completo = (
-                self.obtener_analisis_reposicion(solo_criticos=False) if solo_criticos else None
-            )
-            analisis = enriquecer_analisis_con_backorders(
-                analisis,
-                demanda_bo,
-                catalogo_completo=catalogo_completo,
-            )
+        catalogo_completo = (
+            self.obtener_analisis_reposicion(solo_criticos=False)
+            if solo_criticos and demanda_bo
+            else None
+        )
+        return enriquecer_analisis_con_backorders(
+            analisis,
+            demanda_bo or {},
+            catalogo_completo=catalogo_completo,
+        )
+
+    def generar_pedido_sugerido_fabrica(
+        self,
+        ruta_salida: Path | str | None = None,
+        solo_criticos: bool = True,
+        backorders_por_sku: dict[str, int] | None = None,
+        cantidades_confirmadas: dict[str, int] | None = None,
+    ) -> Path:
+        """Genera un archivo Excel con el pedido sugerido a fábrica integrando demanda en backorder."""
+        items = self.obtener_items_pedido_fabrica(
+            solo_criticos=solo_criticos,
+            backorders_por_sku=backorders_por_sku,
+        )
         return generar_pedido_sugerido_fabrica_excel(
-            analisis=analisis,
+            analisis=items,
             ruta_excel_base=self.ruta_excel_base,
             ruta_salida=ruta_salida,
+            cantidad_pedir_override=cantidades_confirmadas,
         )
 
     def comparar_stock_fisico(self, conteo_fisico: Dict[str, int]) -> List[Dict]:

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from pathlib import Path
-from typing import Any, List
+from typing import Any, List, Mapping
 
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -70,13 +70,52 @@ def enriquecer_analisis_con_backorders(
     return filas
 
 
+def ruta_pedido_fabrica_por_defecto(ruta_excel_base: Path) -> Path:
+    """Devuelve una ruta libre para la planilla, sin pisar generaciones previas.
+
+    Mantiene la convención histórica ``Fabrica/Pedidos_Sugeridos/Pedido_Fabrica_<timestamp>.xlsx``
+    y agrega sufijo ``_2``, ``_3``, ... si el timestamp ya está ocupado.
+    """
+    carpeta = Path(ruta_excel_base).parent / "Fabrica" / "Pedidos_Sugeridos"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    candidato = carpeta / f"Pedido_Fabrica_{timestamp}.xlsx"
+    sufijo = 2
+    while candidato.exists():
+        candidato = carpeta / f"Pedido_Fabrica_{timestamp}_{sufijo}.xlsx"
+        sufijo += 1
+    return candidato
+
+
 def generar_pedido_sugerido_fabrica_excel(
     analisis: List,
     ruta_excel_base: Path,
     ruta_salida: Path | str | None = None,
+    cantidad_pedir_override: Mapping[str, int] | None = None,
 ) -> Path:
-    """Genera un archivo Excel formateado con el pedido sugerido a fábrica (incluye columna EN BACKORDER)."""
-    items_a_pedir = [p for p in analisis if int(p["cantidad_sugerida_pedir"]) > 0]
+    """Genera un archivo Excel formateado con el pedido sugerido a fábrica (incluye columna EN BACKORDER).
+
+    ``cantidad_pedir_override`` permite generar la planilla con las cantidades
+    confirmadas por el administrador en lugar de las sugeridas. Sin ese parámetro
+    el resultado es idéntico al comportamiento histórico.
+    """
+    override = {
+        str(codigo).strip(): int(cantidad)
+        for codigo, cantidad in (cantidad_pedir_override or {}).items()
+    }
+
+    def _cantidad_efectiva(item: Mapping[str, Any]) -> int:
+        codigo = str(item["code"]).strip()
+        if codigo in override:
+            return override[codigo]
+        return int(item["cantidad_sugerida_pedir"])
+
+    # Solo se planifican líneas con sugerencia positiva; con cantidades
+    # confirmadas, las líneas dejadas en cero quedan excluidas de la planilla.
+    items_a_pedir = [
+        p for p in analisis
+        if int(p["cantidad_sugerida_pedir"]) > 0 and _cantidad_efectiva(p) > 0
+    ]
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -148,7 +187,7 @@ def generar_pedido_sugerido_fabrica_excel(
         stk = int(item["stock"])
         s_min = int(item["stock_minimo"])
         s_max = int(item["stock_maximo"])
-        pedir = int(item["cantidad_sugerida_pedir"])
+        pedir = _cantidad_efectiva(item)
         estado = str(item["estado_inventario"])
         bo_cant = int(item["unidades_backorder"]) if "unidades_backorder" in item.keys() else 0
         total_unidades += pedir
@@ -209,10 +248,8 @@ def generar_pedido_sugerido_fabrica_excel(
         ws.column_dimensions[letra].width = ancho
 
     if ruta_salida is None:
-        carpeta = Path(ruta_excel_base).parent / "Fabrica" / "Pedidos_Sugeridos"
-        carpeta.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        ruta_final = carpeta / f"Pedido_Fabrica_{timestamp}.xlsx"
+        ruta_final = ruta_pedido_fabrica_por_defecto(ruta_excel_base)
+        ruta_final.parent.mkdir(parents=True, exist_ok=True)
     else:
         ruta_final = Path(ruta_salida)
         ruta_final.parent.mkdir(parents=True, exist_ok=True)

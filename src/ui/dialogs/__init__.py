@@ -67,6 +67,7 @@ from .dlg_mercadolibre_descuento import (
     MercadoLibreScannerComponent,
     MercadoLibreDocxComponent,
 )
+from .pedido_fabrica_revision import mostrar_revision_pedido_fabrica
 from .dlg_inventario_vivo import mostrar_dialogo_inventario_vivo
 from .dlg_command_palette import mostrar_command_palette
 from .dlg_quiebre import actualizar_alerta_quiebre, mostrar_detalle_quiebre
@@ -162,6 +163,7 @@ __all__ = [
     "mostrar_detalle_quiebre",
     # Operaciones de Stock & Fábrica
     "generar_pedido_fabrica",
+    "mostrar_revision_pedido_fabrica",
     "mostrar_ingreso_fabrica",
     "mostrar_planificar_ingreso_fabrica",
     "mostrar_control_ingreso_fabrica",

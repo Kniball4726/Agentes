@@ -358,7 +358,7 @@ Diseñado específicamente para el personal de preparación y movimiento físico
   * `[➖ Salida]`: Salida rápida por mermas, muestras o consumo con justificación obligatoria.
 * **Módulos Operativos de Mercadería:**
   * **Ingreso de Fábrica:** Recepción formal con número de remito de entrega proveniente de la planta manufacturera.
-  * **Generar Pedido a Fábrica:** Solicitud formal de reposición de artículos hacia producción.
+  * **Generar Pedido a Fábrica:** Solicitud formal de reposición de artículos hacia producción, con **vista previa editable** de cantidades y observación obligatoria ante ajustes.
   * **Descontar Mercado Libre:** Procesamiento individual o por lote de comprobantes y órdenes web.
   * **Descontar Mercado Full:** Traspaso masivo y descuento de inventario remitido a bodegas de fulfillment.
   * **Ola de Picking (`dlg_ola_picking.py`) y Reserva Preventiva:** Generación de lista de picking ordenada por zona (`picking` -> `pulmon` -> `pallet` -> `recepcion`) con trazabilidad FEFO y botón **Reservar Stock de la Ola** (`ola_picking`).
@@ -502,12 +502,16 @@ El panel principal del Administrador prescinde de las tarjetas estáticas tradic
 
 #### 9. Generar Pedido a Fábrica (Excel de Reposición)
 
-* **Qué hace:** Analiza los artículos cuyo stock actual está por debajo del stock mínimo configurado y genera una planilla formal de pedido a proveedores calculando la cantidad sugerida para alcanzar el nivel óptimo.
+* **Qué hace:** Analiza los artículos cuyo stock actual está por debajo del stock mínimo configurado y presenta una **vista previa editable** del pedido sugerido antes de generar la planilla formal de pedido a proveedores.
 * **Cómo se hace:**
-  1. Entrar en la sección de reposición (o invocar el comando `/reposicion` en el chat).
-  2. El sistema listará todos los productos en quiebre o estado crítico con las cantidades sugeridas.
-  3. Revisar y ajustar las cantidades deseadas en la tabla si fuera necesario.
-  4. Presionar **"Generar Pedido a Fábrica"** para exportar la planilla Excel oficial de compra.
+  1. Entrar en la sección de reposición (o invocar el comando `/reposicion` en el chat) y pulsar **"Generar Pedido a Fábrica"**.
+  2. Revisar la vista previa: código, producto, stock actual/mínimo/máximo, unidades en backorder y cantidad sugerida. En este paso **no se escribe ningún archivo**.
+  3. Ajustar la **cantidad a pedir** de cada artículo. Dejar un artículo en `0` lo excluye del pedido manteniéndolo visible como descartado.
+  4. Verificar el total de unidades y la diferencia contra la sugerencia calculada.
+  5. Si hubo ajustes, ingresar una **observación obligatoria** con el motivo.
+  6. Pulsar **"Generar planilla"**. Recién entonces se escribe el Excel en `Fabrica/Pedidos_Sugeridos/` y se registra el evento `PEDIDO_FABRICA_GENERADO` en la auditoría con las cantidades sugeridas, las confirmadas, el usuario y la fecha.
+* **Cancelar** descarta los ajustes y no deja archivos ni registros. Si el stock cambió entre la apertura de la vista previa y la confirmación, el sistema avisa y ofrece recalcular.
+* **Rollback operativo:** la variable `STOCKAGENT_UI_PEDIDO_FABRICA_REVISION=0` restaura temporalmente la generación directa sin vista previa.
 
 #### 10. Estadísticas de Salida y Rotación
 
@@ -1122,7 +1126,10 @@ Para garantizar un código limpio, desacoplado, mantenible y escalable bajo est�
 1. **Modularización de Operaciones de Stock (`src/ui/dialogs/`):**
 
    * El diálogo histórico monolítico `dlg_stock_ops.py` (anteriormente con más de 1,470 líneas) fue descompuesto en submódulos especializados e independientes:
-     - **`dlg_pedido_fabrica.py`:** Modal de armado y emisión de pedidos de reposición hacia fábrica (`generar_pedido_fabrica`).
+     - **`dlg_pedido_fabrica.py`:** Entrada del pedido de reposición a fábrica (`generar_pedido_fabrica`), con kill switch y diálogo de éxito.
+     - **`pedido_fabrica_revision.py` / `pedido_fabrica_filas.py` / `pedido_fabrica_layout.py`:** Vista previa editable del pedido (tabla, cantidades, totales en vivo y observación).
+     - **`src/stock/pedido_fabrica_revision.py`:** Dominio puro de la revisión (líneas, totales, diferencias, validación y huella del análisis).
+     - **`src/stock/pedido_fabrica_generacion.py`:** Generación confirmada con auditoría y escritura atómica de la planilla.
      - **`dlg_ingreso_fabrica.py`:** Recepción con remito de planta e incremento de inventario (`mostrar_ingreso_fabrica`).
      - **`dlg_mercado_full.py`:** Descuento masivo y generación de planillas de despacho a bodegas de fulfillment (`mostrar_descuento_mercado_full`).
      - **`dlg_stock_fisico.py`:** Conteo ciego para operarios/pickers y comparativa de discrepancias para administradores (`mostrar_stock_fisico_operario`, `mostrar_comparativa_stock_fisico_admin`).

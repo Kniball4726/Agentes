@@ -464,12 +464,15 @@ class FletGuiTests(unittest.TestCase):
         with patch("src.flet_gui.StockManager") as mock_sm_cls:
             mock_inst = mock_sm_cls.return_value
             mock_inst.obtener_analisis_reposicion.return_value = mock_analisis
+            mock_inst.obtener_items_pedido_fabrica.return_value = mock_analisis
             mock_inst.generar_pedido_sugerido_fabrica.return_value = Path("Descuentos/Fabrica/Pedidos_Sugeridos/Pedido_Fabrica_Test.xlsx")
             interfaz.generar_pedido_fabrica()
 
         self.assertEqual(len(page.dialogos), 1)
         dialogo = page.dialogos[0]
-        self.assertIn("Sugerencia de Pedido a Fábrica", cast(ft.Text, dialogo.title.controls[1]).value)
+        self.assertIn("Revisión del pedido a fábrica", cast(ft.Text, dialogo.title.controls[1]).value)
+        # La vista previa no debe escribir la planilla hasta que se confirme.
+        mock_inst.generar_pedido_sugerido_fabrica.assert_not_called()
 
     def test_reports_list_displays_newest_first(self):
         interfaz, menu, _ = self.crear_interfaz(role="consulta")

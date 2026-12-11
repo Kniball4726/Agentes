@@ -134,6 +134,24 @@ class CatalogSyncError(StockError):
     """Error al sincronizar el catálogo entre SQLite y hojas Excel."""
 
 
+class PedidoFabricaError(StockError):
+    """El pedido a fábrica no puede generarse con los datos ingresados."""
+
+    def __init__(self, mensaje: str, detalles: dict[str, Any] | None = None) -> None:
+        super().__init__(mensaje, codigo="PEDIDO_FABRICA_INVALIDO", detalles=detalles)
+
+
+class PedidoFabricaDesactualizadoError(PedidoFabricaError):
+    """El análisis de reposición cambió entre la vista previa y la confirmación."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Los datos de stock cambiaron desde que se abrió la vista previa. "
+            "Recalculá la sugerencia antes de generar la planilla.",
+        )
+        self.codigo = "PEDIDO_FABRICA_DESACTUALIZADO"
+
+
 # =============================================================================
 # ERRORES DE INFRAESTRUCTURA (I/O, BD, Red, Servicios Externos)
 # =============================================================================
