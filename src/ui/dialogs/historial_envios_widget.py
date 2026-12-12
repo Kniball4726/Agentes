@@ -22,6 +22,7 @@ def construir_bloque_envios_y_lineas(interfaz: Any, ped: Pedido) -> ft.Container
     rol = interfaz.usuario_actual.role if getattr(interfaz, "usuario_actual", None) else "consulta"
     usuario = interfaz.usuario_actual.username if getattr(interfaz, "usuario_actual", None) else "Sistema"
     puede_cancelar = rol in ("operador", "administrador")
+    puede_avisar = rol in ("administrador", "operador", "despachador")
 
     controles: list[ft.Control] = []
     if envios:
@@ -29,9 +30,25 @@ def construir_bloque_envios_y_lineas(interfaz: Any, ped: Pedido) -> ft.Container
         for env in envios:
             guia = f" · Guía: {env['numero_guia']}" if env["numero_guia"] else ""
             resumen_it = ", ".join(f"{it['codigo']} x{it['cantidad']}" for it in env["items"])
+            demora_txt = ""
+            if env.get("demora_motivo"):
+                demora_txt = (
+                    f"\n    Demora informada: {env['demora_motivo']} "
+                    f"(nueva fecha {env.get('demora_estimada_at') or 'a confirmar'})"
+                )
+            otros_activos = any(
+                otro is not env and otro.get("estado_envio") in ("pendiente", "armado")
+                for otro in envios
+            )
+            parcial_txt = (
+                " · entrega parcial (otros envíos activos)"
+                if env["estado_envio"] == "despachado" and otros_activos
+                else ""
+            )
             fila_env_controles: list[ft.Control] = [
                 ft.Text(
-                    f"• Envío #{env['numero_envio']} [{env['estado_envio'].upper()}] · {env['bultos']} bulto(s){guia} ({resumen_it})",
+                    f"• Envío #{env['numero_envio']} [{env['estado_envio'].upper()}] · "
+                    f"{env['bultos']} bulto(s){guia} ({resumen_it}){parcial_txt}{demora_txt}",
                     size=11,
                     color=interfaz.secundario,
                     expand=True,
@@ -74,6 +91,23 @@ def construir_bloque_envios_y_lineas(interfaz: Any, ped: Pedido) -> ft.Container
                         "QR Envío",
                         icon=ft.Icons.QR_CODE_2,
                         on_click=_imprimir_etiqueta_envio,
+                    )
+                )
+            if (
+                puede_avisar
+                and env["estado_envio"] == "despachado"
+                and not env.get("entregado_at")
+            ):
+                def _recordar_entrega(_e: Any) -> None:
+                    from .dlg_aviso_cliente_oms import mostrar_aviso_cliente_oms
+
+                    mostrar_aviso_cliente_oms(interfaz, ped, tipo_inicial="recordatorio_entrega")
+
+                fila_env_controles.append(
+                    ft.TextButton(
+                        "Recordar entrega",
+                        icon=ft.Icons.MARK_CHAT_UNREAD,
+                        on_click=_recordar_entrega,
                     )
                 )
             controles.append(ft.Row(fila_env_controles, spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER))

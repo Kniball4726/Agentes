@@ -93,7 +93,58 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
     agregar_fichas_modulo(
         story,
         est,
-        "3. App Móvil Nativa (`stockagent_mobile`), Modo Lector Láser y Herramientas",
+        "3. Bandeja de Envíos Despachados sin Confirmación de Entrega",
+        [
+            {
+                "nombre_boton": "⏳ Envíos sin entrega (Alerta temprana / Crítico)",
+                "icono_str": "[⏳ Sin entrega]",
+                "modulo": "CONTROL DE ENTREGAS Y POST-VENTA LOGÍSTICA",
+                "proposito_funcional": "Bandeja de solo lectura que lista los envíos con estado `despachado` y sin confirmación de recepción, ordenados por antigüedad descendente y clasificados en <b>Alerta temprana</b> (por defecto &gt; 72 h) y <b>Crítico</b> (&gt; 120 h, ambos configurables por el Administrador). Señala los pedidos con otros envíos activos como <i>entrega parcial</i>.",
+                "datos_modificados": "Ninguno al consultar. Las acciones disponibles registran auditoría y eventos OMS según se detalla en las fichas siguientes.",
+                "pasos_procedimiento": [
+                    "Pulsar <b>'Envíos sin entrega'</b> en el menú lateral (sección Despacho y logística).",
+                    "Filtrar por nivel (<i>Todos</i>, <i>Alerta temprana</i>, <i>Crítico</i>) y revisar antigüedad, remito, cliente, envío, logística y guía.",
+                    "Ante un caso demorado, pulsar <b>'Recordar entrega'</b> para abrir el borrador de aviso al cliente (no se envía automáticamente) o <b>'Demora'</b> para posponer la alerta.",
+                    "Usar <b>'Actualizar'</b> para refrescar la bandeja tras confirmar una entrega o informar una demora.",
+                ],
+                "resultado_obtenido": "Visibilidad inmediata de todo envío que salió del depósito y aún no tiene confirmación de entrega.",
+                "validaciones_advertencias": "La bandeja puede deshabilitarse con la variable de entorno <code>STOCKAGENT_UI_ENVIOS_SIN_ENTREGA=0</code>. El nivel se informa con texto además del color para accesibilidad.",
+            },
+            {
+                "nombre_boton": "📌 Informar Demora Logística (motivo y nueva fecha)",
+                "icono_str": "[📌 Demora]",
+                "modulo": "CONTROL DE ENTREGAS Y POST-VENTA LOGÍSTICA",
+                "proposito_funcional": "Permite declarar una demora informada por el transportista con motivo obligatorio y nueva fecha estimada de entrega, posponiendo la alerta hasta ese vencimiento sin cambiar el estado del envío.",
+                "datos_modificados": "Columnas `demora_motivo`, `demora_estimada_at`, `demora_registrada_at` y `demora_por` en `pedido_envios`; evento `DEMORA_LOGISTICA_INFORMADA` en `pedido_eventos` y auditoría `REGISTRAR_DEMORA_LOGISTICA`.",
+                "pasos_procedimiento": [
+                    "En la fila del envío pulsar <b>'Demora'</b>.",
+                    "Escribir el motivo (mínimo 3 caracteres, máximo 300) y la nueva fecha estimada (`AAAA-MM-DD`, posterior a hoy).",
+                    "Confirmar con <b>'Guardar demora'</b>.",
+                ],
+                "resultado_obtenido": "El envío deja de alertar mientras la demora esté vigente y vuelve a la bandeja cuando la fecha estimada vence.",
+                "validaciones_advertencias": "Exclusivo de <b>Administrador</b> y <b>Despachador</b> (validado en backend y API). Una fecha pasada, un motivo demasiado corto o un formato inválido bloquean el guardado.",
+            },
+            {
+                "nombre_boton": "✅ Confirmar Entrega desde la Bandeja",
+                "icono_str": "[✅ Entregado]",
+                "modulo": "CONTROL DE ENTREGAS Y POST-VENTA LOGÍSTICA",
+                "proposito_funcional": "Registra la recepción del envío reutilizando el flujo vigente de avance de estado (`despachado` -> `entregado`), retirándolo de la bandeja y de las alertas.",
+                "datos_modificados": "Estado del envío y del pedido, `entregado_at`, evento de ciclo OMS y auditoría correspondiente.",
+                "pasos_procedimiento": [
+                    "Pulsar <b>'Confirmar entrega'</b> en la fila correspondiente.",
+                    "Verificar el mensaje de confirmación y actualizar la bandeja.",
+                ],
+                "resultado_obtenido": "Envío cerrado como entregado, con trazabilidad de usuario y marca temporal.",
+                "validaciones_advertencias": "Una segunda confirmación sobre el mismo envío es rechazada por la máquina de estados (transición inválida).",
+            },
+        ],
+        page_break=True,
+    )
+
+    agregar_fichas_modulo(
+        story,
+        est,
+        "4. App Móvil Nativa (`stockagent_mobile`), Modo Lector Láser y Herramientas",
         [
             {
                 "nombre_boton": "📱 Despacho Móvil con Cola FIFO y Persistencia Offline",

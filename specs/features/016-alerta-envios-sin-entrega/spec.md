@@ -1,7 +1,7 @@
 # Especificación Funcional: 016 - Alerta y Recordatorio de Envíos Despachados sin Confirmación de Entrega
 
 - **ID:** `016-alerta-envios-sin-entrega`
-- **Estado:** `Planned`
+- **Estado:** `Implemented`
 - **Autor:** Equipo StockAgent
 - **Fecha:** 2026-12-10
 - **Módulos / Superficies estimadas:** `Backend` (OMS + alertas) · `UI Flet` · `API v1` · `PWA` · `Documentación SOP`
@@ -186,8 +186,8 @@ La funcionalidad agrega supervisión del **tramo post-despacho**: detecta envío
 
 ## 9. Criterio de Definición de Hecho (DoD)
 
-- [ ] Todos los escenarios de aceptación verificados con pruebas automatizadas.
-- [ ] Cumplimiento validado contra `specs/constitution.md` (Principio I: solo lectura y transacciones existentes; Principio II: IAM/SoD y auditoría; Principio IV: aislamiento de rutas).
-- [ ] Verificado que la alerta no altera estados y que registrar entrega reutiliza el flujo vigente.
-- [ ] Controles de CI en verde (`ruff`, `pytest`, y `tsc` / `flutter analyze` si se toca PWA o móvil).
-- [ ] Documentación operativa actualizada (`README.md` + fichas y PDF de `administrador` y `despachador`).
+- [x] Todos los escenarios de aceptación verificados con pruebas automatizadas.
+- [x] Cumplimiento validado contra `specs/constitution.md` (Principio I: solo lectura y transacciones existentes; Principio II: IAM/SoD y auditoría; Principio IV: aislamiento de rutas).
+- [x] Verificado que la alerta no altera estados y que registrar entrega reutiliza el flujo vigente.
+- [x] Controles de CI en verde (`ruff`, `pytest`, y `tsc` / `flutter analyze` si se toca PWA o móvil).
+- [x] Documentación operativa actualizada (`README.md` + fichas y PDF de `administrador` y `despachador`).

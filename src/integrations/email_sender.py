@@ -71,6 +71,8 @@ CONFIG_EMAIL_DEFECTO: dict = {
         "ultimo_envio": "",
         "horas_sla_estancados": 48,
         "horas_sla_backorders": 72,
+        "horas_sla_sin_entrega": 72,
+        "horas_sla_sin_entrega_critico": 120,
     },
 }
 

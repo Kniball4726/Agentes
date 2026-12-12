@@ -67,6 +67,51 @@ def construir_seccion_alertas_programadas(
     ]
 
 
+def construir_dialogo_umbrales_sin_entrega(
+    interfaz: Any,
+    *,
+    ancho_dlg: int,
+    alerta_input: ft.TextField,
+    critico_input: ft.TextField,
+    mensaje_error: ft.Text,
+    on_guardar: Callable[[Any], None],
+    on_cancelar: Callable[[Any], None],
+    color_secundario: str,
+) -> ft.AlertDialog:
+    """Diálogo exclusivo del Administrador para ajustar los umbrales de envíos sin entrega."""
+    return ft.AlertDialog(
+        modal=True,
+        title=ft.Row(
+            [
+                ft.Icon(ft.Icons.TIMER, color=color_secundario, size=20),
+                ft.Text("Umbrales de envíos sin entrega", weight=ft.FontWeight.BOLD, size=15),
+            ],
+            spacing=8,
+        ),
+        content=ft.Container(
+            width=ancho_dlg,
+            content=ft.Column(
+                [
+                    ft.Text(
+                        "Horas desde el despacho para alertar y para marcar el caso como crítico. "
+                        "El crítico debe ser mayor que el temprano.",
+                        size=11,
+                        color=color_secundario,
+                    ),
+                    ft.Row([alerta_input, critico_input], spacing=8),
+                    mensaje_error,
+                ],
+                tight=True,
+                spacing=10,
+            ),
+        ),
+        actions=[
+            ft.Button("Guardar umbrales", icon=ft.Icons.SAVE, on_click=on_guardar),
+            interfaz.boton_dialogo("Cancelar", on_cancelar),
+        ],
+    )
+
+
 def construir_dialogo_configuracion_smtp(
     interfaz: Any,
     *,
@@ -115,5 +160,6 @@ def construir_dialogo_configuracion_smtp(
 __all__ = [
     "construir_seccion_credenciales_smtp",
     "construir_seccion_alertas_programadas",
+    "construir_dialogo_umbrales_sin_entrega",
     "construir_dialogo_configuracion_smtp",
 ]

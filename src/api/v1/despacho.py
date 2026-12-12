@@ -17,9 +17,12 @@ from ..schemas import (
     CompensacionPendienteResponse,
     CompensacionesPendientesResponse,
     CrearEnvioParcialRequest,
+    DemoraLogisticaResponse,
     DevolucionPedidoRequest,
     EnvioParcialResponse,
+    EnvioSinEntregaResponse,
     EnviosPedidoResponse,
+    EnviosSinEntregaResponse,
     EscanearDespachoRequest,
     EscanearDespachoResponse,
     EscanearLoteRequest,
@@ -32,6 +35,7 @@ from ..schemas import (
     PedidoDetalleResponse,
     PedidoEstancadoResponse,
     PedidosEstancadosResponse,
+    RegistrarDemoraRequest,
     RegistrarInspeccionRmaRequest,
     RegistrarInspeccionRmaResponse,
     RmaInspeccionRegistroResponse,
@@ -39,7 +43,13 @@ from ..schemas import (
 from ...core.backorder_allocator import asignar_backorders_fifo_por_ingreso
 from ...core.exceptions import OrderStoreError
 from ...core.stock_order_tx import consolidar_reserva_pedido_si_existe
-from ...orders import DEFAULT_SLA_ESTANCADOS_HORAS, OrderStore, Pedido
+from ...integrations.email_sender import obtener_config_email
+from ...orders import (
+    DEFAULT_SLA_ESTANCADOS_HORAS,
+    OrderStore,
+    Pedido,
+    leer_umbrales_sin_entrega,
+)
 
 logger = logging.getLogger("stockagent.api.despacho")
 router = APIRouter(prefix="/despacho", tags=["Despacho y Logística"])
@@ -473,6 +483,77 @@ async def avanzar_estado_envio_api(
     except OrderStoreError as err:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
     return EnvioParcialResponse(**actualizado)
+
+
+@router.get(
+    "/envios/sin-entrega",
+    response_model=EnviosSinEntregaResponse,
+    summary="Listar envíos despachados sin confirmación de entrega",
+)
+async def listar_envios_sin_entrega_api(
+    nivel: Optional[str] = Query(None, description="Filtrar por nivel: 'alerta' o 'critico'"),
+    limit: int = Query(100, ge=1, le=500, description="Máximo de envíos a devolver"),
+    order_store: OrderStore = Depends(get_order_store),
+    _user: Dict[str, Any] = Depends(
+        require_exact_roles("administrador", "operador", "despachador", "consulta")
+    ),
+):
+    """Bandeja de solo lectura: envíos `despachado` sin `entregado_at` que superan el umbral temprano."""
+    cfg_alertas = obtener_config_email().get("alertas", {})
+    umbrales = leer_umbrales_sin_entrega(cfg_alertas)
+    try:
+        filas = order_store.listar_envios_despachados_sin_entrega(
+            horas_sla=umbrales.alerta,
+            horas_critico=umbrales.critico,
+            limit=limit,
+            nivel=nivel,
+        )
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
+    por_nivel: Dict[str, int] = {"alerta": 0, "critico": 0}
+    for fila in filas:
+        clave = str(fila.get("nivel") or "alerta")
+        por_nivel[clave] = por_nivel.get(clave, 0) + 1
+    return EnviosSinEntregaResponse(
+        total=len(filas),
+        por_nivel=por_nivel,
+        envios=[EnvioSinEntregaResponse(**fila) for fila in filas],
+    )
+
+
+@router.post(
+    "/envios/{envio_id}/demora",
+    response_model=DemoraLogisticaResponse,
+    summary="Declarar demora logística informada sobre un envío despachado",
+)
+async def registrar_demora_envio_api(
+    envio_id: int,
+    req: RegistrarDemoraRequest,
+    order_store: OrderStore = Depends(get_order_store),
+    user: Dict[str, Any] = Depends(require_exact_roles("administrador", "despachador")),
+):
+    """Registra motivo y fecha estimada sin cambiar el estado del envío (solo pospone la alerta)."""
+    usuario = str(user.get("username") or user.get("nombre") or "despachador")
+    rol = str(user.get("role") or "despachador")
+    try:
+        actualizado = order_store.registrar_demora_logistica(
+            envio_id,
+            motivo=req.motivo,
+            fecha_estimada=req.fecha_estimada.isoformat(),
+            usuario=usuario,
+            rol=rol,
+        )
+    except OrderStoreError as err:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+    return DemoraLogisticaResponse(
+        envio_id=int(actualizado.get("id", envio_id)),
+        pedido_id=int(actualizado.get("pedido_id", 0)),
+        numero_envio=int(actualizado.get("numero_envio", 1)),
+        estado_envio=str(actualizado.get("estado_envio", "despachado")),
+        demora_motivo=str(actualizado.get("demora_motivo", "")),
+        demora_estimada_at=str(actualizado.get("demora_estimada_at", "")),
+        demora_por=str(actualizado.get("demora_por", "")),
+    )
 
 
 @router.post(

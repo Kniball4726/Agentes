@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 import logging
 from typing import Any
 
@@ -99,6 +100,10 @@ class FulfillmentRepository:
                 "despachado_por": str(e["despachado_por"] or ""),
                 "entregado_at": str(e["entregado_at"] or ""),
                 "entregado_por": str(e["entregado_por"] or ""),
+                "demora_motivo": str(e["demora_motivo"] or ""),
+                "demora_estimada_at": str(e["demora_estimada_at"] or ""),
+                "demora_registrada_at": str(e["demora_registrada_at"] or ""),
+                "demora_por": str(e["demora_por"] or ""),
                 "created_at": str(e["created_at"] or ""),
                 "items": por_envio.get(int(e["id"]), []),
             }
@@ -267,7 +272,10 @@ class FulfillmentRepository:
                         )
             elif destino == "entregado":
                 connection.execute(
-                    f"UPDATE pedido_envios SET estado_envio = 'entregado', entregado_at = {_AHORA_SQL}, entregado_por = ? WHERE id = ?",
+                    f"UPDATE pedido_envios "
+                    f"SET estado_envio = 'entregado', entregado_at = {_AHORA_SQL}, entregado_por = ?, "
+                    f"demora_motivo = '', demora_estimada_at = '', demora_registrada_at = '', demora_por = '' "
+                    f"WHERE id = ?",
                     (usuario, int(envio_id)),
                 )
             elif destino == "cancelado":
@@ -344,6 +352,98 @@ class FulfillmentRepository:
         except Exception as exc_wh:
             logger.warning("No se pudo despachar webhook OMS en envío #%s: %s", envio_id, exc_wh)
         return res
+
+    def registrar_demora_logistica(
+        self,
+        envio_id: int,
+        *,
+        motivo: str,
+        fecha_estimada: str,
+        usuario: str,
+        rol: str,
+    ) -> dict[str, Any]:
+        """Declara una demora logística informada sobre un envío `despachado`.
+
+        No cambia el estado del envío: solo pospone la alerta hasta ``fecha_estimada``.
+        Exige motivo (3-300 caracteres) y una fecha futura; registra evento y auditoría
+        dentro de la misma transacción ``BEGIN IMMEDIATE``.
+        """
+        rol_norm = (rol or "").strip().lower()
+        if rol_norm not in ("administrador", "despachador"):
+            raise OrderValidationError(
+                "Solo Administrador o Despachador pueden declarar una demora logística."
+            )
+        motivo_limpio = (motivo or "").strip()
+        if len(motivo_limpio) < 3:
+            raise OrderValidationError("El motivo de la demora debe tener al menos 3 caracteres.")
+        if len(motivo_limpio) > 300:
+            raise OrderValidationError("El motivo de la demora no puede superar los 300 caracteres.")
+        fecha_limpia = (fecha_estimada or "").strip()
+        try:
+            fecha_obj = date.fromisoformat(fecha_limpia[:10])
+        except ValueError as exc:
+            raise OrderValidationError(
+                "La fecha estimada de entrega es inválida (formato esperado AAAA-MM-DD)."
+            ) from exc
+        if fecha_obj <= date.today():
+            raise OrderValidationError("La fecha estimada de entrega debe ser posterior a hoy.")
+
+        pedido_id = 0
+        numero_envio = 1
+        nota_pedido = ""
+        with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            env = connection.execute(
+                "SELECT id, pedido_id, numero_envio, estado_envio FROM pedido_envios WHERE id = ?",
+                (int(envio_id),),
+            ).fetchone()
+            if env is None:
+                raise OrderStoreError(f"No se encontró el envío #{envio_id}.")
+            estado = str(env["estado_envio"] or "").strip().lower()
+            if estado != "despachado":
+                raise OrderValidationError(
+                    f"Solo se puede declarar demora sobre un envío despachado (estado actual: '{estado}')."
+                )
+            pedido_id = int(env["pedido_id"])
+            numero_envio = int(env["numero_envio"] or 1)
+            ped = connection.execute(
+                "SELECT nota_pedido FROM pedidos WHERE id = ?",
+                (pedido_id,),
+            ).fetchone()
+            nota_pedido = str(ped["nota_pedido"] or "") if ped else ""
+
+            connection.execute(
+                f"""
+                UPDATE pedido_envios
+                SET demora_motivo = ?, demora_estimada_at = ?,
+                    demora_registrada_at = {_AHORA_SQL}, demora_por = ?
+                WHERE id = ?
+                """,
+                (motivo_limpio, fecha_obj.isoformat(), usuario, int(envio_id)),
+            )
+            registrar_evento_pedido_en_tx(
+                connection,
+                pedido_id=pedido_id,
+                nota_pedido=nota_pedido,
+                tipo_evento="DEMORA_LOGISTICA_INFORMADA",
+                estado_anterior="despachado",
+                estado_nuevo="despachado",
+                usuario=usuario,
+                rol=rol_norm,
+                motivo=f"Envío #{numero_envio}: {motivo_limpio} (nueva fecha {fecha_obj.isoformat()})",
+            )
+            registrar_auditoria_en_tx(
+                connection,
+                usuario=usuario,
+                accion="REGISTRAR_DEMORA_LOGISTICA",
+                detalle=(
+                    f"Pedido #{nota_pedido} · Envío #{numero_envio}: demora informada "
+                    f"'{motivo_limpio}' hasta {fecha_obj.isoformat()}"
+                ),
+            )
+
+        envios = [e for e in self.listar_envios_pedido(pedido_id) if e["id"] == int(envio_id)]
+        return envios[0] if envios else {"id": int(envio_id), "pedido_id": pedido_id}
 
     def cancelar_linea_pedido(
         self,

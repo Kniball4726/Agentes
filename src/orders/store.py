@@ -149,6 +149,7 @@ class OrderStore:
     registrar_evento_personalizado = DelegadoAtributo("events_repo", OrderEventsRepository)
     listar_pedidos_estancados = DelegadoAtributo("events_repo", OrderEventsRepository)
     listar_envios_pendientes_estancados = DelegadoAtributo("events_repo", OrderEventsRepository)
+    listar_envios_despachados_sin_entrega = DelegadoAtributo("events_repo", OrderEventsRepository)
 
     # --- Cola de Reconciliación Cross-DB (CompensationRepository) ---
     registrar_compensacion_pendiente = DelegadoAtributo("compensation_repo", CompensationRepository)
@@ -161,6 +162,7 @@ class OrderStore:
     crear_envio_parcial = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
     listar_envios_pedido = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
     avanzar_estado_envio = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
+    registrar_demora_logistica = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
     cancelar_linea_pedido = DelegadoAtributo("fulfillment_repo", FulfillmentRepository)
 
     # --- Backorders y Asignación FIFO (BackorderRepository) ---

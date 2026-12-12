@@ -13,6 +13,7 @@ TIPOS_AVISO_CLIENTE: tuple[str, ...] = (
     "backorder",
     "despacho_completo",
     "entrega",
+    "recordatorio_entrega",
 )
 CANALES_AVISO_CLIENTE: tuple[str, ...] = ("whatsapp", "email", "copiado")
 ROLES_AVISO_CLIENTE: frozenset[str] = frozenset({"administrador", "operador", "despachador"})
@@ -22,6 +23,7 @@ ETIQUETAS_TIPO_AVISO: dict[str, str] = {
     "backorder": "Aviso de Backorder / Demora",
     "despacho_completo": "Despacho completo / Guía",
     "entrega": "Confirmación de entrega",
+    "recordatorio_entrega": "Recordatorio de entrega sin confirmar",
 }
 
 
@@ -139,6 +141,37 @@ def construir_mensaje_cliente_oms(
             "",
             "Apenas ingrese mercadería se asignarán con prioridad por orden de llegada. "
             "Si preferís esperar, cambiar por otro SKU o cancelar esas unidades, avisanos por este medio.",
+        ]
+
+    elif tipo == "recordatorio_entrega":
+        envio = next(
+            (e for e in env_list if str(e.get("estado_envio", "")).lower() == "despachado"),
+            env_list[0] if env_list else {},
+        )
+        numero_envio = envio.get("numero_envio", 1)
+        logistica_env = str(envio.get("logistica") or logistica).strip()
+        guia_env = str(envio.get("numero_guia") or guia_ped).strip()
+        bultos_env = int(envio.get("bultos") or bultos)
+        dias = envio.get("dias_transcurridos")
+        if dias is None:
+            horas = envio.get("horas_espera")
+            try:
+                dias = int(float(horas) // 24) if horas is not None else 0
+            except (TypeError, ValueError):
+                dias = 0
+        asunto = f"Recordatorio de entrega · Remito #{remito} ({cliente})"
+        partes = [
+            f"Hola {cliente}, te escribimos por tu pedido (Remito #{remito}).",
+            f"• Envío: #{numero_envio}",
+            f"• Logística: {logistica_env or 'a confirmar'}",
+            f"• Guía: {guia_env or 'guía pendiente'}",
+            f"• Bultos: {bultos_env}",
+            f"• Días transcurridos desde el despacho: {dias}",
+            "",
+            "Queremos confirmar si recibiste la mercadería. Si ya la tenés, avisanos; "
+            "si tuviste algún inconveniente con la entrega, respondé este mensaje y lo revisamos.",
+            "",
+            "Gracias por tu compra.",
         ]
 
     elif tipo == "entrega":

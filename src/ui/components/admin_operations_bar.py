@@ -214,6 +214,59 @@ def actualizar_seguimiento_operativo_admin(interfaz: Any) -> None:
         )
         badges.append(badge_fab_vacio)
 
+    # -----------------------------------------------------------------
+    # BADGE: ENVÍOS DESPACHADOS SIN ENTREGA
+    # -----------------------------------------------------------------
+    try:
+        from ..dialogs.dlg_envios_sin_entrega import envios_sin_entrega_habilitado
+
+        if envios_sin_entrega_habilitado():
+            from ...integrations.email_sender import obtener_config_email
+            from ...orders import leer_umbrales_sin_entrega
+
+            umbrales = leer_umbrales_sin_entrega(obtener_config_email().get("alertas", {}))
+            envios_sin_entrega = order_store.listar_envios_despachados_sin_entrega(
+                horas_sla=umbrales.alerta,
+                horas_critico=umbrales.critico,
+                limit=100,
+            )
+            total_sin_entrega = len(envios_sin_entrega)
+            criticos_sin_entrega = sum(1 for e in envios_sin_entrega if e.get("nivel") == "critico")
+            if total_sin_entrega:
+                color_ent = ft.Colors.RED_400 if es_oscuro else ft.Colors.RED_700
+                texto_ent = f"Sin entrega: {total_sin_entrega}"
+                tip_ent = (
+                    f"{total_sin_entrega} envío(s) despachado(s) sin confirmar entrega "
+                    f"({criticos_sin_entrega} crítico/s). Clic para abrir la bandeja."
+                )
+            else:
+                color_ent = ft.Colors.GREEN_400 if es_oscuro else ft.Colors.GREEN_700
+                texto_ent = "Sin entrega: 0"
+                tip_ent = "Todos los envíos despachados tienen entrega confirmada."
+            badges.append(
+                ft.Container(
+                    content=ft.Row(
+                        [
+                            ft.Icon(ft.Icons.PENDING_ACTIONS, size=13, color=color_ent),
+                            ft.Text(texto_ent, size=11, weight=ft.FontWeight.BOLD, color=color_ent),
+                        ],
+                        spacing=5,
+                        tight=True,
+                    ),
+                    padding=ft.Padding.symmetric(horizontal=8, vertical=3),
+                    border_radius=12,
+                    bgcolor=ft.Colors.with_opacity(0.12, color_ent),
+                    border=ft.Border.all(1, color_ent),
+                    tooltip=tip_ent,
+                    ink=True,
+                    on_click=lambda _e: interfaz.mostrar_envios_sin_entrega()
+                    if hasattr(interfaz, "mostrar_envios_sin_entrega")
+                    else None,
+                )
+            )
+    except Exception:
+        pass
+
     # Actualizar contenedor en desktop si existe
     if hasattr(interfaz, "panel_seguimiento_admin") and interfaz.panel_seguimiento_admin:
         fila = getattr(interfaz.panel_seguimiento_admin, "content", None)

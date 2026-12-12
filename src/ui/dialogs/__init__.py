@@ -10,7 +10,7 @@ from .dlg_auth import (
 from .dlg_clientes import mostrar_dialogo_gestion_clientes
 from .dlg_usuarios import mostrar_dialogo_gestion_usuarios
 from .dlg_api_keys import mostrar_dialogo_api_keys
-from .dlg_smtp import mostrar_dialogo_configuracion_smtp
+from .dlg_smtp import mostrar_dialogo_configuracion_smtp, mostrar_dialogo_umbrales_sin_entrega
 from .dlg_backup import mostrar_dialogo_backup
 from .dlg_productos import (
     mostrar_dialogo_gestion_productos,
@@ -88,6 +88,10 @@ from .dlg_gestion_ambientes import mostrar_gestion_ambientes
 from .dlg_reportes import mostrar_centro_reportes
 from .dlg_sincronizar_excel import mostrar_dialogo_sincronizar_excel
 from .dlg_creador_etiquetas import mostrar_dialogo_creador_etiquetas
+from .dlg_envios_sin_entrega import (
+    envios_sin_entrega_habilitado,
+    mostrar_envios_sin_entrega,
+)
 
 from .dlg_api import (
     mostrar_dialogo_api_master,
@@ -117,6 +121,7 @@ __all__ = [
     "mostrar_dialogo_api_keys",
     # Config & Backup & Restauración & Ambientes
     "mostrar_dialogo_configuracion_smtp",
+    "mostrar_dialogo_umbrales_sin_entrega",
     "mostrar_dialogo_backup",
     "mostrar_gestion_ambientes",
     "confirmar_restaurar",
@@ -133,6 +138,8 @@ __all__ = [
     "construir_vista_modulo_despacho",
     "mostrar_modulo_despacho",
     "mostrar_dialogo_creador_etiquetas",
+    "mostrar_envios_sin_entrega",
+    "envios_sin_entrega_habilitado",
     # Cierre de Jornada
     "mostrar_dialogo_cierre_jornada",
     "mostrar_dialogo_cierre_mercado",

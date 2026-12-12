@@ -347,6 +347,42 @@ def construir_manual_administrador(ruta_destino: Path) -> Path:
         page_break=True,
     )
 
+    agregar_fichas_modulo(
+        story, est,
+        "6. Envíos Despachados sin Entrega, Demora Informada y Umbrales de Alerta",
+        [
+            {
+                "nombre_boton": "⏳ Bandeja de Envíos sin Entrega (Supervisión)",
+                "icono_str": "[⏳ Sin entrega]",
+                "modulo": "CONTROL DE ENTREGAS Y POST-VENTA LOGÍSTICA",
+                "proposito_funcional": "Bandeja de solo lectura con los envíos `despachado` sin confirmación de recepción, ordenados por antigüedad y clasificados en <b>Alerta temprana</b> (por defecto &gt; 72 h) y <b>Crítico</b> (&gt; 120 h). El mismo bloque se incluye en el resumen diario por correo y en el badge <b>'Sin entrega'</b> del panel de seguimiento administrativo.",
+                "datos_modificados": "Ninguno al consultar; las acciones de entrega, demora y recordatorio registran evento OMS y auditoría.",
+                "pasos_procedimiento": [
+                    "Pulsar <b>'Envíos sin entrega'</b> en el menú lateral (visible también para Operador, Despachador y Consulta).",
+                    "Revisar antigüedad, remito, cliente, envío, logística y guía; filtrar por nivel si hay muchos casos.",
+                    "Confirmar la entrega, informar una demora o generar el borrador de <b>'Recordar entrega'</b> según corresponda.",
+                ],
+                "resultado_obtenido": "Control gerencial de la mercadería entregada sin confirmación y de los casos que escalan a crítico.",
+                "validaciones_advertencias": "La bandeja se deshabilita con <code>STOCKAGENT_UI_ENVIOS_SIN_ENTREGA=0</code>. El estado del envío no cambia al informar una demora.",
+            },
+            {
+                "nombre_boton": "⏱️ Umbrales de entrega (Alerta temprana / Crítico)",
+                "icono_str": "[⏱️ Umbrales]",
+                "modulo": "CONFIGURACIÓN DE ALERTAS",
+                "proposito_funcional": "Ajusta las horas desde el despacho para alertar y para escalar a crítico, aplicadas a la bandeja, al resumen diario, al badge administrativo y a la API `/api/v1/despacho/envios/sin-entrega`.",
+                "datos_modificados": "Claves `horas_sla_sin_entrega` y `horas_sla_sin_entrega_critico` en `alertas` de `email_config.json`; auditoría `UMBRALES_SIN_ENTREGA_ACTUALIZADOS` con valor anterior, nuevo, usuario y fecha.",
+                "pasos_procedimiento": [
+                    "Abrir <b>'Umbrales de entrega'</b> desde el menú de administración.",
+                    "Ingresar el umbral temprano y el crítico en horas (enteros positivos; el crítico debe ser mayor).",
+                    "Pulsar <b>'Guardar umbrales'</b> y verificar la confirmación.",
+                ],
+                "resultado_obtenido": "Alertas de entrega calibradas a la operación real, con trazabilidad del cambio.",
+                "validaciones_advertencias": "Exclusivo del rol <b>Administrador</b>. Valores no positivos, superiores al máximo permitido o un crítico menor o igual al temprano bloquean el guardado y conservan la configuración previa.",
+            },
+        ],
+        page_break=True,
+    )
+
     return construir_cierre_manual_rol(
         doc, story, est, codigo_doc, titulo_doc, ruta_destino,
         incluir_distribucion=True, incluir_acta=True, version=VERSION_PROC_ACTUAL,

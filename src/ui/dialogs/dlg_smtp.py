@@ -19,6 +19,7 @@ from ..design import (
     validar_entero_no_negativo,
 )
 from ..theme import ROJO
+from .smtp_umbrales import mostrar_dialogo_umbrales_sin_entrega
 from .smtp_views import (
     construir_dialogo_configuracion_smtp,
     construir_seccion_alertas_programadas,
@@ -219,4 +220,7 @@ def mostrar_dialogo_configuracion_smtp(interfaz: Any) -> None:
     interfaz.page.show_dialog(dialogo)
 
 
-__all__ = ["mostrar_dialogo_configuracion_smtp"]
+__all__ = [
+    "mostrar_dialogo_configuracion_smtp",
+    "mostrar_dialogo_umbrales_sin_entrega",
+]

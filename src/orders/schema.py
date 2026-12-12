@@ -7,7 +7,7 @@ import sqlite3
 
 from ..core.sqlite_migrations import MigrationStep, aplicar_migraciones_sqlite
 
-ORDERS_SCHEMA_VERSION = 9
+ORDERS_SCHEMA_VERSION = 10
 
 _COLUMNAS_PEDIDO_COMPLETO = (
     "id, nota_pedido, numero_pedido, cliente, bultos, logistica, armador, "
@@ -567,6 +567,23 @@ def _crear_esquema_despacho_envio_bultos_v9(connection: sqlite3.Connection) -> N
     )
 
 
+def _crear_esquema_envios_sin_entrega_v10(connection: sqlite3.Connection) -> None:
+    """Agrega la demora logística informada a `pedido_envios` y el índice de detección post-despacho."""
+    cols_envios = {r["name"] for r in connection.execute("PRAGMA table_info(pedido_envios)").fetchall()}
+    for columna, definicion in (
+        ("demora_motivo", "TEXT NOT NULL DEFAULT ''"),
+        ("demora_estimada_at", "TEXT NOT NULL DEFAULT ''"),
+        ("demora_registrada_at", "TEXT NOT NULL DEFAULT ''"),
+        ("demora_por", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if columna not in cols_envios:
+            connection.execute(f"ALTER TABLE pedido_envios ADD COLUMN {columna} {definicion}")
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_pedido_envios_sin_entrega "
+        "ON pedido_envios(estado_envio, despachado_at)"
+    )
+
+
 _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "Tablas e índices base de pedidos, clientes, cierres y planes", _crear_tablas_base_pedidos),
     MigrationStep(2, "Columnas incrementales y CHECK docx de pedidos", _migrar_esquemas_y_columnas_pedidos),
@@ -577,6 +594,7 @@ _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(7, "Trazabilidad por línea, envíos parciales (split shipments) y cola de backorders FIFO", _crear_esquema_split_backorders_v7),
     MigrationStep(8, "Inspección de devoluciones RMA por línea (vendible vs. cuarentena/merma)", _crear_esquema_rma_v8),
     MigrationStep(9, "Escaneo QR de bultos por envío parcial (pedido_envios)", _crear_esquema_despacho_envio_bultos_v9),
+    MigrationStep(10, "Demora logística informada e índice de envíos despachados sin entrega", _crear_esquema_envios_sin_entrega_v10),
 )
 
 

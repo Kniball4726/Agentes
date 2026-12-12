@@ -34,6 +34,7 @@ from ..dialogs import (
     mostrar_dialogo_cierres_operarios,
     mostrar_dialogo_compartir_cierre,
     mostrar_dialogo_configuracion_smtp,
+    mostrar_dialogo_umbrales_sin_entrega,
     mostrar_dialogo_confirmar_anulacion_pedido,
     mostrar_dialogo_confirmar_desarmar_pedido,
     mostrar_dialogo_confirmar_eliminacion_pedido,
@@ -43,6 +44,7 @@ from ..dialogs import (
     mostrar_dialogo_enviar_correo,
     mostrar_dialogo_escaner_qr_despacho,
     mostrar_dialogo_creador_etiquetas,
+    mostrar_envios_sin_entrega,
     mostrar_modulo_despacho,
     mostrar_dialogo_formulario_producto,
     mostrar_dialogo_gestion_clientes,
@@ -161,6 +163,12 @@ class DialogCoordinator:
     def mostrar_configuracion_smtp(self, _evento: ft.Event | None = None) -> None:
         self._dispatch(mostrar_dialogo_configuracion_smtp)
 
+    def mostrar_umbrales_sin_entrega(self, _evento: ft.Event | None = None) -> None:
+        self._dispatch(
+            mostrar_dialogo_umbrales_sin_entrega,
+            roles=("administrador",),
+        )
+
     def confirmar_restaurar(self, _evento: ft.Event) -> None:
         self._dispatch(confirmar_restaurar, _evento)
 
@@ -206,6 +214,14 @@ class DialogCoordinator:
             _evento,
             close_drawer=True,
             roles=("operador", "administrador"),
+        )
+
+    def mostrar_envios_sin_entrega(self, _evento: ft.Event | None = None) -> None:
+        self._dispatch(
+            mostrar_envios_sin_entrega,
+            _evento,
+            close_drawer=True,
+            roles=("administrador", "operador", "despachador", "consulta"),
         )
 
     def mostrar_imprimir_descuentos(self, _evento: ft.Event | None = None) -> None:

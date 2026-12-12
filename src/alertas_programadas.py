@@ -20,6 +20,9 @@ from .orders import (
     DEFAULT_SLA_BACKORDERS_HORAS,
     DEFAULT_SLA_ESTANCADOS_HORAS,
     OrderStore,
+    formatear_antiguedad,
+    leer_umbrales_sin_entrega,
+    texto_nivel,
 )
 from .paths import application_root  # noqa: F401 - compatibilidad retrocompatible con patches
 from .products import ProductStore
@@ -39,11 +42,10 @@ def construir_resumen(
     pedidos = OrderStore(ruta_pedidos_db or raiz / "pedidos.sqlite3")
 
     cfg_alertas: dict[str, object] = {}
-    if horas_sla_estancados is None or horas_sla_backorders is None:
-        try:
-            cfg_alertas = obtener_config_email().get("alertas", {})
-        except Exception:
-            cfg_alertas = {}
+    try:
+        cfg_alertas = obtener_config_email().get("alertas", {})
+    except Exception:
+        cfg_alertas = {}
 
     horas_sla = (
         max(1, int(horas_sla_estancados))
@@ -68,6 +70,17 @@ def construir_resumen(
         limit=25,
     )
     backorders_demorados = pedidos.listar_backorders_demorados(horas_sla=horas_bo, limit=25)
+    umbrales_sin_entrega = leer_umbrales_sin_entrega(cfg_alertas)
+    try:
+        envios_sin_entrega = pedidos.listar_envios_despachados_sin_entrega(
+            horas_sla=umbrales_sin_entrega.alerta,
+            horas_critico=umbrales_sin_entrega.critico,
+            limit=25,
+        )
+        error_sin_entrega = False
+    except Exception:  # noqa: BLE001 - el resumen no debe abortar por un bloque
+        envios_sin_entrega = []
+        error_sin_entrega = True
     despacho = metricas_hoy["estados_despacho"]
 
     agotados = [r for r in criticos if r["estado_inventario"] == "AGOTADO"]
@@ -110,6 +123,27 @@ def construir_resumen(
 
     lineas.extend([
         "",
+        f"ENVÍOS DESPACHADOS SIN ENTREGA (> {umbrales_sin_entrega.alerta}h): {len(envios_sin_entrega)}",
+    ])
+    if error_sin_entrega:
+        lineas.append("• No se pudo calcular el bloque de envíos sin entrega.")
+    elif not envios_sin_entrega:
+        lineas.append("• Sin envíos pendientes de confirmación de entrega.")
+    else:
+        for env in envios_sin_entrega[:15]:
+            etq_nivel = texto_nivel(env.get("nivel", "alerta")).upper()
+            guia_txt = f" · Guía {env['numero_guia']}" if env.get("numero_guia") else " · Guía pendiente"
+            mixto_txt = " · pedido con otros envíos activos" if env.get("pedido_con_envios_activos") else ""
+            lineas.append(
+                f"• [{etq_nivel}] [#{env['nota_pedido']}] Envío #{env['numero_envio']} ({env['cliente']}) "
+                f"{env['logistica'] or 'sin logística'}{guia_txt} → "
+                f"{formatear_antiguedad(env['horas_espera'])} sin confirmar{mixto_txt}"
+            )
+        if len(envios_sin_entrega) > 15:
+            lineas.append(f"  ... y {len(envios_sin_entrega) - 15} envío(s) sin entrega más.")
+
+    lineas.extend([
+        "",
         f"BACKORDERS DEMORADOS (> {horas_bo}h esperando stock): {len(backorders_demorados)}",
     ])
     if not backorders_demorados:
@@ -141,7 +175,13 @@ def construir_resumen(
         if len(grupo) > 25:
             lineas.append(f"  ... y {len(grupo) - 25} más.")
     lineas += ["", "Mensaje generado automáticamente por StockAgent."]
-    total_alertas = len(criticos) + len(estancados) + len(envios_estancados) + len(backorders_demorados)
+    total_alertas = (
+        len(criticos)
+        + len(estancados)
+        + len(envios_estancados)
+        + len(backorders_demorados)
+        + len(envios_sin_entrega)
+    )
     asunto = (
         f"[StockAgent] {total_alertas} alerta(s) ({len(criticos)} stock, {len(estancados)} estancados >{horas_sla}h, {len(backorders_demorados)} backorders >{horas_bo}h) - {datetime.now().strftime('%d/%m/%Y')}"
         if total_alertas

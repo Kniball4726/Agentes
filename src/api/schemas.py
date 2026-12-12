@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
@@ -265,6 +266,44 @@ class EnviosPedidoResponse(BaseModel):
 
 class AvanzarEstadoEnvioRequest(BaseModel):
     nuevo_estado: str = Field(..., min_length=3, max_length=30)
+
+
+class EnvioSinEntregaResponse(BaseModel):
+    envio_id: int
+    pedido_id: int
+    nota_pedido: str
+    cliente: str
+    numero_envio: int
+    bultos: int
+    logistica: str = ""
+    numero_guia: str = ""
+    despachado_at: str = ""
+    horas_espera: float
+    nivel: str
+    demora_motivo: str = ""
+    demora_estimada_at: str = ""
+    pedido_con_envios_activos: bool = False
+
+
+class EnviosSinEntregaResponse(BaseModel):
+    total: int
+    por_nivel: Dict[str, int] = Field(default_factory=dict)
+    envios: List[EnvioSinEntregaResponse]
+
+
+class RegistrarDemoraRequest(BaseModel):
+    motivo: str = Field(..., min_length=3, max_length=300)
+    fecha_estimada: date
+
+
+class DemoraLogisticaResponse(BaseModel):
+    envio_id: int
+    pedido_id: int
+    numero_envio: int
+    estado_envio: str
+    demora_motivo: str = ""
+    demora_estimada_at: str = ""
+    demora_por: str = ""
 
 
 class CancelarLineaPedidoRequest(BaseModel):

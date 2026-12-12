@@ -472,6 +472,47 @@ FICHAS_AYUDA_BOTONES: tuple[FichaAyudaBoton, ...] = (
         roles_permitidos=frozenset({"administrador"}),
     ),
     FichaAyudaBoton(
+        id_boton="envios_sin_entrega",
+        nombre="Envíos sin entrega",
+        seccion="DESPACHO Y LOGÍSTICA",
+        resumen="Bandeja de envíos despachados sin confirmación de recepción.",
+        proposito=(
+            "Lista los envíos en estado despachado sin entrega confirmada, ordenados por antigüedad y "
+            "clasificados en alerta temprana (> 72 h) y crítico (> 120 h), con acciones de entrega, demora y recordatorio."
+        ),
+        pasos=(
+            "Abrí la bandeja y filtrá por nivel si hay muchos casos.",
+            "Revisá antigüedad, remito, cliente, envío, logística y guía.",
+            "Confirmá la entrega, informá una demora o generá el borrador 'Recordar entrega'.",
+        ),
+        resultado="Envíos sin confirmación de recepción bajo control, con trazabilidad de cada acción.",
+        advertencias=(
+            "La demora solo la declaran Administrador y Despachador; el estado del envío no cambia. "
+            "Se deshabilita con STOCKAGENT_UI_ENVIOS_SIN_ENTREGA=0."
+        ),
+        roles_permitidos=frozenset({"administrador", "operador", "despachador", "consulta"}),
+    ),
+    FichaAyudaBoton(
+        id_boton="umbrales_entrega",
+        nombre="Umbrales de entrega",
+        seccion="CONFIGURACIÓN DE ALERTAS",
+        resumen="Ajuste de las horas de alerta temprana y crítico para envíos sin entrega.",
+        proposito=(
+            "Permite al Administrador calibrar cuándo un envío despachado sin confirmación pasa a alerta "
+            "temprana y cuándo escala a crítico en la bandeja, el resumen diario y la API v1."
+        ),
+        pasos=(
+            "Abrí 'Umbrales de entrega' desde el menú de administración.",
+            "Ingresá el umbral temprano y el crítico en horas (el crítico debe ser mayor).",
+            "Pulsá 'Guardar umbrales' y verificá la confirmación.",
+        ),
+        resultado="Alertas de entrega calibradas a la operación y auditadas con valor anterior y nuevo.",
+        advertencias=(
+            "Exclusivo del rol Administrador; valores inválidos bloquean el guardado y conservan la configuración previa."
+        ),
+        roles_permitidos=frozenset({"administrador"}),
+    ),
+    FichaAyudaBoton(
         id_boton="centro_reportes",
         nombre="Centro de Reportes",
         seccion="INFORMES",

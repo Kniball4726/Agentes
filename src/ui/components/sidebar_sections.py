@@ -7,6 +7,7 @@ import flet as ft
 
 from ..design import altura_boton
 from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
+from ..dialogs.dlg_envios_sin_entrega import envios_sin_entrega_habilitado
 from ..dialogs.dlg_preferencias import mostrar_dialogo_preferencias
 from ..help import envolver_accion_con_ayuda
 from .sidebar_button_styles import (
@@ -24,6 +25,19 @@ def _callback_opcional(interfaz: Any, nombre_metodo: str) -> Callable[[Any], Non
             fn()
 
     return _ejecutar
+
+
+def _items_envios_sin_entrega(interfaz: Any) -> list[tuple[str, ft.IconData, Callable[..., Any]]]:
+    """Devuelve la entrada de bandeja salvo que el kill switch esté desactivado."""
+    if not envios_sin_entrega_habilitado():
+        return []
+    return [
+        (
+            "Envíos sin entrega",
+            ft.Icons.PENDING_ACTIONS,
+            _callback_opcional(interfaz, "mostrar_envios_sin_entrega"),
+        )
+    ]
 
 
 def _crear_boton_cierre_jornada(interfaz: Any, ancho: int | None = 218) -> ft.Button:
@@ -104,6 +118,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                 icono=ft.Icons.LOCAL_SHIPPING,
                 items=[
                     ("Despacho", ft.Icons.QR_CODE_SCANNER, interfaz.mostrar_modulo_despacho),
+                    *_items_envios_sin_entrega(interfaz),
                 ],
             ),
             SeccionMenu(
@@ -153,6 +168,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                     ("Ola de Picking", ft.Icons.WAVES, lambda _: interfaz.mostrar_dialogo_ola_picking()),
                     ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                     ("Gestión de Clientes", ft.Icons.PEOPLE_ALT, interfaz.mostrar_gestion_clientes),
+                    *_items_envios_sin_entrega(interfaz),
                 ],
             ),
             SeccionMenu(
@@ -218,6 +234,8 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                     ("Cierres de Operarios", ft.Icons.FACT_CHECK, interfaz.mostrar_historial_cierres_admin),
                     ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                     ("Radar de anomalías", ft.Icons.AUTO_GRAPH, interfaz.mostrar_dialogo_anomalias),
+                    ("Umbrales de entrega", ft.Icons.TIMER, _callback_opcional(interfaz, "mostrar_umbrales_sin_entrega")),
+                    *_items_envios_sin_entrega(interfaz),
                 ],
             ),
             SeccionMenu(
@@ -310,6 +328,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                 ("Centro de Reportes", ft.Icons.ASSESSMENT, interfaz.mostrar_centro_reportes),
                 ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                 ("Abrir informe", ft.Icons.OPEN_IN_NEW, interfaz.abrir_informe),
+                *_items_envios_sin_entrega(interfaz),
             ],
         ),
         SeccionMenu(

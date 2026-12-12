@@ -1,7 +1,7 @@
 # Plan Técnico: 016 - Alerta y Recordatorio de Envíos Despachados sin Confirmación de Entrega
 
 - **Spec asociada:** [`./spec.md`](./spec.md)
-- **Estado:** `Draft`
+- **Estado:** `Completed`
 - **Fecha:** 2026-12-10
 - **ADRs relacionados:** `Ninguno` (lectura sobre `pedido_envios`, migración aditiva v10 y reutilización del motor de alertas existente; sin excepciones a la constitución)
 

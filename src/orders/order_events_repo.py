@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import sqlite3
 from typing import Any
 
+from .envio_alertas import (
+    UMBRAL_SIN_ENTREGA_CRITICO_HORAS,
+    UMBRAL_SIN_ENTREGA_HORAS,
+    UmbralesSinEntrega,
+    clasificar_nivel,
+)
 from .protocols import OrderConnectFn
 from .state_machine import ESTADOS_ESTANCABLES_SLA
 
@@ -77,6 +83,16 @@ def _parsear_timestamp_pedido(raw: str) -> datetime | None:
             continue
     try:
         return datetime.fromisoformat(limpio)
+    except ValueError:
+        return None
+
+
+def _parsear_fecha_demora(raw: str) -> date | None:
+    limpio = (raw or "").strip()
+    if not limpio:
+        return None
+    try:
+        return date.fromisoformat(limpio[:10])
     except ValueError:
         return None
 
@@ -285,6 +301,105 @@ class OrderEventsRepository:
             if len(demorados) >= limite_seguro:
                 break
         return demorados
+
+    def listar_envios_despachados_sin_entrega(
+        self,
+        horas_sla: int = UMBRAL_SIN_ENTREGA_HORAS,
+        limit: int = 100,
+        *,
+        nivel: str | None = None,
+        ahora: datetime | None = None,
+        horas_critico: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Lista envíos `despachado` sin `entregado_at` que superan el umbral temprano.
+
+        Aplica un único nivel por envío (``alerta``/``critico``), excluye pedidos
+        anulados/devueltos y demoras informadas todavía vigentes, e indica si el
+        pedido conserva otros envíos pendientes/armados.
+        """
+        umbral_h = max(1, int(horas_sla or UMBRAL_SIN_ENTREGA_HORAS))
+        umbral_crit = (
+            max(umbral_h, int(horas_critico))
+            if horas_critico is not None
+            else max(umbral_h, UMBRAL_SIN_ENTREGA_CRITICO_HORAS)
+        )
+        umbrales = UmbralesSinEntrega(alerta=umbral_h, critico=umbral_crit)
+        filtro_nivel = str(nivel or "").strip().lower() or None
+        if filtro_nivel not in (None, "alerta", "critico"):
+            filtro_nivel = None
+
+        limite_seguro = max(1, min(int(limit or 100), 500))
+        ref_ahora = ahora or datetime.now()
+        hoy = ref_ahora.date()
+        corte = ref_ahora - timedelta(hours=umbral_h)
+
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT e.id AS envio_id, e.pedido_id, e.numero_envio, e.bultos,
+                       e.logistica, e.numero_guia, e.despachado_at, e.entregado_at,
+                       e.demora_motivo, e.demora_estimada_at,
+                       p.nota_pedido, p.cliente,
+                       CASE WHEN EXISTS (
+                           SELECT 1 FROM pedido_envios e2
+                           WHERE e2.pedido_id = e.pedido_id
+                             AND e2.estado_envio IN ('pendiente', 'armado')
+                       ) THEN 1 ELSE 0 END AS pedido_con_envios_activos
+                FROM pedido_envios e
+                JOIN pedidos p ON p.id = e.pedido_id
+                WHERE e.estado_envio = 'despachado'
+                  AND COALESCE(e.entregado_at, '') = ''
+                  AND p.estado != 'anulado'
+                  AND LOWER(
+                        COALESCE(
+                            NULLIF(p.estado_ciclo, ''),
+                            NULLIF(p.estado_despacho, ''),
+                            p.estado,
+                            ''
+                        )
+                      ) NOT IN ('anulado', 'devuelto')
+                ORDER BY e.despachado_at ASC, e.id ASC
+                LIMIT ?
+                """,
+                (limite_seguro * 3,),
+            ).fetchall()
+
+        pendientes: list[dict[str, Any]] = []
+        for r in rows:
+            despachado = _parsear_timestamp_pedido(str(r["despachado_at"] or ""))
+            if despachado is None or despachado > corte:
+                continue
+
+            estimada = _parsear_fecha_demora(str(r["demora_estimada_at"] or ""))
+            if estimada is not None and estimada >= hoy:
+                continue
+
+            horas_espera = round((ref_ahora - despachado).total_seconds() / 3600.0, 1)
+            nivel_envio = clasificar_nivel(horas_espera, umbrales)
+            if filtro_nivel is not None and nivel_envio != filtro_nivel:
+                continue
+
+            pendientes.append(
+                {
+                    "envio_id": int(r["envio_id"]),
+                    "pedido_id": int(r["pedido_id"]),
+                    "nota_pedido": str(r["nota_pedido"] or ""),
+                    "cliente": str(r["cliente"] or ""),
+                    "numero_envio": int(r["numero_envio"] or 1),
+                    "bultos": int(r["bultos"] or 1),
+                    "logistica": str(r["logistica"] or ""),
+                    "numero_guia": str(r["numero_guia"] or ""),
+                    "despachado_at": str(r["despachado_at"] or ""),
+                    "horas_espera": horas_espera,
+                    "nivel": nivel_envio,
+                    "demora_motivo": str(r["demora_motivo"] or ""),
+                    "demora_estimada_at": str(r["demora_estimada_at"] or ""),
+                    "pedido_con_envios_activos": bool(r["pedido_con_envios_activos"]),
+                }
+            )
+            if len(pendientes) >= limite_seguro:
+                break
+        return pendientes
 
 
 __all__ = [

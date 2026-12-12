@@ -14,6 +14,15 @@ from src.ui.components.admin_operations_bar import (
 )
 
 
+def _badge_por_texto(fila, prefijo: str):
+    """Localiza el badge del panel cuyo texto comienza con `prefijo`."""
+    for control in fila.controls:
+        texto = control.content.controls[1].value
+        if str(texto).startswith(prefijo):
+            return control
+    raise AssertionError(f"No se encontró badge '{prefijo}'")
+
+
 class TestAdminOperationalTracking(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -63,9 +72,10 @@ class TestAdminOperationalTracking(unittest.TestCase):
         panel = construir_panel_seguimiento_admin(self.mock_interfaz)
         self.assertTrue(panel.visible)
         fila = panel.content
-        self.assertEqual(len(fila.controls), 2)
+        self.assertEqual(len(fila.controls), 3)
         self.assertIn("Full: Sin envíos activos", fila.controls[0].content.controls[1].value)
         self.assertIn("Fábrica: Sin remitos activos", fila.controls[1].content.controls[1].value)
+        self.assertIn("Sin entrega: 0", fila.controls[2].content.controls[1].value)
 
     def test_seguimiento_mercado_full_proceso_y_cierre_total(self):
         """
@@ -127,7 +137,7 @@ class TestAdminOperationalTracking(unittest.TestCase):
         self.assertTrue(panel.visible)
 
         # Debe mostrarse el badge de fábrica
-        badge_fab = panel.content.controls[-1]
+        badge_fab = _badge_por_texto(panel.content, "Fábrica:")
         texto_fab = badge_fab.content.controls[1].value
         self.assertIn("Fábrica: 50% (En control)", texto_fab)
 
@@ -135,7 +145,7 @@ class TestAdminOperationalTracking(unittest.TestCase):
         self.store.finalizar_plan_ingreso_fabrica(plan_id, picker="carlos")
 
         actualizar_seguimiento_operativo_admin(self.mock_interfaz)
-        badge_fab_cerrado = panel.content.controls[-1]
+        badge_fab_cerrado = _badge_por_texto(panel.content, "Fábrica:")
         texto_cerrado = badge_fab_cerrado.content.controls[1].value
         self.assertIn("Fábrica: Cerrado con 50%", texto_cerrado)
 
@@ -144,7 +154,7 @@ class TestAdminOperationalTracking(unittest.TestCase):
         self.store.crear_plan_ingreso_fabrica("Remito Fabrica 101", "remito101.xlsx", "admin", items2)
 
         actualizar_seguimiento_operativo_admin(self.mock_interfaz)
-        badge_fab_nuevo = panel.content.controls[-1]
+        badge_fab_nuevo = _badge_por_texto(panel.content, "Fábrica:")
         texto_nuevo = badge_fab_nuevo.content.controls[1].value
         self.assertIn("Fábrica: 0% (En control)", texto_nuevo)
 

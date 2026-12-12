@@ -146,7 +146,7 @@ class FletGuiTests(unittest.TestCase):
             str(Path(__file__).resolve().parent.parent / "src" / "img" / "ultratech.ico"),
         )
         # Comandos para administrador en secciones del sidebar rediseñado (sin duplicados; Crear Etiqueta y Gestionar inventario son rápidos)
-        self.assertEqual(len(interfaz.controles_tarea), 25)
+        self.assertEqual(len(interfaz.controles_tarea), 27)
         bienvenida = cast(ft.Container, interfaz.conversacion.controls[0])
         contenido = cast(ft.Column, bienvenida.content)
         self.assertEqual(cast(ft.Text, contenido.controls[0]).value, "Agente")
@@ -291,7 +291,7 @@ class FletGuiTests(unittest.TestCase):
 
         self.assertEqual(menu.procesamientos, [])
         self.assertEqual(len(page.dialogos), 1)
-        self.assertEqual(len(interfaz.controles_tarea), 11)
+        self.assertEqual(len(interfaz.controles_tarea), 12)
 
     def test_admin_cannot_process_or_simulate(self):
         interfaz, menu, page = self.crear_interfaz(role="administrador")

@@ -324,7 +324,7 @@ def test_sidebar_y_comandos_aislamiento_por_rol(tmp_path: Path):
     secciones_desp = obtener_secciones_rol(itf_desp)
     titulos_desp = [s.titulo for s in secciones_desp]
     assert titulos_desp == ["DESPACHO", "HERRAMIENTAS"]
-    assert [it[0] for it in secciones_desp[0].items] == ["Despacho"]
+    assert [it[0] for it in secciones_desp[0].items] == ["Despacho", "Envíos sin entrega"]
 
     cmds_desp = [c[0] for c in obtener_comandos_rol("despachador", itf_desp)]
     assert cmds_desp == ["Despacho"]
