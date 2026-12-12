@@ -7,7 +7,7 @@ import sqlite3
 
 from ..core.sqlite_migrations import MigrationStep, aplicar_migraciones_sqlite
 
-ORDERS_SCHEMA_VERSION = 10
+ORDERS_SCHEMA_VERSION = 11
 
 _COLUMNAS_PEDIDO_COMPLETO = (
     "id, nota_pedido, numero_pedido, cliente, bultos, logistica, armador, "
@@ -584,6 +584,18 @@ def _crear_esquema_envios_sin_entrega_v10(connection: sqlite3.Connection) -> Non
     )
 
 
+def _crear_esquema_eta_backorders_v11(connection: sqlite3.Connection) -> None:
+    """Agrega origen, última actualización y cobertura de ETA en `pedido_backorders`."""
+    cols = {r["name"] for r in connection.execute("PRAGMA table_info(pedido_backorders)").fetchall()}
+    for columna, definicion in (
+        ("eta_origen", "TEXT NOT NULL DEFAULT ''"),
+        ("eta_actualizada_at", "TEXT NOT NULL DEFAULT ''"),
+        ("eta_cobertura", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if columna not in cols:
+            connection.execute(f"ALTER TABLE pedido_backorders ADD COLUMN {columna} {definicion}")
+
+
 _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "Tablas e índices base de pedidos, clientes, cierres y planes", _crear_tablas_base_pedidos),
     MigrationStep(2, "Columnas incrementales y CHECK docx de pedidos", _migrar_esquemas_y_columnas_pedidos),
@@ -595,6 +607,7 @@ _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(8, "Inspección de devoluciones RMA por línea (vendible vs. cuarentena/merma)", _crear_esquema_rma_v8),
     MigrationStep(9, "Escaneo QR de bultos por envío parcial (pedido_envios)", _crear_esquema_despacho_envio_bultos_v9),
     MigrationStep(10, "Demora logística informada e índice de envíos despachados sin entrega", _crear_esquema_envios_sin_entrega_v10),
+    MigrationStep(11, "Origen, actualización y cobertura de ETA en backorders de reposición", _crear_esquema_eta_backorders_v11),
 )
 
 

@@ -46,6 +46,9 @@ class BackorderRepository:
             "prioridad": str(row["prioridad"] or "normal"),
             "estado": str(row["estado"] or "pendiente"),
             "eta_estimada": str(row["eta_estimada"] or ""),
+            "eta_origen": str(row["eta_origen"] or ""),
+            "eta_actualizada_at": str(row["eta_actualizada_at"] or ""),
+            "eta_cobertura": str(row["eta_cobertura"] or ""),
             "created_at": str(row["created_at"] or ""),
             "updated_at": str(row["updated_at"] or ""),
         }
@@ -404,3 +407,136 @@ __all__ = [
     "ESTADOS_BACKORDER",
     "PRIORIDADES_BACKORDER",
 ]
+
+    def listar_backorders_abiertos_por_skus(self, skus: Any) -> list[dict[str, Any]]:
+        """Lista backorders pendientes o parcialmente asignados para los SKUs indicados."""
+        codigos = {str(sku or "").strip().upper() for sku in skus if str(sku or "").strip()}
+        if not codigos:
+            return []
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT * FROM pedido_backorders
+                WHERE estado IN ('pendiente', 'parcialmente_asignado')
+                  AND cantidad_pendiente > 0
+                ORDER BY {_ORDEN_FIFO_SQL}
+                """
+            ).fetchall()
+        filtrados = [
+            self._map_row(r) for r in rows
+            if str(r["product_code"] or "").strip().upper() in codigos
+        ]
+        return filtrados
+
+    def actualizar_eta_masiva(
+        self,
+        cambios: Any,
+        *,
+        origen: str = "pedido_fabrica",
+        referencia: str = "",
+        usuario: str,
+        rol: str,
+    ) -> dict[str, Any]:
+        """Actualiza masivamente la ETA de backorders abiertos en una sola transacción `BEGIN IMMEDIATE`.ச்சர்"""
+        if (rol or "").strip().lower() != "administrador":
+            raise OrderValidationError("Solo un administrador puede actualizar masivamente las ETA de backorders.")
+        
+        lista_cambios = [dict(c) for c in cambios if c.get("backorder_id")]
+        if not lista_cambios:
+            return {"actualizados": 0, "conservados": 0, "revisar": 0, "omitidos": 0, "por_pedido": {}}
+
+        actualizados = 0
+        conservados = 0
+        revisar = 0
+        omitidos = 0
+        por_pedido: dict[int, list[dict[str, Any]]] = {}
+
+        with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for item in lista_cambios:
+                bo_id = int(item["backorder_id"])
+                eta_nueva = str(item["eta_nueva"] or "").strip()
+                accion = str(item.get("accion") or "actualizada").strip().lower()
+                cobertura = str(item.get("cobertura") or "completa").strip().lower()
+
+                row = connection.execute(
+                    "SELECT * FROM pedido_backorders WHERE id = ? AND estado IN ('pendiente', 'parcialmente_asignado') AND cantidad_pendiente > 0",
+                    (bo_id,),
+                ).fetchone()
+                if row is None:
+                    omitidos += 1
+                    continue
+
+                eta_anterior = str(row["eta_estimada"] or "")
+                if eta_anterior == eta_nueva and str(row["eta_origen"] or "") == origen:
+                    conservados += 1
+                    continue
+
+                if accion == "conservada" or accion == "marcada_revisar":
+                    revisar += 1
+                    eta_a_guardar = eta_anterior if eta_anterior else eta_nueva
+                else:
+                    eta_a_guardar = eta_nueva
+                    actualizados += 1
+
+                connection.execute(
+                    f"""
+                    UPDATE pedido_backorders
+                    SET eta_estimada = ?, eta_origen = ?, eta_actualizada_at = {_AHORA_SQL}, eta_cobertura = ?, updated_at = {_AHORA_SQL}
+                    WHERE id = ?
+                    """,
+                    (eta_a_guardar, origen, cobertura, bo_id),
+                )
+
+                ped_id = int(row["pedido_id"])
+                nota = str(row["nota_pedido"] or "")
+                sku = str(row["product_code"] or "")
+
+                detalle_evento = (
+                    f"ETA backorder #{bo_id} (SKU {sku}): {eta_anterior or 'sin ETA'} -> {eta_a_guardar} "
+                    f"({origen} · {cobertura} · {accion})"
+                )
+                registrar_evento_pedido_en_tx(
+                    connection,
+                    pedido_id=ped_id,
+                    nota_pedido=nota,
+                    tipo_evento="ETA_BACKORDER_ACTUALIZADA",
+                    estado_anterior=str(row["estado"]),
+                    estado_nuevo=str(row["estado"]),
+                    usuario=usuario,
+                    rol=rol,
+                    motivo=detalle_evento,
+                )
+
+                por_pedido.setdefault(ped_id, []).append({
+                    "backorder_id": bo_id,
+                    "nota_pedido": nota,
+                    "cliente": str(row["cliente"] or ""),
+                    "product_code": sku,
+                    "eta_anterior": eta_anterior,
+                    "eta_nueva": eta_a_guardar,
+                    "accion": accion,
+                    "cobertura": cobertura,
+                })
+
+            total_tocados = actualizados + revisar
+            if total_tocados > 0:
+                ref_txt = f" (ref: {referencia})" if referencia else ""
+                registrar_auditoria_en_tx(
+                    connection,
+                    usuario=usuario,
+                    accion="ETA_BACKORDERS_ACTUALIZADA",
+                    detalle=(
+                        f"Actualización masiva de ETA por pedido a fábrica{ref_txt}: "
+                        f"{actualizados} actualizadas, {revisar} revisadas/conservadas, {omitidos} omitidas"
+                    ),
+                )
+
+        return {
+            "actualizados": actualizados,
+            "conservados": conservados,
+            "revisar": revisar,
+            "omitidos": omitidos,
+            "por_pedido": por_pedido,
+        }
+
