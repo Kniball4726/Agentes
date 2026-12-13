@@ -18,9 +18,11 @@ from ..theme import ROJO
 from ..user_preferences import obtener_preferencias_usuario
 from .creador_etiquetas_componentes import (
     PanelContenidosCajas,
-    buscar_datos_pedido_por_remito,
     construir_fila_bultos_etiqueta,
+    precargar_datos_pedido_en_etiqueta,
 )
+from .etiquetas_asignaciones import PanelAsignacionesCajas
+from .etiquetas_remito import CargadorRemitoEtiquetas
 from .pedidos_crear_componentes import SelectorClientePedido, SelectorFechaRetiroPedido
 
 
@@ -34,6 +36,8 @@ def mostrar_dialogo_creador_etiquetas(interfaz: Any, _evento: Any = None) -> Non
 
     if hasattr(interfaz, "cerrar_drawer_si_movil"):
         interfaz.cerrar_drawer_si_movil()
+    if hasattr(interfaz, "_asegurar_file_picker"):
+        interfaz._asegurar_file_picker()
 
     direccion_input = ft.TextField(
         label="Dirección / Localidad (opcional)",
@@ -50,6 +54,16 @@ def mostrar_dialogo_creador_etiquetas(interfaz: Any, _evento: Any = None) -> Non
 
     selector_cliente = SelectorClientePedido(interfaz, on_cambio_callback=_al_elegir_cliente)
     selector_fecha = SelectorFechaRetiroPedido(interfaz)
+    modo_carga = ft.Dropdown(
+        label="Modo de etiquetado",
+        value="manual",
+        options=[
+            ft.DropdownOption(key="manual", text="Descripción manual por caja"),
+            ft.DropdownOption(key="remito", text="Asignar productos desde remito"),
+        ],
+        dense=True,
+        on_select=lambda _e: _actualizar_modo(),
+    )
 
     remito_input = ft.TextField(
         label="Número de Remito / Referencia *",
@@ -67,6 +81,7 @@ def mostrar_dialogo_creador_etiquetas(interfaz: Any, _evento: Any = None) -> Non
     )
 
     panel_cajas = PanelContenidosCajas(interfaz, bultos_iniciales=1)
+    panel_asignaciones = PanelAsignacionesCajas(interfaz, bultos_iniciales=1)
     bultos_input = ft.TextField(
         value="1",
         keyboard_type=ft.KeyboardType.NUMBER,
@@ -75,6 +90,32 @@ def mostrar_dialogo_creador_etiquetas(interfaz: Any, _evento: Any = None) -> Non
         dense=True,
     )
     mensaje_estado = ft.Text("", size=12, color=ft.Colors.RED_400)
+
+    def _al_cargar_remito(documento: Any, productos: tuple[Any, ...]) -> None:
+        if getattr(documento, "numero_remito", None):
+            remito_input.value = str(documento.numero_remito).strip()
+        if getattr(documento, "cliente", None):
+            selector_cliente.value = str(documento.cliente).strip()
+        direccion = str(getattr(documento, "direccion", "") or "").strip()
+        if direccion:
+            direccion_input.value = direccion
+        fecha_despacho = str(getattr(documento, "fecha_despacho", "") or "").strip()
+        if fecha_despacho:
+            selector_fecha.value = fecha_despacho
+        panel_asignaciones.establecer_productos(productos)
+        modo_carga.value = "remito"
+        _actualizar_modo(actualizar_ui=False)
+
+    cargador_remito = CargadorRemitoEtiquetas(interfaz, _al_cargar_remito)
+
+    def _actualizar_modo(*, actualizar_ui: bool = True) -> None:
+        es_remito = modo_carga.value == "remito"
+        cargador_remito.contenedor.visible = es_remito
+        btn_buscar_remito.visible = not es_remito
+        panel_asignaciones.contenedor.visible = es_remito
+        panel_cajas.contenedor.visible = not es_remito
+        if actualizar_ui and getattr(interfaz, "page", None):
+            interfaz.page.update()
 
     def _leer_bultos() -> int:
         try:
@@ -85,7 +126,10 @@ def mostrar_dialogo_creador_etiquetas(interfaz: Any, _evento: Any = None) -> Non
     def _ajustar_bultos(delta: int) -> None:
         nuevo = max(1, min(MAX_BULTOS_ETIQUETA_MANUAL, _leer_bultos() + delta))
         bultos_input.value = str(nuevo)
-        panel_cajas.sincronizar_cantidad(nuevo, actualizar_ui=True)
+        panel_cajas.sincronizar_cantidad(nuevo, actualizar_ui=False)
+        panel_asignaciones.sincronizar_cantidad(nuevo, actualizar_ui=False)
+        if getattr(interfaz, "page", None):
+            interfaz.page.update()
 
     def _al_cambiar_bultos(_e: Any) -> None:
         raw = (bultos_input.value or "").strip()
@@ -96,70 +140,74 @@ def mostrar_dialogo_creador_etiquetas(interfaz: Any, _evento: Any = None) -> Non
         except ValueError:
             return
         if 1 <= val <= MAX_BULTOS_ETIQUETA_MANUAL:
-            panel_cajas.sincronizar_cantidad(val, actualizar_ui=True)
+            panel_cajas.sincronizar_cantidad(val, actualizar_ui=False)
+            panel_asignaciones.sincronizar_cantidad(val, actualizar_ui=False)
+            if getattr(interfaz, "page", None):
+                interfaz.page.update()
 
     bultos_input.on_change = _al_cambiar_bultos
     fila_bultos = construir_fila_bultos_etiqueta(interfaz, bultos_input, _ajustar_bultos)
 
-    def _precargar_remito(_e: Any) -> None:
-        datos = buscar_datos_pedido_por_remito(getattr(interfaz, "order_store", None), remito_input.value or "")
-        if not datos:
-            mensaje_estado.value = "No se encontró un pedido registrado con ese remito; podés completar los datos manualmente."
-            mensaje_estado.color = ft.Colors.AMBER_400
-            interfaz.page.update()
-            return
-        selector_cliente.value = datos["cliente"]
-        if datos["direccion"]:
-            direccion_input.value = datos["direccion"]
-        bultos_input.value = str(datos["bultos"])
-        panel_cajas.sincronizar_cantidad(datos["bultos"], actualizar_ui=False)
-        if datos["logistica"] in LOGISTICA_OPCIONES:
-            selector_logistica.value = datos["logistica"]
-        if datos["fecha_retiro"]:
-            selector_fecha.value = datos["fecha_retiro"]
-        if datos["contenido_sugerido"]:
-            panel_cajas.input_general.value = datos["contenido_sugerido"]
-            panel_cajas.establecer_contenidos([datos["contenido_sugerido"]])
-        mensaje_estado.value = f"✓ Datos precargados desde el pedido '{remito_input.value.strip()}'."
-        mensaje_estado.color = ft.Colors.GREEN_400
-        interfaz.page.update()
-
+    btn_buscar_remito = ft.IconButton(
+        icon=ft.Icons.SEARCH,
+        tooltip="Buscar remito en pedidos para precargar datos",
+        icon_color=ROJO,
+        on_click=lambda _e: precargar_datos_pedido_en_etiqueta(
+            interfaz,
+            remito_input.value or "",
+            selector_cliente,
+            direccion_input,
+            bultos_input,
+            selector_logistica,
+            selector_fecha,
+            panel_cajas,
+            mensaje_estado,
+        ),
+    )
     fila_remito = ft.Row(
         [
             remito_input,
-            ft.IconButton(
-                icon=ft.Icons.SEARCH,
-                tooltip="Buscar remito en pedidos para precargar cliente, bultos e ítems",
-                icon_color=ROJO,
-                on_click=_precargar_remito,
-            ),
+            btn_buscar_remito,
         ],
         spacing=4,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
+    _actualizar_modo(actualizar_ui=False)
 
     def _emitir(formato: Literal["a4", "termica"]) -> None:
         mensaje_estado.value = ""
         cant = _leer_bultos()
-        if len(panel_cajas.obtener_contenidos()) != cant:
-            panel_cajas.sincronizar_cantidad(cant, actualizar_ui=False)
-
-        solicitud = SolicitudEtiquetaManual(
-            cliente=selector_cliente.value,
-            direccion=(direccion_input.value or "").strip(),
-            numero_remito=(remito_input.value or "").strip(),
-            cantidad_bultos=cant,
-            contenidos_por_caja=panel_cajas.obtener_contenidos(),
-            logistica=str(selector_logistica.value or "").strip(),
-            fecha_retiro=selector_fecha.value,
-            formato=formato,
-        )
         nom_usr = (
             getattr(usuario_actual, "nombre_identificador", None)
             or getattr(usuario_actual, "username", "Usuario")
         )
         carpeta_rotulos = interfaz.menu.carpeta_descuentos / "Rotulos"
         try:
+            if modo_carga.value == "remito":
+                if not cargador_remito.documento or not cargador_remito.productos:
+                    raise ValueError("Adjunta un remito legible antes de asignar productos.")
+                asignaciones = panel_asignaciones.obtener_asignaciones()
+                productos_remito = cargador_remito.productos
+                contenidos = ()
+            else:
+                if len(panel_cajas.obtener_contenidos()) != cant:
+                    panel_cajas.sincronizar_cantidad(cant, actualizar_ui=False)
+                asignaciones = ()
+                productos_remito = ()
+                contenidos = panel_cajas.obtener_contenidos()
+
+            solicitud = SolicitudEtiquetaManual(
+                cliente=selector_cliente.value,
+                direccion=(direccion_input.value or "").strip(),
+                numero_remito=(remito_input.value or "").strip(),
+                cantidad_bultos=cant,
+                contenidos_por_caja=contenidos,
+                logistica=str(selector_logistica.value or "").strip(),
+                fecha_retiro=selector_fecha.value,
+                formato=formato,
+                productos_remito=productos_remito,
+                asignaciones_por_caja=asignaciones,
+            )
             ruta_pdf = generar_etiquetas_manuales_pdf(
                 solicitud,
                 rol_usuario=rol_actual,
@@ -208,6 +256,8 @@ def mostrar_dialogo_creador_etiquetas(interfaz: Any, _evento: Any = None) -> Non
             width=ancho_dlg,
             content=ft.Column(
                 [
+                    modo_carga,
+                    cargador_remito.contenedor,
                     fila_remito,
                     selector_cliente.input_cliente,
                     selector_cliente.sugerencias_lista,
@@ -216,6 +266,7 @@ def mostrar_dialogo_creador_etiquetas(interfaz: Any, _evento: Any = None) -> Non
                     selector_logistica,
                     selector_fecha.fila_control,
                     panel_cajas.contenedor,
+                    panel_asignaciones.contenedor,
                     mensaje_estado,
                 ],
                 tight=True,

@@ -42,6 +42,22 @@ def _html_multilinea(texto: str, placeholder: str = "Sin detalle especificado") 
     return escape(texto).replace("\n", "<br/>")
 
 
+def _contenido_caja(solicitud: SolicitudEtiquetaManual, bulto_idx: int) -> str:
+    if solicitud.asignaciones_por_caja:
+        productos_por_id = {producto.linea_id: producto for producto in solicitud.productos_remito}
+        lineas = []
+        for asignacion in solicitud.asignaciones_por_caja[bulto_idx - 1]:
+            producto = productos_por_id[asignacion.linea_id]
+            identificador = f" [{producto.codigo}]" if producto.codigo else ""
+            lineas.append(
+                f"{asignacion.cantidad}x {producto.nombre}{identificador}"
+                f" | Lote: {asignacion.lote}"
+                f" | Vto: {asignacion.fecha_vencimiento.strftime('%d/%m/%Y')}"
+            )
+        return "\n".join(lineas)
+    return solicitud.contenidos_por_caja[bulto_idx - 1]
+
+
 def _tamano_cliente(texto: str, base: float) -> tuple[float, float]:
     n = len(texto)
     if n > 42:
@@ -61,7 +77,7 @@ def _construir_tarjeta_a4_manual(
     """Construye una etiqueta A4 grande (2 por hoja, ~19.2x12.6 cm) con QR grande de 5.4 cm."""
     styles = getSampleStyleSheet()
     uid = f"MA4_{bulto_idx}_{id(solicitud)}"
-    contenido_caja = solicitud.contenidos_por_caja[bulto_idx - 1]
+    contenido_caja = _contenido_caja(solicitud, bulto_idx)
     cli_sz, cli_lead = _tamano_cliente(solicitud.cliente, base=20.0)
 
     est_hdr_i = ParagraphStyle(f"{uid}_hi", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=10, leading=12, textColor=colors.HexColor("#dc2626"))
@@ -216,7 +232,7 @@ def _construir_elementos_termica_manual(
     styles: Any,
 ) -> list[Any]:
     uid = f"MTR_{bulto_idx}_{id(solicitud)}"
-    contenido_caja = solicitud.contenidos_por_caja[bulto_idx - 1]
+    contenido_caja = _contenido_caja(solicitud, bulto_idx)
     cli_sz, cli_lead = _tamano_cliente(solicitud.cliente, base=14.0)
 
     est_hi = ParagraphStyle(f"{uid}_hi", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8.5, leading=10, textColor=colors.HexColor("#dc2626"))

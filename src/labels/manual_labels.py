@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
+import json
 import logging
 from pathlib import Path
 import re
@@ -25,12 +27,16 @@ ROLES_AUTORIZADOS_ETIQUETAS_MANUALES = frozenset({"administrador", "operador"})
 MAX_BULTOS_ETIQUETA_MANUAL = 100
 MAX_CHARS_CONTENIDO_VISIBLE = 380
 MAX_CHARS_CONTENIDO_QR = 70
+MAX_BYTES_PAYLOAD_QR_MANUAL = 512
 
 _RE_CONTROL_NO_NL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+")
 
 __all__ = [
     "ETIQUETAS_MANUALES_POR_HOJA_A4",
+    "AsignacionProductoCaja",
     "MAX_BULTOS_ETIQUETA_MANUAL",
+    "MAX_BYTES_PAYLOAD_QR_MANUAL",
+    "ProductoRemitoEtiquetable",
     "QR_TAMANO_A4_CM",
     "QR_TAMANO_TERMICO_CM",
     "ROLES_AUTORIZADOS_ETIQUETAS_MANUALES",
@@ -39,6 +45,26 @@ __all__ = [
     "generar_etiquetas_manuales_pdf",
     "validar_solicitud_etiqueta_manual",
 ]
+
+
+@dataclass(frozen=True)
+class ProductoRemitoEtiquetable:
+    """Línea de producto extraída del comprobante que limita la asignación total."""
+
+    linea_id: int
+    codigo: str
+    nombre: str
+    cantidad: int
+
+
+@dataclass(frozen=True)
+class AsignacionProductoCaja:
+    """Cantidad de una línea del remito asignada a una caja y a un lote concreto."""
+
+    linea_id: int
+    cantidad: int
+    lote: str
+    fecha_vencimiento: date
 
 
 @dataclass(frozen=True)
@@ -54,6 +80,8 @@ class SolicitudEtiquetaManual:
     fecha_retiro: str = ""
     formato: Literal["a4", "termica"] = "a4"
     numero_envio: int | None = None
+    productos_remito: tuple[ProductoRemitoEtiquetable, ...] = field(default_factory=tuple)
+    asignaciones_por_caja: tuple[tuple[AsignacionProductoCaja, ...], ...] = field(default_factory=tuple)
 
 
 def _limpiar_linea(texto: str, max_len: int = 120) -> str:
@@ -103,6 +131,12 @@ def validar_solicitud_etiqueta_manual(solicitud: SolicitudEtiquetaManual) -> Sol
         texto_caja = contenidos_raw[idx] if idx < len(contenidos_raw) else (contenidos_raw[-1] if contenidos_raw else "")
         contenidos_norm.append(_limpiar_multilinea(texto_caja))
 
+    productos_remito, asignaciones_por_caja = _validar_trazabilidad_por_caja(
+        solicitud.productos_remito,
+        solicitud.asignaciones_por_caja,
+        solicitud.cantidad_bultos,
+    )
+
     return SolicitudEtiquetaManual(
         cliente=cliente,
         numero_remito=remito,
@@ -113,7 +147,92 @@ def validar_solicitud_etiqueta_manual(solicitud: SolicitudEtiquetaManual) -> Sol
         fecha_retiro=_limpiar_linea(solicitud.fecha_retiro, max_len=30),
         formato=formato,  # type: ignore[arg-type]
         numero_envio=numero_envio,
+        productos_remito=productos_remito,
+        asignaciones_por_caja=asignaciones_por_caja,
     )
+
+
+def _validar_trazabilidad_por_caja(
+    productos_remito: tuple[ProductoRemitoEtiquetable, ...],
+    asignaciones_por_caja: tuple[tuple[AsignacionProductoCaja, ...], ...],
+    cantidad_bultos: int,
+) -> tuple[tuple[ProductoRemitoEtiquetable, ...], tuple[tuple[AsignacionProductoCaja, ...], ...]]:
+    productos = tuple(productos_remito or ())
+    asignaciones = tuple(tuple(caja) for caja in (asignaciones_por_caja or ()))
+    if not productos and not asignaciones:
+        return (), ()
+    if not productos:
+        raise ValueError("No hay líneas de productos del remito para validar las asignaciones.")
+    if len(asignaciones) != cantidad_bultos:
+        raise ValueError("Debe existir una lista de asignaciones para cada caja.")
+
+    productos_norm: list[ProductoRemitoEtiquetable] = []
+    cantidades_por_linea: dict[int, int] = {}
+    for producto in productos:
+        if isinstance(producto.linea_id, bool) or not isinstance(producto.linea_id, int) or producto.linea_id < 0:
+            raise ValueError("Cada producto del remito debe tener un identificador de línea válido.")
+        if producto.linea_id in cantidades_por_linea:
+            raise ValueError(f"El identificador de línea {producto.linea_id} está repetido.")
+        if isinstance(producto.cantidad, bool) or not isinstance(producto.cantidad, int) or producto.cantidad < 1:
+            raise ValueError(f"La cantidad del producto '{producto.nombre}' debe ser un entero positivo.")
+        codigo = _limpiar_linea(producto.codigo, max_len=60)
+        nombre = _limpiar_linea(producto.nombre, max_len=120)
+        if not codigo and not nombre:
+            raise ValueError("Cada producto del remito debe tener código o descripción.")
+        productos_norm.append(
+            ProductoRemitoEtiquetable(
+                linea_id=producto.linea_id,
+                codigo=codigo,
+                nombre=nombre or codigo,
+                cantidad=producto.cantidad,
+            )
+        )
+        cantidades_por_linea[producto.linea_id] = 0
+
+    asignaciones_norm: list[tuple[AsignacionProductoCaja, ...]] = []
+    productos_por_id = {producto.linea_id: producto for producto in productos_norm}
+    for indice_caja, asignaciones_caja in enumerate(asignaciones, start=1):
+        caja_norm: list[AsignacionProductoCaja] = []
+        for asignacion in asignaciones_caja:
+            producto = productos_por_id.get(asignacion.linea_id)
+            if producto is None:
+                raise ValueError(
+                    f"La asignación de la caja {indice_caja} referencia un producto inexistente del remito."
+                )
+            if (
+                isinstance(asignacion.cantidad, bool)
+                or not isinstance(asignacion.cantidad, int)
+                or asignacion.cantidad < 1
+            ):
+                raise ValueError(f"La cantidad asignada en la caja {indice_caja} debe ser un entero positivo.")
+            lote = _limpiar_linea(asignacion.lote, max_len=80)
+            if not lote:
+                raise ValueError(f"Debes ingresar el lote del producto '{producto.nombre}' en la caja {indice_caja}.")
+            vencimiento = asignacion.fecha_vencimiento
+            if not isinstance(vencimiento, date) or isinstance(vencimiento, datetime):
+                raise ValueError(
+                    f"Debes ingresar una fecha de vencimiento válida para '{producto.nombre}' en la caja {indice_caja}."
+                )
+            cantidades_por_linea[producto.linea_id] += asignacion.cantidad
+            caja_norm.append(
+                AsignacionProductoCaja(
+                    linea_id=asignacion.linea_id,
+                    cantidad=asignacion.cantidad,
+                    lote=lote,
+                    fecha_vencimiento=vencimiento,
+                )
+            )
+        asignaciones_norm.append(tuple(caja_norm))
+
+    for producto in productos_norm:
+        cantidad_asignada = cantidades_por_linea[producto.linea_id]
+        if cantidad_asignada > producto.cantidad:
+            raise ValueError(
+                f"El producto '{producto.nombre}' supera la cantidad del remito "
+                f"({cantidad_asignada} asignadas de {producto.cantidad})."
+            )
+
+    return tuple(productos_norm), tuple(asignaciones_norm)
 
 
 def construir_payload_qr_manual(solicitud: SolicitudEtiquetaManual, bulto_idx: int) -> str:
@@ -141,7 +260,29 @@ def construir_payload_qr_manual(solicitud: SolicitudEtiquetaManual, bulto_idx: i
         if len(resumen) > MAX_CHARS_CONTENIDO_QR:
             resumen = resumen[: MAX_CHARS_CONTENIDO_QR - 1].rstrip() + "…"
         partes.append(f"CONTENIDO:{resumen}")
-    return "|".join(partes)
+    if solicitud.asignaciones_por_caja and 0 < bulto_idx <= len(solicitud.asignaciones_por_caja):
+        productos_por_id = {producto.linea_id: producto for producto in solicitud.productos_remito}
+        trazabilidad = [
+            {
+                "c": productos_por_id[asignacion.linea_id].codigo,
+                "p": productos_por_id[asignacion.linea_id].nombre,
+                "q": asignacion.cantidad,
+                "l": asignacion.lote,
+                "v": asignacion.fecha_vencimiento.isoformat(),
+            }
+            for asignacion in solicitud.asignaciones_por_caja[bulto_idx - 1]
+        ]
+        if trazabilidad:
+            raw = json.dumps(trazabilidad, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+            partes.append(f"TRAZA1:{encoded}")
+    payload = "|".join(partes)
+    if len(payload.encode("utf-8")) > MAX_BYTES_PAYLOAD_QR_MANUAL:
+        raise ValueError(
+            "El contenido de esta caja excede el límite legible del QR. "
+            "Reduce la cantidad de líneas o el largo de sus datos."
+        )
+    return payload
 
 
 def generar_etiquetas_manuales_pdf(

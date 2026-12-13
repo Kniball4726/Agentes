@@ -7,6 +7,13 @@
       "source": "rampstackco/claude-skills",
       "sourceType": "github"
     },
+    "docker-build-strategies": {
+      "commit": "8dda0341f9789928a2bc94d76b5fa822500ad830",
+      "computedHash": "0b6b2ea39f0899c4f45aaf79f2e37c33fd54ae57d0529f2b0c1a7bf0ae799ccb",
+      "skillPath": "skills/docker-build-strategies/SKILL.md",
+      "source": "docker/skills",
+      "sourceType": "github"
+    },
     "order-management-system": {
       "commit": "fa38550a7fa27626246146dd856a5c4775fb3254",
       "computedHash": "f9d0f0fd993910b0eeb03f89cb33cc1da6c8fa90da6b3175a81c83c65daf9215",

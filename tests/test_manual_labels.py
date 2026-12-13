@@ -291,15 +291,15 @@ def test_escenario_5_payload_qr_compatible_con_escaner_y_flujo_ui_modal(tmp_path
     dlg = page.dialogos[0]
     controles = dlg.content.content.controls
 
-    # Rellenar remito (controls[0].controls[0]), cliente (controls[1]), bultos=2 y contenido
-    controles[0].controls[0].value = "0003-00077777"
-    controles[1].value = "CLIENTE MODAL UI"
-    # Sumar 1 bulto (botón + en fila_bultos -> controls[4])
-    btn_mas = controles[4].content.controls[1].controls[2]
+    # Rellenar remito (controls[2].controls[0]), cliente (controls[3]), bultos=2 y contenido
+    controles[2].controls[0].value = "0003-00077777"
+    controles[3].value = "CLIENTE MODAL UI"
+    # Sumar 1 bulto (botón + en fila_bultos -> controls[6])
+    btn_mas = controles[6].content.controls[1].controls[2]
     btn_mas.on_click(None)
 
-    # Usar "Aplicar a todas" en panel_cajas (controls[7])
-    panel_col = controles[7].content.controls
+    # Usar "Aplicar a todas" en panel_cajas (controls[9])
+    panel_col = controles[9].content.controls
     panel_col[1].controls[0].value = "6x Proteína + 2x Shaker"
     panel_col[1].controls[1].on_click(None)
 

@@ -19,8 +19,10 @@ from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
 
 from src.flet_gui import InterfazFlet
+from src.labels import ProductoRemitoEtiquetable
 from src.ui.controllers.batch_controller import BatchTaskController
 from src.ui.controllers.file_transfer_service import FileTransferService
+from src.ui.dialogs.etiquetas_remito import CargadorRemitoEtiquetas
 from src.ui.dialogs.pedidos_crear_componentes import SelectorComprobantePedido
 from src.ui.protocols import AppDependencies
 from src.ui.thread_safe_ui import ejecutar_en_loop_ui
@@ -307,3 +309,101 @@ def test_selector_comprobante_usa_data_dir_activo_y_evita_refresh_dashboard_en_m
     assert llamadas[0]["carpeta_destino"] == data_qa_dir / "pedidos_archivos"
     assert llamadas[0]["notificar_cambio_estado"] is False
     assert selector.ruta_comprobante == [pdf_falso]
+
+
+def test_cargador_etiquetas_precarga_productos_sin_efectos_de_pedido(
+    tmp_path: Path, monkeypatch
+) -> None:
+    data_qa_dir = tmp_path / "data_qa"
+    archivo = tmp_path / "remito.pdf"
+    archivo.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr("src.ui.dialogs.etiquetas_remito.get_data_dir", lambda: data_qa_dir)
+    documento = SimpleNamespace(
+        numero_remito="R-100",
+        cliente="Cliente QA",
+        direccion="Calle 1",
+        fecha_despacho="13/12/2026",
+        items=[SimpleNamespace(codigo="SKU-1", descripcion="Producto Uno", cantidad=8)],
+    )
+    monkeypatch.setattr(
+        "src.ui.dialogs.etiquetas_remito.parsear_comprobante_pedido",
+        lambda *_args: documento,
+    )
+    interfaz = MagicMock()
+    interfaz.secundario = "#aaaaaa"
+    interfaz.borde = "#333333"
+    interfaz.menu.ruta_excel_base = tmp_path / "Productos.xlsx"
+    interfaz.subir_archivos_desde_pc = AsyncMock(return_value=[archivo])
+    interfaz.page.update = MagicMock()
+    resultados: list[tuple[object, tuple[ProductoRemitoEtiquetable, ...]]] = []
+
+    cargador = CargadorRemitoEtiquetas(
+        interfaz,
+        lambda doc, productos: resultados.append((doc, productos)),
+    )
+
+    asyncio.run(cargador.seleccionar_comprobante())
+
+    assert cargador.documento is documento
+    assert cargador.productos == (
+        ProductoRemitoEtiquetable(0, "SKU-1", "Producto Uno", 8),
+    )
+    assert resultados == [(documento, cargador.productos)]
+    assert "1 producto(s) leído(s)" in cargador.estado.value
+    assert interfaz.subir_archivos_desde_pc.await_args.kwargs["carpeta_destino"] == (
+        data_qa_dir / "pedidos_archivos"
+    )
+    interfaz.order_store.buscar_pedido_por_hash.assert_not_called()
+
+
+def test_cargador_etiquetas_informa_fallos_de_parseo(tmp_path: Path, monkeypatch) -> None:
+    archivo = tmp_path / "remito.pdf"
+    archivo.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr("src.ui.dialogs.etiquetas_remito.get_data_dir", lambda: tmp_path)
+
+    def _fallar_parseo(*_args):
+        raise ValueError("PDF ilegible")
+
+    monkeypatch.setattr(
+        "src.ui.dialogs.etiquetas_remito.parsear_comprobante_pedido",
+        _fallar_parseo,
+    )
+    interfaz = MagicMock()
+    interfaz.secundario = "#aaaaaa"
+    interfaz.borde = "#333333"
+    interfaz.menu.ruta_excel_base = tmp_path / "Productos.xlsx"
+    interfaz.subir_archivos_desde_pc = AsyncMock(return_value=[archivo])
+    interfaz.page.update = MagicMock()
+    actualizaciones: list[object] = []
+
+    cargador = CargadorRemitoEtiquetas(interfaz, lambda doc, items: actualizaciones.append(doc))
+
+    asyncio.run(cargador.seleccionar_comprobante())
+
+    assert "PDF ilegible" in cargador.estado.value
+    assert cargador.documento is None
+    assert cargador.productos == ()
+    assert actualizaciones == []
+
+
+def test_cargador_etiquetas_no_cambia_estado_si_se_cancela_adjuntar(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr("src.ui.dialogs.etiquetas_remito.get_data_dir", lambda: tmp_path)
+    interfaz = MagicMock()
+    interfaz.secundario = "#aaaaaa"
+    interfaz.borde = "#333333"
+    interfaz.subir_archivos_desde_pc = AsyncMock(return_value=[])
+    interfaz.page.update = MagicMock()
+    parser = MagicMock()
+    monkeypatch.setattr("src.ui.dialogs.etiquetas_remito.parsear_comprobante_pedido", parser)
+    on_cargado = MagicMock()
+    cargador = CargadorRemitoEtiquetas(interfaz, on_cargado)
+
+    asyncio.run(cargador.seleccionar_comprobante())
+
+    assert cargador.documento is None
+    assert cargador.productos == ()
+    assert cargador.estado.value == "Adjunta un remito o comprobante para cargar sus productos."
+    parser.assert_not_called()
+    on_cargado.assert_not_called()

@@ -1,4 +1,4 @@
-"""Repositorio de cola de Backorders y asignación automática FIFO por antigüedad y prioridad."""
+"""Repositorio de cola de Backorders y asignaciÃ³n automÃ¡tica FIFO por antigÃ¼edad y prioridad."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ END ASC, created_at ASC, id ASC
 
 
 class BackorderRepository:
-    """Administra faltantes pendientes (`pedido_backorders`) y su liberación FIFO determinista."""
+    """Administra faltantes pendientes (`pedido_backorders`) y su liberaciÃ³n FIFO determinista."""
 
     def __init__(self, connect_fn: OrderConnectFn) -> None:
         self._connect = connect_fn
@@ -64,13 +64,13 @@ class BackorderRepository:
         usuario: str = "Sistema",
         rol: str = "",
     ) -> dict[str, Any]:
-        """Registra unidades faltantes de una línea de pedido en la cola de backorders."""
+        """Registra unidades faltantes de una lÃ­nea de pedido en la cola de backorders."""
         cant = int(cantidad)
         if cant < 1:
             raise OrderValidationError("La cantidad en backorder debe ser al menos 1.")
         prio = (prioridad or "normal").strip().lower()
         if prio not in PRIORIDADES_BACKORDER:
-            raise OrderValidationError(f"Prioridad de backorder inválida: '{prioridad}'.")
+            raise OrderValidationError(f"Prioridad de backorder invÃ¡lida: '{prioridad}'.")
 
         with self._connect() as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -79,7 +79,7 @@ class BackorderRepository:
                 (int(pedido_id),),
             ).fetchone()
             if ped is None:
-                raise OrderStoreError(f"No se encontró el pedido #{pedido_id}.")
+                raise OrderStoreError(f"No se encontrÃ³ el pedido #{pedido_id}.")
             ciclo = derivar_estado_ciclo(ped["estado"], ped["estado_despacho"], ped["estado_ciclo"])
             if ciclo in ("anulado", "devuelto", "entregado"):
                 raise OrderValidationError(f"No se puede registrar backorder sobre un pedido en estado '{ciclo}'.")
@@ -95,12 +95,12 @@ class BackorderRepository:
                 (int(pedido_item_id), int(pedido_id)),
             ).fetchone()
             if ln is None:
-                raise OrderStoreError(f"La línea #{pedido_item_id} no pertenece al pedido #{pedido_id}.")
+                raise OrderStoreError(f"La lÃ­nea #{pedido_item_id} no pertenece al pedido #{pedido_id}.")
 
             max_bo = int(ln["sol"]) - int(ln["cantidad_cancelada"] or 0) - int(ln["cantidad_despachada"] or 0)
             if cant > max_bo:
                 raise OrderValidationError(
-                    f"Cantidad en backorder ({cant}) supera el saldo activo de la línea ({max_bo})."
+                    f"Cantidad en backorder ({cant}) supera el saldo activo de la lÃ­nea ({max_bo})."
                 )
 
             cur = connection.execute(
@@ -143,7 +143,7 @@ class BackorderRepository:
                 connection,
                 usuario=usuario,
                 accion="REGISTRAR_BACKORDER",
-                detalle=f"Pedido #{ped['nota_pedido']} · SKU {ln['codigo']} x{cant} un. en backorder ({prio})",
+                detalle=f"Pedido #{ped['nota_pedido']} Â· SKU {ln['codigo']} x{cant} un. en backorder ({prio})",
             )
             recalcular_estado_pedido_en_tx(
                 connection,
@@ -163,14 +163,14 @@ class BackorderRepository:
         solo_activos: bool = True,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
-        """Lista backorders ordenados en estricto orden FIFO (prioridad + antigüedad)."""
+        """Lista backorders ordenados en estricto orden FIFO (prioridad + antigÃ¼edad)."""
         limite = max(1, min(int(limit or 100), 500))
         filtros: list[str] = []
         params: list[Any] = []
         if estado:
             est = estado.strip().lower()
             if est not in ESTADOS_BACKORDER:
-                raise OrderValidationError(f"Estado de backorder inválido: '{estado}'.")
+                raise OrderValidationError(f"Estado de backorder invÃ¡lido: '{estado}'.")
             filtros.append("estado = ?")
             params.append(est)
         elif solo_activos:
@@ -209,7 +209,7 @@ class BackorderRepository:
         *,
         ahora: datetime | None = None,
     ) -> list[dict[str, Any]]:
-        """Lista backorders activos cuya antigüedad supera `horas_sla` (por defecto 72h)."""
+        """Lista backorders activos cuya antigÃ¼edad supera `horas_sla` (por defecto 72h)."""
         umbral_h = max(1, int(horas_sla or DEFAULT_SLA_BACKORDERS_HORAS))
         ref_ahora = ahora or datetime.now()
         corte = ref_ahora - timedelta(hours=umbral_h)
@@ -242,10 +242,10 @@ class BackorderRepository:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute("SELECT * FROM pedido_backorders WHERE id = ?", (int(backorder_id),)).fetchone()
             if row is None:
-                raise OrderStoreError(f"No se encontró el backorder #{backorder_id}.")
+                raise OrderStoreError(f"No se encontrÃ³ el backorder #{backorder_id}.")
             nueva_prio = str(row["prioridad"]) if prioridad is None else prioridad.strip().lower()
             if nueva_prio not in PRIORIDADES_BACKORDER:
-                raise OrderValidationError(f"Prioridad inválida: '{prioridad}'.")
+                raise OrderValidationError(f"Prioridad invÃ¡lida: '{prioridad}'.")
             nueva_eta = str(row["eta_estimada"] or "") if eta_estimada is None else eta_estimada.strip()
             connection.execute(
                 f"UPDATE pedido_backorders SET prioridad = ?, eta_estimada = ?, updated_at = {_AHORA_SQL} WHERE id = ?",
@@ -255,7 +255,7 @@ class BackorderRepository:
                 connection,
                 usuario=usuario,
                 accion="ACTUALIZAR_BACKORDER",
-                detalle=f"Backorder #{backorder_id} (#{row['nota_pedido']} · {row['product_code']}): prioridad={nueva_prio}, ETA={nueva_eta or '-'}",
+                detalle=f"Backorder #{backorder_id} (#{row['nota_pedido']} Â· {row['product_code']}): prioridad={nueva_prio}, ETA={nueva_eta or '-'}",
             )
             act = connection.execute("SELECT * FROM pedido_backorders WHERE id = ?", (int(backorder_id),)).fetchone()
             return self._map_row(act)
@@ -268,7 +268,7 @@ class BackorderRepository:
         usuario: str = "Sistema",
         rol: str = "",
     ) -> dict[str, Any]:
-        """Asigna stock entrante a backorders del SKU en orden FIFO estricto, creando envíos pendientes."""
+        """Asigna stock entrante a backorders del SKU en orden FIFO estricto, creando envÃ­os pendientes."""
         sku = (product_code or "").strip()
         disponible = int(cantidad_entrante)
         if not sku or disponible <= 0:
@@ -309,7 +309,7 @@ class BackorderRepository:
                     (nuevo_pend, nueva_asig_bo, nuevo_est_bo, int(bo["id"])),
                 )
 
-                # Crear envío parcial pendiente listo para picking
+                # Crear envÃ­o parcial pendiente listo para picking
                 ped = connection.execute(
                     "SELECT nota_pedido, logistica, estado, estado_despacho, estado_ciclo FROM pedidos WHERE id = ?",
                     (pedido_id,),
@@ -361,20 +361,20 @@ class BackorderRepository:
                     estado_nuevo=ciclo_prev,
                     usuario=usuario,
                     rol=rol,
-                    motivo=f"FIFO SKU {bo['product_code']}: +{tomar} un. asignadas → Envío #{numero_envio} (pendiente: {nuevo_pend})",
+                    motivo=f"FIFO SKU {bo['product_code']}: +{tomar} un. asignadas â†’ EnvÃ­o #{numero_envio} (pendiente: {nuevo_pend})",
                 )
                 registrar_auditoria_en_tx(
                     connection,
                     usuario=usuario,
                     accion="ASIGNAR_BACKORDER_FIFO",
-                    detalle=f"Pedido #{nota} · SKU {bo['product_code']}: +{tomar} un. asignadas por FIFO (Envío #{numero_envio})",
+                    detalle=f"Pedido #{nota} Â· SKU {bo['product_code']}: +{tomar} un. asignadas por FIFO (EnvÃ­o #{numero_envio})",
                 )
                 recalcular_estado_pedido_en_tx(
                     connection,
                     pedido_id,
                     usuario=usuario,
                     rol=rol,
-                    motivo=f"Asignación FIFO SKU {bo['product_code']} (+{tomar} un.)",
+                    motivo=f"AsignaciÃ³n FIFO SKU {bo['product_code']} (+{tomar} un.)",
                 )
                 asignaciones.append(
                     {
@@ -399,14 +399,6 @@ class BackorderRepository:
             "sobrante": restante,
             "asignaciones": asignaciones,
         }
-
-
-__all__ = [
-    "BackorderRepository",
-    "DEFAULT_SLA_BACKORDERS_HORAS",
-    "ESTADOS_BACKORDER",
-    "PRIORIDADES_BACKORDER",
-]
 
     def listar_backorders_abiertos_por_skus(self, skus: Any) -> list[dict[str, Any]]:
         """Lista backorders pendientes o parcialmente asignados para los SKUs indicados."""
@@ -437,10 +429,10 @@ __all__ = [
         usuario: str,
         rol: str,
     ) -> dict[str, Any]:
-        """Actualiza masivamente la ETA de backorders abiertos en una sola transacción `BEGIN IMMEDIATE`.ச்சர்"""
+        """Actualiza masivamente la ETA de backorders abiertos en una sola transacción BEGIN IMMEDIATE."""
         if (rol or "").strip().lower() != "administrador":
             raise OrderValidationError("Solo un administrador puede actualizar masivamente las ETA de backorders.")
-        
+
         lista_cambios = [dict(c) for c in cambios if c.get("backorder_id")]
         if not lista_cambios:
             return {"actualizados": 0, "conservados": 0, "revisar": 0, "omitidos": 0, "por_pedido": {}}
@@ -472,7 +464,7 @@ __all__ = [
                     conservados += 1
                     continue
 
-                if accion == "conservada" or accion == "marcada_revisar":
+                if accion in ("conservada", "marcada_revisar"):
                     revisar += 1
                     eta_a_guardar = eta_anterior if eta_anterior else eta_nueva
                 else:
@@ -540,3 +532,10 @@ __all__ = [
             "por_pedido": por_pedido,
         }
 
+
+__all__ = [
+    "BackorderRepository",
+    "DEFAULT_SLA_BACKORDERS_HORAS",
+    "ESTADOS_BACKORDER",
+    "PRIORIDADES_BACKORDER",
+]

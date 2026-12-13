@@ -7,6 +7,7 @@ from typing import Any
 import flet as ft
 
 from ...labels.manual_labels import MAX_BULTOS_ETIQUETA_MANUAL
+from ...orders import LOGISTICA_OPCIONES
 from ..theme import ROJO
 
 
@@ -155,6 +156,41 @@ def buscar_datos_pedido_por_remito(order_store: Any, remito: str) -> dict[str, A
         "fecha_retiro": str(getattr(pedido, "fecha_retiro", "") or "").strip(),
         "contenido_sugerido": resumen_items,
     }
+
+
+def precargar_datos_pedido_en_etiqueta(
+    interfaz: Any,
+    remito: str,
+    selector_cliente: Any,
+    direccion_input: ft.TextField,
+    bultos_input: ft.TextField,
+    selector_logistica: ft.Dropdown,
+    selector_fecha: Any,
+    panel_cajas: PanelContenidosCajas,
+    mensaje_estado: ft.Text,
+) -> None:
+    """Aplica al modo manual los datos del pedido encontrado por remito."""
+    datos = buscar_datos_pedido_por_remito(getattr(interfaz, "order_store", None), remito)
+    if not datos:
+        mensaje_estado.value = "No se encontró un pedido registrado con ese remito; podés completar los datos manualmente."
+        mensaje_estado.color = ft.Colors.AMBER_400
+        interfaz.page.update()
+        return
+    selector_cliente.value = datos["cliente"]
+    if datos["direccion"]:
+        direccion_input.value = datos["direccion"]
+    bultos_input.value = str(datos["bultos"])
+    panel_cajas.sincronizar_cantidad(datos["bultos"], actualizar_ui=False)
+    if datos["logistica"] in LOGISTICA_OPCIONES:
+        selector_logistica.value = datos["logistica"]
+    if datos["fecha_retiro"]:
+        selector_fecha.value = datos["fecha_retiro"]
+    if datos["contenido_sugerido"]:
+        panel_cajas.input_general.value = datos["contenido_sugerido"]
+        panel_cajas.establecer_contenidos([datos["contenido_sugerido"]])
+    mensaje_estado.value = f"✓ Datos precargados desde el pedido '{remito.strip()}'."
+    mensaje_estado.color = ft.Colors.GREEN_400
+    interfaz.page.update()
 
 
 def construir_fila_bultos_etiqueta(

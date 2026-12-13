@@ -12,6 +12,7 @@ from ..paths import get_data_dir
 from .replenishment_eta import (
     PLAZO_DEFAULT_DIAS,
     PlazoConfig,
+    PlazoInvalidoError,
     validar_plazo,
 )
 
@@ -55,8 +56,8 @@ def cargar_config_eta() -> PlazoConfig:
                     continue
                 try:
                     por_producto[sku] = validar_plazo(v)
-                except Exception:
-                    continue
+                except PlazoInvalidoError as exc:
+                    logger.warning("Ignorando override de producto inválido '%s': %s", sku, exc)
 
         return PlazoConfig(
             global_dias=global_dias,
