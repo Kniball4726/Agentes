@@ -1,7 +1,7 @@
 # Plan Técnico: 021 - Etiquetado por Remito con Trazabilidad de Lotes
 
 - **Spec asociada:** [`./spec.md`](./spec.md)
-- **Estado:** `Approved`
+- **Estado:** `Completed`
 - **Fecha:** `2026-12-13`
 - **ADRs relacionados:** `Ninguno`; no se modifican contratos REST ni esquemas persistentes.
 

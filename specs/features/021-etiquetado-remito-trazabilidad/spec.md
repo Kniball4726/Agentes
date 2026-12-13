@@ -1,7 +1,7 @@
 # Especificación Funcional: 021 - Etiquetado por Remito con Trazabilidad de Lotes
 
 - **ID:** `021-etiquetado-remito-trazabilidad`
-- **Estado:** `In Progress`
+- **Estado:** `Implemented`
 - **Autor:** `StockAgent / usuario`
 - **Fecha:** `2026-12-13`
 - **Módulos / Superficies estimadas:** `UI Flet / Lectura de comprobantes / Generación de etiquetas QR / Auditoría / Documentación SOP`
@@ -148,8 +148,8 @@ Decisiones confirmadas por el usuario el `2026-12-13`:
 
 ## 9. Criterio de Definición de Hecho (DoD)
 
-- [ ] Cada RF tiene pruebas automatizadas que cubren su comportamiento y sus casos borde.
-- [ ] Cumplimiento validado contra `specs/constitution.md`, en especial SoD, seguridad de archivos, auditoría y aislamiento QA/Producción.
-- [ ] Las puertas aplicables de CI están en verde (`ruff`, `compileall`, `pytest`).
-- [ ] Documentación operativa actualizada y manuales por rol regenerados si corresponde.
-- [ ] La especificación fue aprobada y el plan técnico y las tareas fueron aprobados antes de iniciar la implementación.
+- [x] Cada RF tiene pruebas automatizadas que cubren su comportamiento y sus casos borde.
+- [x] Cumplimiento validado contra `specs/constitution.md`, en especial SoD, seguridad de archivos, auditoría y aislamiento QA/Producción.
+- [x] Las puertas aplicables de CI están en verde (`ruff`, `compileall`, `pytest`).
+- [x] Documentación operativa actualizada y manuales por rol regenerados si corresponde.
+- [x] La especificación fue aprobada y el plan técnico y las tareas fueron aprobados antes de iniciar la implementación.

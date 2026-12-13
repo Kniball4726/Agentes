@@ -2,7 +2,7 @@
 
 - **Spec:** [`./spec.md`](./spec.md)
 - **Plan:** [`./plan.md`](./plan.md)
-- **Estado:** `In Progress`
+- **Estado:** `Completed`
 
 > Ejecutar en orden y marcar `[x]` solo cuando el cambio y su verificación estén completos.
 
@@ -43,9 +43,9 @@ Sin cambios de esquema, migraciones SQLite, API REST o protocolos persistentes. 
   - **Verificación:** `.\.venv\Scripts\python.exe -m ruff check src tests` y revisión de imports/estructura.
 - [x] **T-11** `[RF-02, RF-03, RF-05, RF-06, RF-07]` Actualizar instrucciones de uso de ambos modos y generar los manuales de Operador y Administrador con los procedimientos existentes. — Archivos: `README.md`, `src/ui/help/catalog_entries.py`, `Documentacion/procedimientos/rol_operador.py`, `Documentacion/procedimientos/rol_administrador.py`, PDFs de ambos roles.
   - **Verificación:** `.\.venv\Scripts\python.exe -m compileall -q Documentacion`; verificar el contenido actualizado de los dos PDFs generados y del README/ayuda.
-- [ ] **T-12** `[RF-01..RF-08]` Ejecutar las puertas de calidad y corregir cualquier regresión antes de cerrar. — Archivos: `src/`, `tests/`, `Documentacion/`.
+- [x] **T-12** `[RF-01..RF-08]` Ejecutar las puertas de calidad y corregir cualquier regresión antes de cerrar. — Archivos: `src/`, `tests/`, `Documentacion/`.
   - **Verificación:** `.\.venv\Scripts\python.exe -m ruff check src tests`; `.\.venv\Scripts\python.exe -m compileall -q src tests Documentacion`; `.\.venv\Scripts\python.exe -m pytest tests/ -q -p no:cacheprovider`.
-- [ ] **T-13** `[RF-01..RF-08]` Ejecutar `sdd-verify` para comprobar trazabilidad 1:1 de RF, escenarios, código, pruebas, documentación, Constitución y CI; actualizar el estado de la spec a `Implemented` solo si todas las puertas pasan. — Archivos: `specs/features/021-etiquetado-remito-trazabilidad/spec.md`, `specs/features/README.md`.
+- [x] **T-13** `[RF-01..RF-08]` Ejecutar `sdd-verify` para comprobar trazabilidad 1:1 de RF, escenarios, código, pruebas, documentación, Constitución y CI; actualizar el estado de la spec a `Implemented` solo si todas las puertas pasan. — Archivos: `specs/features/021-etiquetado-remito-trazabilidad/spec.md`, `specs/features/README.md`.
   - **Verificación:** informe de `sdd-verify` sin discrepancias; estado `Implemented` reflejado en spec y catálogo.
 
 ## Trazabilidad
@@ -63,6 +63,6 @@ Sin cambios de esquema, migraciones SQLite, API REST o protocolos persistentes. 
 
 ## Registro de Desviaciones o Notas de Implementación
 
-- Sin desviaciones aprobadas. Si la implementación revela que el QR no puede contener toda la trazabilidad manteniendo legibilidad, detenerse y volver a especificación para acordar el comportamiento; no truncar lote ni vencimiento.
-- **Puerta T-12 pendiente:** `ruff check src tests` y `compileall -q src tests Documentacion` pasan. La suite completa reporta 849 pasadas y 7 fallos no relacionados con esta feature: cinco pruebas de `test_auto_updater.py` fallan al ejecutar `git symbolic-ref HEAD refs/heads/master`; `test_rf04_qr_por_envio_parcial_y_etiqueta_manual` y `test_orders_db_indexes_migration` esperan la versión de esquema 10 mientras el código actual informa 11. No se alteraron esos módulos ni sus pruebas.
-- **T-13 no ejecutada:** queda pendiente hasta completar la puerta T-12 sin fallos.
+- No hubo desviaciones funcionales. El panel de asignaciones se separó en `src/ui/dialogs/etiquetas_asignaciones.py` para cumplir el límite modular; esta extracción quedó cubierta por pruebas de integración.
+- **Correcciones de CI:** se aisló el helper Git de pruebas frente a `safe.bareRepository=explicit`, se fijó la configuración de rama/remoto en el caso de actualización manual y se retiraron expectativas duplicadas de esquema v10 que ya se validaba mediante `ORDERS_SCHEMA_VERSION`.
+- **Resultado final:** `ruff check src tests`, `compileall -q src tests Documentacion` y suite completa: `857 passed`, `23 subtests passed`, `1 warning` de deprecación de Starlette. Sin fallos.

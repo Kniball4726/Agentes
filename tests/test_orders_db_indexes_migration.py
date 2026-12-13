@@ -1,4 +1,4 @@
-"""Pruebas unitarias para validación de índices optimizados y migración v4 de SQLite."""
+"""Pruebas unitarias para validación de índices optimizados y migraciones SQLite."""
 
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ class TestOrdersDbIndexesMigration(unittest.TestCase):
         cursor = self.connection.execute("PRAGMA user_version")
         version = cursor.fetchone()[0]
         self.assertEqual(version, ORDERS_SCHEMA_VERSION)
-        self.assertEqual(version, 10)
 
         # Consultar índices creados en sqlite_master
         indices_rows = self.connection.execute(

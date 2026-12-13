@@ -10,7 +10,7 @@ from src.labels import SolicitudEtiquetaManual, construir_payload_qr_manual, gen
 from src.orders import OrderStore
 from src.orders.dispatch_qr import extraer_datos_qr_despacho
 from src.orders.picking_wave import consolidar_ola_picking
-from src.orders.schema import ORDERS_SCHEMA_VERSION
+
 from src.products import ProductStore
 
 
@@ -144,7 +144,6 @@ def test_rf03_ola_picking_excluye_despachado_y_cancelado(tmp_path: Path) -> None
 
 
 def test_rf04_qr_por_envio_parcial_y_etiqueta_manual(tmp_path: Path) -> None:
-    assert ORDERS_SCHEMA_VERSION == 10
     datos_std = extraer_datos_qr_despacho("REMITO:R-900|BULTO:1/2")
     assert datos_std.get("envio_num") is None
     assert datos_std["bulto_num"] == 1

@@ -13,7 +13,7 @@ from src import auto_updater
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *args],
+        ["git", "-c", "safe.bareRepository=all", *args],
         cwd=str(cwd),
         capture_output=True,
         text=True,
@@ -215,6 +215,13 @@ def test_solicitar_actualizacion_manual_al_dia_y_con_cambios(tmp_path: Path) -> 
 
     with patch("src.auto_updater.application_root", return_value=servidor), patch(
         "src.auto_updater.obtener_watcher_activo", return_value=None
+    ), patch(
+        "src.auto_updater.cargar_config_auto_update",
+        return_value=auto_updater.AutoUpdateConfig(
+            rama="master",
+            remoto="origin",
+            instalar_dependencias=False,
+        ),
     ):
         ok, msg = auto_updater.solicitar_actualizacion_y_reinicio_manual(
             port=8550,
@@ -236,7 +243,7 @@ def test_solicitar_actualizacion_manual_al_dia_y_con_cambios(tmp_path: Path) -> 
                 notifier=lambda t, m: notifs.append((t, m)),
                 on_restart_requested=lambda: reinicios.__setitem__(0, reinicios[0] + 1),
             )
-        assert ok2 is True
+        assert ok2 is True, _msg2
         mock_handoff.assert_called_once()
         assert reinicios[0] == 1
 
