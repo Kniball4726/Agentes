@@ -179,6 +179,21 @@ def construir_manual_operador(ruta_destino: Path) -> Path:
                 "validaciones_advertencias": "Verifica suficiencia previa de existencias antes de confirmar la transferencia.",
             },
             {
+                "nombre_boton": "Buscador de Pedidos del Panel Principal",
+                "icono_str": "[🔍]",
+                "modulo": "PANEL PRINCIPAL (OPERADOR)",
+                "proposito_funcional": "Barra de búsqueda rápida ubicada directamente encima de las tarjetas 'Pedidos preparados del turno' y 'Pedidos armados por fecha' para localizar pedidos del turno actual o del histórico completo sin abrir el modal de Historial.",
+                "datos_modificados": "Ninguno (consulta de solo lectura en `pedidos.sqlite3` con escape seguro de comodines). Las ediciones o ajustes posteriores disparados desde un resultado mantienen su trazabilidad habitual en `logs_auditoria` y `pedido_eventos`.",
+                "pasos_procedimiento": [
+                    "Escribir al menos 2 caracteres en la barra buscadora (remito, N° de pedido, cliente, logística, armador, guía o fecha `DD/MM/AAAA`) o presionar <b>Enter</b> para búsquedas cortas.",
+                    "Alternar el alcance entre <b>'Todos'</b> (turno actual + histórico completo, mostrando pedidos anulados con insignia roja `ANULADO` sin edición ni rótulos) y <b>'Turno actual'</b> (solo pendientes de cierre).",
+                    "Hacer clic sobre un resultado para ver su detalle completo, o usar los accesos rápidos para editar, ajustar bultos del turno o reimprimir rótulos QR.",
+                    "Pulsar <b>'×'</b> (Limpiar) para restaurar de inmediato las dos tarjetas, o <b>'Abrir en Historial'</b> para continuar con filtros avanzados o acciones en lote.",
+                ],
+                "resultado_obtenido": "Localización instantánea de hasta 50 pedidos coincidentes ordenados del más reciente al más antiguo, conservando el filtro tras refrescos del panel.",
+                "validaciones_advertencias": "Exclusivo del rol Operador (SoD). Respeta el aislamiento Prod/QA y bloquea edición y rótulos sobre pedidos anulados.",
+            },
+            {
                 "nombre_boton": "Historial de Pedidos y Reimpresión (Desarmar / Eliminar)",
                 "icono_str": "[🧾]",
                 "modulo": "PREPARACIÓN E INFORMES",

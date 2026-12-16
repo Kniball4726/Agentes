@@ -290,20 +290,23 @@ class TestDashboardPresenter(unittest.TestCase):
         self.interfaz._modo_movil_previo = False
 
         panel = construir_panel_informes_actividad(self.interfaz)
-        self.assertIsInstance(panel, ft.Row)
-        self.assertEqual(panel.vertical_alignment, ft.CrossAxisAlignment.STRETCH)
-        self.assertEqual(panel.height, altura_tarjetas_actividad_desktop(self.interfaz))
-        self.assertEqual(panel.height, 490)
-        self.assertEqual(len(panel.controls), 2)
-        self.assertTrue(panel.controls[0].expand)
-        self.assertTrue(panel.controls[1].expand)
-        self.assertIs(self.interfaz._panel_tarjetas_row, panel)
+        self.assertIsInstance(panel, ft.Column)
+        fila = self.interfaz._panel_tarjetas_row
+        self.assertIsInstance(fila, ft.Row)
+        self.assertIn(fila, panel.controls)
+        self.assertEqual(fila.vertical_alignment, ft.CrossAxisAlignment.STRETCH)
+        self.assertEqual(fila.height, altura_tarjetas_actividad_desktop(self.interfaz))
+        self.assertEqual(fila.height, 424)
+        self.assertEqual(len(fila.controls), 2)
+        self.assertTrue(fila.controls[0].expand)
+        self.assertTrue(fila.controls[1].expand)
 
-        # Al redimensionar en desktop, recalcula la altura para mantener ambas tarjetas alineadas
+        # Al redimensionar en desktop, recalcula la altura para mantener ambas tarjetas y resultados alineados
         ctrl = ResponsiveController(self.interfaz)
         self.interfaz.page.height = 1000
         ctrl.al_redimensionar()
-        self.assertEqual(panel.height, 590)
+        self.assertEqual(fila.height, 524)
+        self.assertEqual(self.interfaz._panel_busqueda_operador_cont.height, 524)
         self.interfaz.page.update.assert_called()
 
         # En móvil apila en Column y limpia la referencia desktop

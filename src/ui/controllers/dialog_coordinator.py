@@ -187,8 +187,18 @@ class DialogCoordinator:
     def mostrar_crear_pedido(self, _evento: ft.Event | None = None) -> None:
         self._dispatch(mostrar_dialogo_crear_pedido, close_drawer=True, ensure_picker=True)
 
-    def mostrar_historial_pedidos(self, _evento: ft.Event | None = None) -> None:
-        self._dispatch(mostrar_historial_pedidos, _evento, close_drawer=True)
+    def mostrar_historial_pedidos(
+        self,
+        _evento: ft.Event | None = None,
+        *,
+        termino_inicial: str = "",
+    ) -> None:
+        self._dispatch(
+            mostrar_historial_pedidos,
+            _evento,
+            close_drawer=True,
+            termino_inicial=termino_inicial,
+        )
 
     def mostrar_centro_reportes(self, _evento: ft.Event | None = None) -> None:
         self._dispatch(mostrar_centro_reportes, close_drawer=True)

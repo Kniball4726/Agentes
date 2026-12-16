@@ -197,6 +197,12 @@ def actualizar_estado_dashboard(interfaz: Any, _evento: ft.Event | None = None) 
         renderizar_pedidos_preparados_turno(interfaz, pedidos_pendientes_turno)
         resumen_fechas = _obtener_resumen_fechas_operador(interfaz)
         renderizar_pedidos_armados_por_fecha(interfaz, resumen_fechas)
+        refrescar_buscador = getattr(interfaz, "_refrescar_buscador_operador", None)
+        if callable(refrescar_buscador):
+            try:
+                refrescar_buscador()
+            except Exception:
+                pass
     elif rol == "consulta":
         interfaz.banner_alerta_quiebre.visible = False
         renderizar_informes_generados(interfaz, informes, mtimes_informes)

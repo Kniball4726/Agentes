@@ -123,7 +123,7 @@ def _construir_fila_superior_busqueda(
 class _HistorialPedidosController:
     """Controlador de estado y eventos para el diálogo de historial de pedidos."""
 
-    def __init__(self, interfaz: Any) -> None:
+    def __init__(self, interfaz: Any, termino_inicial: str = "") -> None:
         self.interfaz = interfaz
         self.colores = colores_de(interfaz)
         self.pedidos: list[Pedido] = interfaz.order_store.listar_pedidos(limit=400)
@@ -161,7 +161,10 @@ class _HistorialPedidosController:
         self.botones_filtro = self._construir_filtros_rapidos()
         self._actualizar_botones_filtro()
         self.barra_busqueda = self._construir_barra_busqueda()
-        self.actualizar_vista("")
+        termino_limpio = (termino_inicial or "").strip()
+        if termino_limpio:
+            self.campo_busqueda.value = termino_limpio
+        self.actualizar_vista(termino_limpio)
 
     def _construir_barra_paginacion(self) -> ft.Container:
         self.btn_pag_primera = ft.IconButton(
@@ -618,7 +621,12 @@ class _HistorialPedidosController:
         )
 
 
-def mostrar_historial_pedidos(interfaz: Any, _evento: ft.Event | None = None) -> None:
+def mostrar_historial_pedidos(
+    interfaz: Any,
+    _evento: ft.Event | None = None,
+    *,
+    termino_inicial: str = "",
+) -> None:
     """Ventana completa con buscador y lista histórica de pedidos del depósito."""
     if interfaz.usuario_actual is None or interfaz.usuario_actual.role not in (
         "operador",
@@ -627,5 +635,5 @@ def mostrar_historial_pedidos(interfaz: Any, _evento: ft.Event | None = None) ->
         interfaz.notificar("No tienes permisos suficientes para acceder al historial de pedidos.")
         return
 
-    controlador = _HistorialPedidosController(interfaz)
+    controlador = _HistorialPedidosController(interfaz, termino_inicial=termino_inicial)
     interfaz.page.show_dialog(controlador.construir_dialogo())

@@ -288,6 +288,7 @@ class OrderStore:
     existe_nota_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     registrar_pedido = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     buscar_pedido_por_hash = DelegadoAtributo("order_core_repo", OrderCoreRepository)
+    buscar_pedidos = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     listar_pedidos = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     obtener_pedido_por_id = DelegadoAtributo("order_core_repo", OrderCoreRepository)
     obtener_resumen_pedidos_por_fecha = DelegadoAtributo(

@@ -14,6 +14,11 @@ from .card_styles import (
     tarjeta_kpi_sync,
     tarjeta_panel_sync,
 )
+from .operador_order_search import (
+    ALTURA_BARRA_BUSCADOR_OPERADOR_PX,
+    buscador_operador_habilitado,
+    construir_bloque_buscador_operador,
+)
 
 
 def construir_panel_metricas(interfaz: Any) -> ft.Control:
@@ -85,7 +90,12 @@ def altura_tarjetas_actividad_desktop(interfaz: Any) -> int:
         descuento_barra = 56 if pos_sidebar in ("arriba", "abajo") else 0
         rol = str(getattr(getattr(interfaz, "usuario_actual", None), "role", "")).lower()
         descuento_rapido = 0 if rol in ("consulta", "despachador", "") else 104
-        return max(340, int(alto) - 306 - descuento_rapido - descuento_barra)
+        descuento_buscador = (
+            ALTURA_BARRA_BUSCADOR_OPERADOR_PX
+            if rol == "operador" and buscador_operador_habilitado()
+            else 0
+        )
+        return max(320, int(alto) - 306 - descuento_rapido - descuento_barra - descuento_buscador)
     return 420
 
 
@@ -217,7 +227,7 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
     )
 
     if apilar_vertical:
-        return ft.Column(
+        contenedor_tarjetas: ft.Control = ft.Column(
             [
                 tarjeta_izq,
                 tarjeta_der,
@@ -225,6 +235,15 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
             spacing=12,
             tight=True,
         )
+        if es_operador:
+            return construir_bloque_buscador_operador(
+                interfaz,
+                contenedor_tarjetas,
+                apilar_vertical=True,
+            )
+        return contenedor_tarjetas
+
+    alto_desktop = altura_tarjetas_actividad_desktop(interfaz)
     fila_tarjetas = ft.Row(
         [
             tarjeta_izq,
@@ -232,10 +251,17 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
         ],
         spacing=12,
         expand=True,
-        height=altura_tarjetas_actividad_desktop(interfaz),
+        height=alto_desktop,
         vertical_alignment=ft.CrossAxisAlignment.STRETCH,
     )
     interfaz._panel_tarjetas_row = fila_tarjetas
+    if es_operador:
+        return construir_bloque_buscador_operador(
+            interfaz,
+            fila_tarjetas,
+            apilar_vertical=False,
+            altura_desktop=alto_desktop,
+        )
     return fila_tarjetas
 
 

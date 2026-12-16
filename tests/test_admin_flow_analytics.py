@@ -144,10 +144,12 @@ class TestAdminFlowAnalytics(unittest.TestCase):
         ctrl_picker = construir_panel_informes_actividad(self.mock_interfaz)
         self.assertIsInstance(ctrl_picker, ft.Container)
 
-        # 3. Operador: devuelve pedidos + informes (Row de 2 tarjetas)
+        # 3. Operador: devuelve bloque con barra buscadora encima de la fila de 2 tarjetas (Row)
         self.mock_interfaz.usuario_actual.role = "operador"
         ctrl_operador = construir_panel_informes_actividad(self.mock_interfaz)
-        self.assertIsInstance(ctrl_operador, ft.Row)
+        self.assertIsInstance(ctrl_operador, ft.Column)
+        self.assertIsInstance(self.mock_interfaz._panel_tarjetas_row, ft.Row)
+        self.assertIn(self.mock_interfaz._panel_tarjetas_row, ctrl_operador.controls)
 
         # 4. Administrador: devuelve el panel de flujo en tiempo real (Column)
         self.mock_interfaz.usuario_actual.role = "administrador"

@@ -46,6 +46,8 @@ ALIAS_BOTONES: dict[str, str] = {
     "claves de api externas": "gestion de claves api",
     "despacho (pedidos despachados)": "despacho",
     "crear etiqueta qr": "crear etiqueta",
+    "buscar pedidos": "buscador de pedidos del panel",
+    "buscador de pedidos": "buscador de pedidos del panel",
     "mercado libre api (credenciales)": "sincronizar mercado libre (api)",
 }
 
@@ -65,6 +67,22 @@ FICHAS_AYUDA_BOTONES: tuple[FichaAyudaBoton, ...] = (
         ),
         resultado="Pedido registrado en SQLite, stock actualizado e informe/rótulos disponibles.",
         advertencias="Control de idempotencia SHA-256 activo para impedir descuentos duplicados del mismo archivo.",
+        roles_permitidos=frozenset({"operador"}),
+    ),
+    FichaAyudaBoton(
+        id_boton="buscador_pedidos_operador",
+        nombre="Buscador de Pedidos del Panel",
+        seccion="PREPARACIÓN Y DESPACHO",
+        resumen="Filtra pedidos del turno actual o del histórico directamente encima de las dos tarjetas.",
+        proposito="Permite al Operador localizar rápidamente cualquier pedido por remito, N° de pedido, cliente, logística, guía, armador o fecha (DD/MM/AAAA) sin salir del panel principal.",
+        pasos=(
+            "Escribí al menos 2 caracteres en la barra buscadora encima de las tarjetas (o presioná Enter para términos cortos).",
+            "Elegí el alcance 'Todos' (turno + histórico) o 'Turno actual' (solo pendientes de cierre).",
+            "Hacé clic en un resultado para ver su detalle, o usá los botones rápidos para editar, ajustar bultos del turno o reimprimir rótulos QR.",
+            "Usá '×' para limpiar y volver a las dos tarjetas, o 'Abrir en Historial' para continuar con filtros avanzados.",
+        ),
+        resultado="Lista inmediata de hasta 50 coincidencias recientes con estado visible y acceso directo al pedido.",
+        advertencias="Exclusivo del rol Operador (SoD). Los pedidos anulados se muestran con insignia ANULADO sin acciones de edición ni rótulos.",
         roles_permitidos=frozenset({"operador"}),
     ),
     FichaAyudaBoton(

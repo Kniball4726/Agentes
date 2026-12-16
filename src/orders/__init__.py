@@ -68,6 +68,19 @@ from .factory_plan_repo import FactoryPlanRepository
 from .fulfillment_repo import ESTADOS_ENVIO, FulfillmentRepository
 from .full_plan_repo import FullPlanRepository
 from .order_core_repo import OrderCoreRepository
+from .order_search import (
+    DEFAULT_LIMIT_BUSQUEDA_PEDIDOS,
+    MAX_LIMIT_BUSQUEDA_PEDIDOS,
+    MAX_TERMINO_BUSQUEDA_CHARS,
+    ROLES_BUSQUEDA_PANEL_OPERADOR,
+    ROLES_SEGREGADOS_BUSQUEDA_PEDIDOS,
+    ResultadoBusquedaPedidos,
+    escapar_like_sqlite,
+    extraer_fecha_iso_desde_termino,
+    normalizar_termino_busqueda,
+    validar_rol_busqueda_panel_operador,
+    validar_rol_consulta_pedidos,
+)
 from .order_events_repo import (
     DEFAULT_SLA_ALERTA_TEMPRANA_HORAS,
     DEFAULT_SLA_ESTANCADOS_HORAS,
@@ -157,6 +170,17 @@ __all__ = [
     "FullPlanRepository",
     "FactoryPlanRepository",
     "OrderCoreRepository",
+    "DEFAULT_LIMIT_BUSQUEDA_PEDIDOS",
+    "MAX_LIMIT_BUSQUEDA_PEDIDOS",
+    "MAX_TERMINO_BUSQUEDA_CHARS",
+    "ROLES_BUSQUEDA_PANEL_OPERADOR",
+    "ROLES_SEGREGADOS_BUSQUEDA_PEDIDOS",
+    "ResultadoBusquedaPedidos",
+    "escapar_like_sqlite",
+    "extraer_fecha_iso_desde_termino",
+    "normalizar_termino_busqueda",
+    "validar_rol_busqueda_panel_operador",
+    "validar_rol_consulta_pedidos",
     "OrderEventsRepository",
     "DEFAULT_UBICACION_CUARENTENA",
     "RmaRepository",

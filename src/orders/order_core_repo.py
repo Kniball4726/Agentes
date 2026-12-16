@@ -11,6 +11,15 @@ from ..core.exceptions import OrderStoreError, OrderValidationError
 from .dispatch_repo import _COLUMNAS_SELECT_PEDIDO
 from .models import LOGISTICA_OPCIONES, Pedido, clasificar_canal_pedido
 from .order_events_repo import registrar_auditoria_en_tx, registrar_evento_pedido_en_tx
+from .order_search import (
+    DEFAULT_LIMIT_BUSQUEDA_PEDIDOS,
+    ResultadoBusquedaPedidos,
+    acotar_limite_busqueda,
+    escapar_like_sqlite,
+    extraer_fecha_iso_desde_termino,
+    normalizar_termino_busqueda,
+    validar_rol_consulta_pedidos,
+)
 from .protocols import AuditLogFn, OrderConnectFn
 from .state_machine import derivar_estado_ciclo, validar_transicion_oms
 
@@ -235,6 +244,103 @@ class OrderCoreRepository:
                 (limit,),
             ).fetchall()
         return [self.map_pedido(r) for r in rows]
+
+    @staticmethod
+    def _construir_filtro_busqueda_pedidos(
+        termino_limpio: str,
+        *,
+        solo_turno_actual: bool,
+        incluir_anulados: bool,
+    ) -> tuple[str, list[object]]:
+        """Construye cláusula WHERE parametrizada y segura con escape de comodines."""
+        patron = f"%{escapar_like_sqlite(termino_limpio)}%"
+        condiciones_texto = [
+            "nota_pedido LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            "numero_pedido LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            "cliente LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            "logistica LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            "armador LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            "numero_guia LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            "nombre_archivo LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            "fecha_retiro LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            "created_at LIKE ? ESCAPE '\\'",
+        ]
+        params: list[object] = [patron] * len(condiciones_texto)
+
+        fecha_iso = extraer_fecha_iso_desde_termino(termino_limpio)
+        if fecha_iso:
+            patron_fecha = f"%{escapar_like_sqlite(fecha_iso)}%"
+            condiciones_texto.append("created_at LIKE ? ESCAPE '\\'")
+            condiciones_texto.append("fecha_retiro LIKE ? ESCAPE '\\' COLLATE NOCASE")
+            params.extend((patron_fecha, patron_fecha))
+
+        clausulas_where = [f"({' OR '.join(condiciones_texto)})"]
+        if solo_turno_actual:
+            clausulas_where.extend(("cierre_id IS NULL", "estado != 'anulado'"))
+        elif not incluir_anulados:
+            clausulas_where.append("estado != 'anulado'")
+        return " AND ".join(clausulas_where), params
+
+    def buscar_pedidos(
+        self,
+        termino: str,
+        *,
+        solo_turno_actual: bool = False,
+        incluir_anulados: bool = True,
+        limit: int = DEFAULT_LIMIT_BUSQUEDA_PEDIDOS,
+        rol: str | None = None,
+    ) -> ResultadoBusquedaPedidos:
+        """Busca pedidos en SQLite con escape de comodines, soporte de fecha local y tope seguro."""
+        validar_rol_consulta_pedidos(rol)
+        termino_limpio = normalizar_termino_busqueda(termino)
+        if not termino_limpio:
+            return ResultadoBusquedaPedidos(
+                pedidos=(),
+                total=0,
+                termino_normalizado="",
+                solo_turno_actual=bool(solo_turno_actual),
+                truncado=False,
+            )
+
+        limite_seguro = acotar_limite_busqueda(limit)
+        where_sql, params = self._construir_filtro_busqueda_pedidos(
+            termino_limpio,
+            solo_turno_actual=solo_turno_actual,
+            incluir_anulados=incluir_anulados,
+        )
+        with self._connect() as connection:
+            fila_total = connection.execute(
+                f"SELECT COUNT(*) AS total FROM pedidos WHERE {where_sql}",
+                params,
+            ).fetchone()
+            total = int(fila_total["total"]) if fila_total is not None else 0
+            if total == 0:
+                return ResultadoBusquedaPedidos(
+                    pedidos=(),
+                    total=0,
+                    termino_normalizado=termino_limpio,
+                    solo_turno_actual=bool(solo_turno_actual),
+                    truncado=False,
+                )
+            rows = connection.execute(
+                f"""
+                SELECT {_COLUMNAS_SELECT_PEDIDO}
+                FROM pedidos
+                WHERE {where_sql}
+                ORDER BY created_at DESC, id DESC
+                LIMIT ?
+                """,
+                [*params, limite_seguro],
+            ).fetchall()
+
+        pedidos = tuple(self.map_pedido(r) for r in rows)
+        return ResultadoBusquedaPedidos(
+            pedidos=pedidos,
+            total=total,
+            termino_normalizado=termino_limpio,
+            solo_turno_actual=bool(solo_turno_actual),
+            truncado=total > len(pedidos),
+        )
 
     def obtener_resumen_pedidos_por_fecha(self, limit: int = 30) -> list[dict[str, int | str]]:
         """Agrupa los pedidos armados (no anulados) por fecha en orden descendente."""

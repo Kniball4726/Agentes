@@ -238,6 +238,10 @@ class ResponsiveController:
                 if panel_row.height != nuevo_alto:
                     panel_row.height = nuevo_alto
                     debe_actualizar = True
+                panel_busqueda = getattr(self._host, "_panel_busqueda_operador_cont", None)
+                if isinstance(panel_busqueda, ft.Container) and panel_busqueda.height != nuevo_alto:
+                    panel_busqueda.height = nuevo_alto
+                    debe_actualizar = True
             ventana = getattr(self._host, "ventana_chat_flotante", None)
             if ventana is not None and getattr(ventana, "visible", False):
                 if es_movil:
