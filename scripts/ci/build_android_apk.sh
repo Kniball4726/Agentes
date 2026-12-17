@@ -7,7 +7,7 @@ set -uo pipefail
 APP_DIR="${1:-stockagent_mobile}"
 OUT_APK="${2:-StockAgent-Android.apk}"
 LOG_DIR="${APK_LOG_DIR:-build_logs}"
-MAX_ATTEMPTS="${APK_MAX_ATTEMPTS:-2}"
+MAX_ATTEMPTS="${APK_MAX_ATTEMPTS:-3}"
 
 mkdir -p "$LOG_DIR"
 LOG_DIR="$(cd "$LOG_DIR" && pwd)"
@@ -37,6 +37,14 @@ report_failure() {
   } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 
+GRADLE_INIT_SRC="$ROOT_DIR/scripts/ci/gradle-maven-mirror.init.gradle"
+if [ -f "$GRADLE_INIT_SRC" ]; then
+  GRADLE_INIT_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+  mkdir -p "$GRADLE_INIT_DIR"
+  cp "$GRADLE_INIT_SRC" "$GRADLE_INIT_DIR/maven-central-mirror.gradle"
+  echo "Espejo Maven Central de Gradle configurado en $GRADLE_INIT_DIR/maven-central-mirror.gradle"
+fi
+
 cd "$APP_DIR" || exit 1
 
 FLUTTER_VERSION="$(flutter --version 2>&1 | head -n 1)"
@@ -62,5 +70,5 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
     report_failure "$log_file"
     exit 1
   fi
-  sleep $((attempt * 15))
+  sleep $((attempt * 20))
 done

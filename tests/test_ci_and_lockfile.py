@@ -138,3 +138,27 @@ def test_version_unica_sincronizada_entre_backend_pyproject_y_mobile() -> None:
 
     cd_txt = (ROOT_DIR / ".github" / "workflows" / "cd.yml").read_text(encoding="utf-8")
     assert "StockAgent.exe --version" in cd_txt
+
+
+def test_cd_android_configura_espejo_maven_central_gradle_sin_crlf() -> None:
+    """Verifica que el build Android de CD inyecte el init script anti-429 de Maven Central."""
+    build_sh = ROOT_DIR / "scripts" / "ci" / "build_android_apk.sh"
+    init_gradle = ROOT_DIR / "scripts" / "ci" / "gradle-maven-mirror.init.gradle"
+    assert build_sh.is_file()
+    assert init_gradle.is_file()
+
+    sh_bytes = build_sh.read_bytes()
+    assert b"\r\n" not in sh_bytes, "build_android_apk.sh debe mantener saltos de línea LF para Linux."
+    sh_txt = sh_bytes.decode("utf-8")
+    assert "gradle-maven-mirror.init.gradle" in sh_txt
+    assert "/init.d" in sh_txt
+    assert "maven-central-mirror.gradle" in sh_txt
+
+    gradle_txt = init_gradle.read_text(encoding="utf-8")
+    assert "maven-central.storage-download.googleapis.com/maven2/" in gradle_txt
+    assert "repo.maven.apache.org" in gradle_txt
+    assert "beforeSettings" in gradle_txt
+    assert "settingsEvaluated" not in gradle_txt
+    assert gradle_txt.count("{") == gradle_txt.count("}")
+    assert gradle_txt.count("(") == gradle_txt.count(")")
+

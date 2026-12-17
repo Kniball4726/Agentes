@@ -1,0 +1,51 @@
+import java.net.URI
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// Init script global para CI/CD: redirige Maven Central hacia los espejos oficiales
+// de Google (US/EU) y los antepone a gradlePluginPortal() tanto en el proyecto raiz
+// como en los builds incluidos del SDK de Flutter (p. ej. flutter_tools/gradle).
+// Evita fallos HTTP 429 (Too Many Requests) de repo.maven.apache.org en runners compartidos.
+final String MIRROR_US = "https://maven-central.storage-download.googleapis.com/maven2/"
+final String MIRROR_EU = "https://maven-central-eu.storage-download.googleapis.com/maven2/"
+final List<String> CENTRAL_HOSTS = ["repo.maven.apache.org", "repo1.maven.org"]
+
+def rewriteCentral = { repos ->
+    repos.withType(MavenArtifactRepository).configureEach { repo ->
+        def currentUrl = repo.url?.toString()
+        if (currentUrl != null && CENTRAL_HOSTS.any { host -> currentUrl.contains(host) }) {
+            repo.url = URI.create(MIRROR_US)
+        }
+    }
+}
+
+beforeSettings { settings ->
+    def pmRepos = settings.pluginManagement.repositories
+    pmRepos.maven {
+        name = "GoogleMavenCentralMirrorUS"
+        url = URI.create(MIRROR_US)
+    }
+    pmRepos.maven {
+        name = "GoogleMavenCentralMirrorEU"
+        url = URI.create(MIRROR_EU)
+    }
+    pmRepos.google()
+    pmRepos.gradlePluginPortal()
+    rewriteCentral(pmRepos)
+    rewriteCentral(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects { proj ->
+    proj.buildscript.repositories.maven {
+        name = "GoogleMavenCentralMirrorUS"
+        url = URI.create(MIRROR_US)
+    }
+    proj.buildscript.repositories.maven {
+        name = "GoogleMavenCentralMirrorEU"
+        url = URI.create(MIRROR_EU)
+    }
+    proj.buildscript.repositories.google()
+    rewriteCentral(proj.buildscript.repositories)
+    // Solo reescribir URLs existentes en project.repositories (sin agregar nuevos repos)
+    // para respetar RepositoriesMode.FAIL_ON_PROJECT_REPOS en builds incluidos.
+    rewriteCentral(proj.repositories)
+}
