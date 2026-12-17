@@ -145,8 +145,8 @@ class FletGuiTests(unittest.TestCase):
             page.window.icon,
             str(Path(__file__).resolve().parent.parent / "src" / "img" / "ultratech.ico"),
         )
-        # Comandos para administrador en secciones del sidebar rediseñado (sin duplicados; Crear Etiqueta y Gestionar inventario son rápidos)
-        self.assertEqual(len(interfaz.controles_tarea), 28)
+        # Comandos para administrador en secciones del sidebar rediseñado (incluye desplegable CLIENTES: Gestión + Mapa)
+        self.assertEqual(len(interfaz.controles_tarea), 29)
         bienvenida = cast(ft.Container, interfaz.conversacion.controls[0])
         contenido = cast(ft.Column, bienvenida.content)
         self.assertEqual(cast(ft.Text, contenido.controls[0]).value, "Agente")
@@ -759,11 +759,17 @@ class FletGuiTests(unittest.TestCase):
                 botones_por_seccion[seccion_actual].append(c.content)
 
         self.assertIn("PEDIDOS Y DEPÓSITO", secciones)
+        self.assertIn("CLIENTES", secciones)
         self.assertIn("CANALES E-COMMERCE", secciones)
         self.assertIn("FÁBRICA Y CONTROL", secciones)
         self.assertIn("INFORMES Y ENVÍO", secciones)
 
-        self.assertIn("Gestión de Clientes", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
+        self.assertEqual(
+            botones_por_seccion["CLIENTES"],
+            ["Gestión de Clientes", "Mapa de Clientes"],
+        )
+        self.assertNotIn("Gestión de Clientes", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
+        self.assertNotIn("Mapa de Clientes", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
         self.assertIn("Historial de Pedidos", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
         self.assertNotIn("Descontar Mercado Full", botones_por_seccion["PEDIDOS Y DEPÓSITO"])
 

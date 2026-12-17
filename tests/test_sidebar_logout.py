@@ -10,6 +10,7 @@ import pytest
 from src.auth import USER_ROLES, User
 from src.ui.components.sidebar import construir_sidebar_controls
 from src.ui.components.sidebar_horizontal import construir_sidebar_horizontal_controls
+from src.ui.theme import ROJO
 
 
 def _crear_interfaz_mock(rol: str) -> MagicMock:
@@ -34,10 +35,15 @@ def test_sidebar_vertical_incluye_boton_salir_en_todos_los_roles(rol: str) -> No
 
     botones_salir = [
         c for c in controles
-        if isinstance(c, ft.OutlinedButton) and c.content == "Salir"
+        if isinstance(c, ft.Button) and c.content == "Salir"
     ]
     assert len(botones_salir) == 1
-    botones_salir[0].on_click(None)
+    btn = botones_salir[0]
+    assert btn.bgcolor == ROJO
+    assert btn.color == ft.Colors.WHITE
+    assert btn.icon_color == ft.Colors.WHITE
+    assert btn.height == 44
+    btn.on_click(None)
     interfaz.cerrar_drawer_si_movil.assert_called_once()
     interfaz.cerrar_sesion.assert_called_once()
 
@@ -49,8 +55,12 @@ def test_sidebar_horizontal_incluye_boton_salir_en_todos_los_roles(rol: str) -> 
 
     botones_salir = [
         c for c in controles
-        if isinstance(c, ft.OutlinedButton) and c.content == "Salir"
+        if isinstance(c, ft.Button) and c.content == "Salir"
     ]
     assert len(botones_salir) == 1
-    botones_salir[0].on_click(None)
+    btn = botones_salir[0]
+    assert btn.bgcolor == ROJO
+    assert btn.color == ft.Colors.WHITE
+    assert btn.height == 34
+    btn.on_click(None)
     interfaz.cerrar_sesion.assert_called_once()

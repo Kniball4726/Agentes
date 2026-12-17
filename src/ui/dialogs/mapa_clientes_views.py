@@ -30,14 +30,17 @@ def _construir_url_absoluta_mapa(dt_query: str) -> str:
 
 
 def construir_url_mapa_clientes(interfaz: Any) -> str:
-    """Construye la URL autenticada `/mapa-clientes?dt=<token>` para el usuario actual."""
+    """Construye la URL autenticada `/mapa-clientes?dt=<token>&theme=<dark|light>` para el usuario."""
     usuario = getattr(interfaz, "usuario_actual", None)
-    dt_query = ""
+    tema = "dark" if bool(getattr(interfaz, "modo_oscuro", True)) else "light"
+    partes_query: list[str] = []
     if usuario is not None:
         from ...api.deps import crear_token_documento
 
         token = crear_token_documento(usuario, recurso="mapa-clientes")
-        dt_query = f"?dt={urllib.parse.quote(token)}"
+        partes_query.append(f"dt={urllib.parse.quote(token)}")
+    partes_query.append(f"theme={tema}")
+    dt_query = f"?{'&'.join(partes_query)}"
 
     if getattr(getattr(interfaz, "page", None), "web", False):
         return f"/mapa-clientes{dt_query}"

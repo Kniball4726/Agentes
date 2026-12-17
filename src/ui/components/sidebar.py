@@ -29,9 +29,9 @@ from .sidebar_sections import (
 )
 
 
-def _crear_boton_salir_sidebar(interfaz: Any) -> ft.OutlinedButton:
-    """Construye el botón 'Salir' visible en el pie del menú lateral para todos los roles."""
-    return boton_outline_salir_sync(interfaz, ancho=218)
+def _crear_boton_salir_sidebar(interfaz: Any) -> ft.Button:
+    """Construye el botón 'Salir' destacado (estilo Cargar Pedido) en el pie del menú lateral."""
+    return boton_outline_salir_sync(interfaz, ancho=218, tamano="lg")
 
 
 def construir_sidebar_controls(interfaz: Any) -> list[ft.Control]:

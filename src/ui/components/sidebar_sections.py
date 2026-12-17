@@ -54,6 +54,18 @@ def _items_mapa_clientes(interfaz: Any) -> list[tuple[str, ft.IconData, Callable
     ]
 
 
+def _seccion_clientes(interfaz: Any) -> SeccionMenu:
+    """Desplegable minimalista CLIENTES con Gestión de Clientes y Mapa de Clientes."""
+    return SeccionMenu(
+        titulo="CLIENTES",
+        icono=ft.Icons.PEOPLE_ALT,
+        items=[
+            ("Gestión de Clientes", ft.Icons.PEOPLE_ALT, _callback_opcional(interfaz, "mostrar_gestion_clientes")),
+            *_items_mapa_clientes(interfaz),
+        ],
+    )
+
+
 def _crear_boton_cierre_jornada(interfaz: Any, ancho: int | None = 218) -> ft.Button:
     """Genera y registra el botón de Cierre de Jornada con ícono semántico y contador dinámico."""
     es_oscuro = bool(getattr(interfaz, "modo_oscuro", True))
@@ -182,11 +194,10 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                     ("Cargar / Armar Pedido", ft.Icons.POST_ADD, interfaz.mostrar_crear_pedido),
                     ("Ola de Picking", ft.Icons.WAVES, lambda _: interfaz.mostrar_dialogo_ola_picking()),
                     ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
-                    ("Gestión de Clientes", ft.Icons.PEOPLE_ALT, interfaz.mostrar_gestion_clientes),
-                    *_items_mapa_clientes(interfaz),
                     *_items_envios_sin_entrega(interfaz),
                 ],
             ),
+            _seccion_clientes(interfaz),
             SeccionMenu(
                 titulo="CANALES E-COMMERCE",
                 icono=ft.Icons.STOREFRONT,
@@ -251,10 +262,10 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                     ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                     ("Radar de anomalías", ft.Icons.AUTO_GRAPH, interfaz.mostrar_dialogo_anomalias),
                     ("Umbrales de entrega", ft.Icons.TIMER, _callback_opcional(interfaz, "mostrar_umbrales_sin_entrega")),
-                    *_items_mapa_clientes(interfaz),
                     *_items_envios_sin_entrega(interfaz),
                 ],
             ),
+            _seccion_clientes(interfaz),
             SeccionMenu(
                 titulo="ANALÍTICA",
                 icono=ft.Icons.INSIGHTS,

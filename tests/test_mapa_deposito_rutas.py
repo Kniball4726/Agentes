@@ -403,3 +403,104 @@ def test_vista_html_js_csp_antixss_y_aislamiento_prod_qa(tmp_path: Path) -> None
     )
     assert store_prod.cargar().deposito_nombre == DEFAULT_DEPOSITO_NOMBRE
     assert store_qa.cargar().deposito_nombre == "Depósito QA"
+
+
+def test_tema_sincronizado_dark_light_y_css_local(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from src.ui.dialogs.mapa_clientes_views import construir_url_mapa_clientes
+
+    client, user_store, _order_store, _cfg, _tokens = _crear_app_aislada(tmp_path)
+    u_oper = user_store.get_user_by_username("u_oper")
+    dt_oper = crear_token_documento(u_oper, recurso="mapa-clientes")
+
+    r_dark = client.get(f"/mapa-clientes?dt={dt_oper}&theme=dark")
+    assert r_dark.status_code == 200
+    assert 'data-theme="dark"' in r_dark.text
+    assert "/css/clientes_mapa.css" in r_dark.text
+    assert 'id="btn-toggle-theme"' in r_dark.text
+
+    r_light = client.get(f"/mapa-clientes?dt={dt_oper}&theme=light")
+    assert r_light.status_code == 200
+    assert 'data-theme="light"' in r_light.text
+
+    r_css = client.get("/css/clientes_mapa.css")
+    assert r_css.status_code == 200
+    assert ".leaflet-tile-pane" in r_css.text
+
+    url_dark = construir_url_mapa_clientes(
+        SimpleNamespace(usuario_actual=u_oper, modo_oscuro=True, page=SimpleNamespace(web=True))
+    )
+    url_light = construir_url_mapa_clientes(
+        SimpleNamespace(usuario_actual=u_oper, modo_oscuro=False, page=SimpleNamespace(web=True))
+    )
+    assert url_dark.startswith("/mapa-clientes?dt=") and url_dark.endswith("&theme=dark")
+    assert url_light.startswith("/mapa-clientes?dt=") and url_light.endswith("&theme=light")
+
+
+def test_sidebar_desplegable_minimalista_clientes_por_rol() -> None:
+    from types import SimpleNamespace
+    from src.ui.components.sidebar_sections import obtener_secciones_rol
+
+    def _mock_itf(rol: str) -> SimpleNamespace:
+        def noop(*_a, **_kw):
+            return None
+        return SimpleNamespace(
+            usuario_actual=SimpleNamespace(username=f"u_{rol}", role=rol),
+            mostrar_crear_pedido=noop,
+            mostrar_dialogo_ola_picking=noop,
+            mostrar_historial_pedidos=noop,
+            mostrar_gestion_clientes=noop,
+            mostrar_mapa_clientes=noop,
+            mostrar_envios_sin_entrega=noop,
+            mostrar_descuento_mercado_libre=noop,
+            mostrar_cierre_mercado=noop,
+            mostrar_ingreso_fabrica=noop,
+            mostrar_dialogo_inventario_vivo=noop,
+            mostrar_cierre_jornada=noop,
+            mostrar_centro_reportes=noop,
+            abrir_informe=noop,
+            compartir_correo=noop,
+            compartir_whatsapp=noop,
+            alternar_chat_flotante=noop,
+            mostrar_manual_usuario=noop,
+            mostrar_command_palette=noop,
+            mostrar_modulo_despacho=noop,
+            mostrar_historial_cierres_admin=noop,
+            mostrar_dialogo_anomalias=noop,
+            mostrar_umbrales_sin_entrega=noop,
+            mostrar_dashboard_metricas=noop,
+            mostrar_estadisticas=noop,
+            mostrar_dialogo_heatmap=noop,
+            mostrar_gestion_usuarios=noop,
+            mostrar_dialogo_backup=noop,
+            mostrar_registro_auditoria=noop,
+            mostrar_gestion_api_keys=noop,
+            mostrar_estado_api=noop,
+            mostrar_sesiones_api=noop,
+            mostrar_gestion_ambientes=noop,
+            confirmar_restaurar=noop,
+            mostrar_dialogo_archivo_historico=noop,
+            mostrar_configuracion_smtp=noop,
+            mostrar_configuracion_telegram=noop,
+            mostrar_sincronizacion_mercadolibre=noop,
+            mostrar_configuracion_mapa=noop,
+            mostrar_picking_guiado_full=noop,
+            mostrar_descuento_mercado_full=noop,
+            mostrar_control_ingreso_fabrica=noop,
+            mostrar_dialogo_ingreso_rapido=noop,
+            mostrar_dialogo_salida_rapida=noop,
+        )
+
+    for rol in ("operador", "administrador"):
+        secciones = obtener_secciones_rol(_mock_itf(rol))
+        por_titulo = {s.titulo: [it[0] for it in s.items] for s in secciones}
+        assert "CLIENTES" in por_titulo
+        assert por_titulo["CLIENTES"] == ["Gestión de Clientes", "Mapa de Clientes"]
+        # Sin duplicados en otras secciones
+        otros = [it for t, items in por_titulo.items() if t != "CLIENTES" for it in items]
+        assert "Gestión de Clientes" not in otros
+        assert "Mapa de Clientes" not in otros
+
+    for rol_sin_desplegable in ("despachador", "consulta", "picker", "master"):
+        titulos = [s.titulo for s in obtener_secciones_rol(_mock_itf(rol_sin_desplegable))]
+        assert "CLIENTES" not in titulos

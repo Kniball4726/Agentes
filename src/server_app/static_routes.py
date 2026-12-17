@@ -193,6 +193,12 @@ def registrar_rutas_pwa(app, assets_path: Path) -> None:
             "text/css; charset=utf-8",
             no_cache,
         ),
+        (
+            ("/css/clientes_mapa.css",),
+            assets_path / "css" / "clientes_mapa.css",
+            "text/css; charset=utf-8",
+            no_cache,
+        ),
     ]
     for rutas, archivo, media_type, headers in recursos:
         _registrar_recurso_estatico(app, rutas, archivo, media_type, headers)

@@ -18,6 +18,7 @@ _MAPA_COLOR_CATEGORIA: dict[str, tuple[Any, Any]] = {
     "DESPACHO": (ft.Colors.RED_400, ROJO),
     "SUPERVISIÓN": (ft.Colors.RED_400, ROJO),
     "SEGURIDAD Y ACCESOS": (ft.Colors.RED_400, ROJO),
+    "CLIENTES": (ft.Colors.CYAN_400, ft.Colors.CYAN_800),
     "INVENTARIO Y CATÁLOGO": (ft.Colors.GREEN_400, ft.Colors.GREEN_700),
     "FÁBRICA Y CONTROL": (ft.Colors.GREEN_400, ft.Colors.GREEN_700),
     "MOVIMIENTOS DE STOCK": (ft.Colors.GREEN_400, ft.Colors.GREEN_700),
@@ -439,9 +440,9 @@ def boton_outline_salir_sync(
     interfaz: Any,
     *,
     ancho: int | None = 218,
-    tamano: TamanoBoton = "md",
-) -> ft.OutlinedButton:
-    """Botón `e-outline e-danger` de cierre de sesión sujeto a la escala `sm`/`md`."""
+    tamano: TamanoBoton = "lg",
+) -> ft.Button:
+    """Botón primario destacado (`e-primary`, estilo Cargar Pedido) para cerrar sesión en todos los roles."""
     def _al_salir(evento: Any) -> None:
         cerrar_drawer = getattr(interfaz, "cerrar_drawer_si_movil", None)
         if callable(cerrar_drawer):
@@ -451,21 +452,25 @@ def boton_outline_salir_sync(
     es_movil = bool(getattr(interfaz, "es_pantalla_movil", False))
     spec = tamano_boton(tamano)
     alto = altura_boton(tamano, es_movil=es_movil) if tamano != "sm" else spec.height
-    return ft.OutlinedButton(
+    return ft.Button(
         content="Salir",
         icon=ft.Icons.LOGOUT,
+        icon_color=ft.Colors.WHITE,
+        bgcolor=ROJO,
+        color=ft.Colors.WHITE,
         width=ancho,
         height=alto,
+        elevation=3 if tamano == "lg" else 1,
         tooltip="Cerrar sesión y volver al inicio de sesión",
         style=ft.ButtonStyle(
-            color=ROJO,
-            icon_color=ROJO,
+            bgcolor=ROJO,
+            color=ft.Colors.WHITE,
+            icon_color=ft.Colors.WHITE,
             icon_size=spec.icon_size,
-            side=ft.BorderSide(1, ft.Colors.with_opacity(0.5, ROJO)),
             shape=ft.RoundedRectangleBorder(radius=spec.radius),
             padding=ft.Padding.symmetric(horizontal=spec.padding_h, vertical=0),
-            overlay_color=ft.Colors.with_opacity(0.10, ROJO),
-            text_style=estilo_texto_menu("semibold", size=spec.font_size),
+            overlay_color=ft.Colors.with_opacity(0.18, ft.Colors.WHITE),
+            text_style=estilo_texto_menu("bold", size=spec.font_size),
         ),
         on_click=_al_salir,
     )

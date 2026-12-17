@@ -820,7 +820,7 @@ FICHAS_AYUDA_BOTONES: tuple[FichaAyudaBoton, ...] = (
     FichaAyudaBoton(
         id_boton="mapa_clientes",
         nombre="Mapa de Clientes",
-        seccion="PEDIDOS Y DEPÓSITO",
+        seccion="CLIENTES",
         resumen="Mapa interactivo (OpenStreetMap) con pin del Depósito Pasteur 731, distancias y rutas por calles.",
         proposito="Ubica geográficamente a los clientes respecto al Depósito Pasteur (Pasteur 731) usando OpenStreetMap/Leaflet sin costo, mostrando distancias directas, orden por cercanía y trazado de ruta real por calles.",
         pasos=(

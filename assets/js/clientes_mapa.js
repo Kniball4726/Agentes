@@ -1107,6 +1107,20 @@
       });
     }
 
+    const btnTema = byId("btn-toggle-theme");
+    if (btnTema) {
+      const actualizarBotonTema = () => {
+        const esOscuro = document.documentElement.dataset.theme === "dark";
+        btnTema.textContent = esOscuro ? "Modo claro" : "Modo oscuro";
+      };
+      actualizarBotonTema();
+      btnTema.addEventListener("click", () => {
+        const esOscuro = document.documentElement.dataset.theme === "dark";
+        document.documentElement.dataset.theme = esOscuro ? "light" : "dark";
+        actualizarBotonTema();
+      });
+    }
+
     const btnRefrescar = byId("btn-refresh");
     if (btnRefrescar) {
       btnRefrescar.addEventListener("click", () => {
