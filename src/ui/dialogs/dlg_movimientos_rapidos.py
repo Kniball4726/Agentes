@@ -8,11 +8,11 @@ Incluye soporte para modo continuo (pistoleo automático) e integración con Web
 
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import Any
 
 import flet as ft
 
+from ...inventory.mobile_scanner_ops import MotivoIngresoRapido, MotivoSalidaRapida
 from .movimientos_rapidos_cards import (
     construir_boton_confirmar,
     construir_campos_formulario_movimiento,
@@ -26,21 +26,6 @@ from .movimientos_rapidos_ops import (
     extraer_datos_fila_producto,
     obtener_stock_manager_movimiento,
 )
-
-
-class MotivoIngresoRapido(StrEnum):
-    DEVOLUCION_CLIENTE = "Devolución de Cliente"
-    MOVIMIENTO_INTERNO = "Movimiento Interno"
-    SOBRANTE_INVENTARIO = "Sobrante de Inventario / Ajuste"
-    MUESTRA_SIN_REMITO = "Muestra / Ingreso Especial"
-
-
-class MotivoSalidaRapida(StrEnum):
-    ROTURA_MERMA = "Rotura / Merma / Dañado"
-    MUESTRA_COMERCIAL = "Muestra Comercial / Exhibición"
-    USO_INTERNO = "Consumo / Uso Interno"
-    DEVOLUCION_PROVEEDOR = "Devolución a Proveedor"
-    FALTANTE_INVENTARIO = "Faltante / Ajuste de Inventario"
 
 
 def mostrar_dialogo_ingreso_rapido(interfaz: Any, _evento: ft.Event | None = None) -> None:

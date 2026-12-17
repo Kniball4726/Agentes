@@ -221,6 +221,7 @@ __all__ = [
     "get_user_store",
     "obtener_contexto_api_actual",
     "require_document_access",
+    "require_exact_roles",
     "require_roles",
     "reset_api_stores",
     "resolver_order_store_opcional",

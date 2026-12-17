@@ -332,8 +332,7 @@ def test_escenario_4_contrato_api_v1_y_codigo_flutter_oms():
     api_oms = (root / "services" / "api_oms_extension.dart").read_text(encoding="utf-8")
     auth_user = (root / "models" / "auth_user.dart").read_text(encoding="utf-8")
     order_dispatch = (root / "models" / "order_dispatch.dart").read_text(encoding="utf-8")
-    alerts_sheet = (root / "widgets" / "oms_alerts_sheet.dart").read_text(encoding="utf-8")
-    detail_sec = (root / "widgets" / "oms_order_detail_section.dart").read_text(encoding="utf-8")
+    scanner_home = (root / "screens" / "scanner_home_screen.dart").read_text(encoding="utf-8")
 
     # Rutas API v1 coinciden exactamente con src/api/v1/despacho.py
     for ruta in (
@@ -361,5 +360,6 @@ def test_escenario_4_contrato_api_v1_y_codigo_flutter_oms():
 
     assert "'estado_ciclo'" in order_dispatch
     assert "canViewStaleOrders" in auth_user and "canViewBackorders" in auth_user
-    assert "canViewStaleOrders" in alerts_sheet and "canViewBackorders" in alerts_sheet
-    assert "canAdvancePartialShipment" in detail_sec
+    assert "canAdvancePartialShipment" in auth_user
+    # Feature 024: la UI móvil opera como Terminal Lector filtrado por SoD
+    assert "canUseStockScanner" in scanner_home and "canUseDispatchQr" in scanner_home

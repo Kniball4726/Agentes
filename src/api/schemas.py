@@ -479,3 +479,130 @@ class ListarInspeccionesRmaResponse(BaseModel):
     pedido_id: int
     total: int
     registros: List[RmaInspeccionRegistroResponse] = Field(default_factory=list)
+
+
+# =============================================================================
+# TERMINAL LECTOR MÓVIL (FEATURE 024 · /api/v1/escaner)
+# =============================================================================
+
+
+class EscanerMotivosResponse(BaseModel):
+    motivos_entrada: List[str]
+    motivos_salida: List[str]
+    lotes_rapidos: List[int]
+
+
+class EscanerLoteItemRequest(BaseModel):
+    codigo: str = Field(..., min_length=1, max_length=80)
+    cantidad: int = Field(..., ge=1, le=100_000)
+
+
+class EscanerLoteRequest(BaseModel):
+    client_tx_id: str = Field(..., min_length=8, max_length=80)
+    items: List[EscanerLoteItemRequest] = Field(..., min_length=1, max_length=500)
+    observacion: str = Field("", max_length=240)
+
+
+class EscanerItemResultadoResponse(BaseModel):
+    codigo: str
+    nombre: str
+    cantidad: int
+    stock_anterior: int
+    stock_nuevo: int
+    quiebre: bool = False
+
+
+class EscanerLoteResponse(BaseModel):
+    ok: bool = True
+    ya_procesado: bool = False
+    client_tx_id: str
+    mensaje: str
+    total_unidades: int = 0
+    backorders_asignados: int = 0
+    resultados: List[EscanerItemResultadoResponse] = Field(default_factory=list)
+    alertas_quiebre: List[EscanerItemResultadoResponse] = Field(default_factory=list)
+
+
+class EscanerMovimientoRapidoRequest(BaseModel):
+    client_tx_id: str = Field(..., min_length=8, max_length=80)
+    codigo: str = Field(..., min_length=1, max_length=80)
+    cantidad: int = Field(..., ge=1, le=100_000)
+    motivo: str = Field(..., min_length=3, max_length=120)
+    observacion: str = Field("", max_length=240)
+
+
+class EscanerMovimientoRapidoResponse(BaseModel):
+    ok: bool = True
+    ya_procesado: bool = False
+    client_tx_id: str
+    mensaje: str
+    codigo: str = ""
+    nombre: str = ""
+    cantidad: int = 0
+    stock_anterior: int = 0
+    stock_nuevo: int = 0
+    quiebre: bool = False
+    backorders_asignados: int = 0
+
+
+class EscanerPlanResumenResponse(BaseModel):
+    id: int
+    tipo: str
+    nombre: str
+    archivo: str = ""
+    estado: str
+    unidades_esperadas: int = 0
+    unidades_hechas: int = 0
+    unidades_aplicadas: int = 0
+    porcentaje: float = 0.0
+    picker_asignado: str = ""
+    created_at: str = ""
+
+
+class EscanerPlanItemResponse(BaseModel):
+    id: int
+    codigo: str
+    descripcion: str
+    esperada: int
+    actual: int
+    completado: bool = False
+
+
+class EscanerPlanesListaResponse(BaseModel):
+    tipo: str
+    total: int
+    planes: List[EscanerPlanResumenResponse] = Field(default_factory=list)
+
+
+class EscanerPlanDetalleResponse(BaseModel):
+    plan: EscanerPlanResumenResponse
+    items: List[EscanerPlanItemResponse] = Field(default_factory=list)
+
+
+class EscanerPlanEscaneoRequest(BaseModel):
+    codigo: str = Field(..., min_length=1, max_length=80)
+    cantidad: int = Field(1, ge=1, le=100_000)
+
+
+class EscanerPlanAjusteRequest(BaseModel):
+    nueva_cantidad: int = Field(..., ge=0, le=100_000)
+
+
+class EscanerPlanEscaneoResponse(BaseModel):
+    ok: bool
+    motivo: str = ""
+    mensaje: str = ""
+    plan: Optional[EscanerPlanResumenResponse] = None
+    items: List[EscanerPlanItemResponse] = Field(default_factory=list)
+
+
+class EscanerPlanCierreRequest(BaseModel):
+    tipo_cierre: str = Field("final", pattern="^(parcial|final)$")
+
+
+class EscanerPlanCierreResponse(BaseModel):
+    ok: bool
+    mensaje: str
+    unidades_aplicadas: int = 0
+    backorders_asignados: int = 0
+    estado_plan: str = ""

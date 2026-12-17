@@ -43,15 +43,17 @@ Por defecto, esto copiará todo el código a `..\StockAgent_Mobile`, excluyendo 
 
 ---
 
-## ⚡ 4. Capacidades Offline, Colas FIFO y Ergonomía en Depósito
+## ⚡ 4. Terminal Lector Operativo, Colas Offline FIFO y Ergonomía en Depósito (Feature `024`)
 
-* **Thumb Zone y Objetivos Táctiles `>= 48dp`:**
-  Barra de navegación inferior con transferencia explícita de `FocusNode` entre pestañas (`Inventario`, `Despacho`, `Catálogo`) para evitar que lectores láser Bluetooth HID escriban en pestañas ocultas.
-* **Colas FIFO y Persistencia Offline con Auto-Sync:**
-  * Las ráfagas de lectura con pistola láser se encolan en orden FIFO sin descartar lecturas mientras una petición está en curso.
-  * Ante pérdidas de señal Wi-Fi, tanto el conteo de inventario como el despacho guardan las lecturas en disco y sincronizan automáticamente la cola pendiente al reconectar con el servidor central.
+* **Hub Filtrado por Rol (SoD) y Objetivos Táctiles `>= 48dp`:**
+  `ScannerHomeScreen` presenta únicamente los modos lectores habilitados para el perfil autenticado, retirando las vistas administrativas/OMS densas (que permanecen en Web/Escritorio):
+  * **Control Guiado Mercado Full e Ingreso de Fábrica (`picker`, `operador`, `administrador`):** `GuidedPlanScreen` consume `/api/v1/escaner/planes/{full|fabrica}` conservando en móvil la verificación por checklist contra planes activos/pendientes con barra de progreso, escaneo por barcode/SKU, ajuste fino y cierre parcial o final.
+  * **5 modos de escaneo de stock (`administrador`, `operador`, `picker`):** *Carga de Productos* (`+ Stock` por unidad o lotes `1/12/24/36/48/60`, trigger FIFO de backorders y asociación de código de barras para `operador`/`administrador`), *Mercado Libre* (`- Stock`), *Mercado Full* (`- Stock`), *Entrada Rápida* (`+ Stock` + motivo obligatorio + pistoleo continuo) y *Salida Rápida* (`- Stock` + motivo obligatorio + alerta de quiebre).
+  * **Despacho QR (`despachador`, `operador`, `administrador`):** Lector dedicado en muelle (`DispatchQrScreen`) sobre `/api/v1/despacho/escanear*` con verificación bulto por bulto.
+  * **Ver Stock (`administrador`, `operador`, `picker`, `despachador`, `consulta`):** Consulta rápida de solo lectura por código de barras o SKU (`StockLookupScreen`).
+  * **`master`:** Bloqueado en el terminal lector móvil por segregación de funciones (SoD).
+* **Colas FIFO, Idempotencia (`client_tx_id`) y Auto-Sync Offline:**
+  * Las ráfagas de lectura con pistola láser HID se encolan en memoria en orden FIFO sin descartar disparos mientras se resuelve el producto.
+  * Ante pérdidas de Wi-Fi, tanto las operaciones de `/api/v1/escaner/*` (`scanner_offline_queue_<username>`) como las de Despacho QR se guardan en disco aisladas por usuario y se sincronizan automáticamente al reconectar con identificador `client_tx_id` anti-duplicados.
 * **Modo Claro Alto Contraste y Modo Lector Láser:**
   Alternables desde el menú superior para operar bajo luz solar directa o con colectores físicos sin teclado virtual en pantalla.
-* **Cobertura OMS v6–v8 (`oms_models.dart`, `api_oms_extension.dart`, `oms_order_detail_section.dart`, `oms_alerts_sheet.dart`):**
-  * Detalle de pedido con **Envíos Parciales (*Split Shipments*)** y botones táctiles `>= 48dp` para avanzar estados según SoD, **Línea de Tiempo OMS** y resumen de **Inspecciones RMA**.
-  * Panel **Monitor OMS** en la barra superior con pestañas **Estancados (> 48h)** y **Backorders FIFO**, habilitadas estrictamente por rol (`AuthUser.canViewStaleOrders` / `canViewBackorders`).

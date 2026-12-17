@@ -114,7 +114,7 @@ def construir_manual_picker(ruta_destino: Path) -> Path:
                     "Pulsar <b>'Confirmar Ingreso a Depósito'</b>.",
                 ],
                 "resultado_obtenido": "Mercadería de planta incorporada de forma atómica al stock disponible.",
-                "validaciones_advertencias": "El Picker únicamente suma existencias (no puede sobrescribir saldos globales ni cargar archivos masivos admin).",
+                "validaciones_advertencias": "El Picker únicamente suma existencias (no puede sobrescribir saldos globales ni cargar archivos masivos admin). También conserva en la App Móvil Terminal Lector todos sus flujos de escaneo de escritorio: Control Guiado Mercado Full, Control de Ingreso de Fábrica (con cierre parcial y final), Carga de Productos, Mercado Libre, Mercado Full, Entrada Rápida, Salida Rápida y Ver Stock.",
             },
             {
                 "nombre_boton": "Ola de Picking Zonificada y Reserva Preventiva de Ola",

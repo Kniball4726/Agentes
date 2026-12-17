@@ -4,7 +4,7 @@ import '../services/api_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import 'config_screen.dart';
-import 'home_screen.dart';
+import 'scanner_home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final StorageService storageService;
@@ -82,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _navegarAHome(AuthUser user) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => HomeScreen(
+        builder: (_) => ScannerHomeScreen(
           storageService: widget.storageService,
           currentUser: user,
         ),

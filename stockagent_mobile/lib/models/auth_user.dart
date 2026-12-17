@@ -62,6 +62,34 @@ class AuthUser {
 
   bool get canOpenOmsAlerts => canViewStaleOrders || canViewBackorders;
 
+  /// Matriz SoD estricta del Terminal Lector Móvil (Feature 024).
+  bool get isBlockedFromMobileTerminal => normalizedRole == 'master';
+
+  bool get canUseStockScanner => const {
+        'administrador',
+        'operador',
+        'picker',
+      }.contains(normalizedRole);
+
+  bool get canUseDispatchQr => const {
+        'administrador',
+        'operador',
+        'despachador',
+      }.contains(normalizedRole);
+
+  bool get canAssociateBarcode => const {
+        'administrador',
+        'operador',
+      }.contains(normalizedRole);
+
+  bool get canLookupStock => const {
+        'administrador',
+        'operador',
+        'picker',
+        'despachador',
+        'consulta',
+      }.contains(normalizedRole);
+
   factory AuthUser.fromJson(Map<String, dynamic> json, {String? token}) {
     return AuthUser(
       id: json['id'] as int? ?? 0,

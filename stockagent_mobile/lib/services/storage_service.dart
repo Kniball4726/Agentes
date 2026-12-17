@@ -15,6 +15,7 @@ class StorageService {
   static const String _keyDraftCount = 'stockagent_draft_inventory_count';
   static const String _keyDraftNames = 'stockagent_draft_inventory_names';
   static const String _keyOfflineDispatch = 'stockagent_offline_dispatch_queue';
+  static const String _keyOfflineScanner = 'stockagent_offline_scanner_queue';
   static const String _keyLightTheme = 'stockagent_light_theme';
   static const String _keyLaserScannerMode = 'stockagent_laser_scanner_mode';
 
@@ -268,6 +269,23 @@ class StorageService {
 
   Future<void> clearOfflineDispatchQueue({String? username}) async {
     await _prefs.remove(_scopedKey(_keyOfflineDispatch, username));
+  }
+
+  // --- Persistencia de Cola Offline del Terminal Lector por Usuario ---
+
+  String? getOfflineScannerQueue({String? username}) {
+    return _prefs.getString(_scopedKey(_keyOfflineScanner, username));
+  }
+
+  Future<void> saveOfflineScannerQueue(
+    String queueJson, {
+    String? username,
+  }) async {
+    await _prefs.setString(_scopedKey(_keyOfflineScanner, username), queueJson);
+  }
+
+  Future<void> clearOfflineScannerQueue({String? username}) async {
+    await _prefs.remove(_scopedKey(_keyOfflineScanner, username));
   }
 
   // --- Preferencias de Ergonomía en Depósito (Tema Claro Alto Contraste y Modo Lector Láser) ---

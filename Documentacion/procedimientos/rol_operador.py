@@ -214,7 +214,7 @@ def construir_manual_operador(ruta_destino: Path) -> Path:
                 "proposito_funcional": "Consulta de multi-ubicación logística (`picking`, `pulmon`, `pallet`, `recepcion`, `cuarentena`), traslado físico entre ubicaciones y seguimiento/consumo ordenado por vencimiento FEFO (First Expired, First Out).",
                 "datos_modificados": "Actualiza `product_locations`, `stock_lots` (consumos y traslados FEFO) y saldos cuando se solicita descuento general.",
                 "pasos_procedimiento": [
-                    "Desde la tarjeta de producto (o en la app móvil mediante pestaña <b>'Zonas / FEFO'</b>), abrir el detalle de ubicaciones y lotes.",
+                    "Desde la tarjeta de producto en Web/Escritorio, abrir el detalle de ubicaciones y lotes (en el Terminal Lector Móvil podés usar los 5 modos de stock + Despacho QR + Ver Stock).",
                     "Transferir unidades desde `pulmon` hacia `picking` o ejecutar consumo siguiendo estrictamente los lotes de vencimiento más próximo.",
                 ],
                 "resultado_obtenido": "Reposición ordenada de estanterías de picking y reducción de mermas por caducidad.",

@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 import 'models/auth_user.dart';
 import 'screens/config_screen.dart';
-import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/scanner_home_screen.dart';
 import 'services/storage_service.dart';
 import 'theme/app_theme.dart';
 
@@ -63,7 +63,7 @@ class StockAgentMobileApp extends StatelessWidget {
     if (iniciarEnConfiguracion) {
       pantallaInicial = ConfigScreen(storageService: storageService);
     } else if (usuarioActivo != null) {
-      pantallaInicial = HomeScreen(
+      pantallaInicial = ScannerHomeScreen(
         storageService: storageService,
         currentUser: usuarioActivo!,
       );

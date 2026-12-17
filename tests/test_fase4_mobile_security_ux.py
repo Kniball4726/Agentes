@@ -212,22 +212,22 @@ class TestFase4MobileSecurityUX(unittest.TestCase):
         self.assertNotIn("_legacy_close", disp_ctrl)
 
     def test_ergonomia_ux_foco_tabs_y_tema_alto_contraste(self):
-        """Verifica mejoras UX: ValueListenableBuilder, >= 48dp, tema claro/oscuro, láser y RBAC."""
+        """Verifica mejoras UX: ValueListenableBuilder, >= 48dp, tema claro/oscuro, láser y SoD (Feature 024)."""
         barcode_src = (
             MOBILE_DIR / "lib" / "widgets" / "barcode_scan_field.dart"
         ).read_text(encoding="utf-8")
-        inv_tab = (
-            MOBILE_DIR / "lib" / "screens" / "tabs" / "inventory_tab.dart"
+        session_src = (
+            MOBILE_DIR / "lib" / "screens" / "scanner_session_screen.dart"
         ).read_text(encoding="utf-8")
-        disp_tab = (
-            MOBILE_DIR / "lib" / "screens" / "tabs" / "dispatch_tab.dart"
+        disp_qr_src = (
+            MOBILE_DIR / "lib" / "screens" / "dispatch_qr_screen.dart"
         ).read_text(encoding="utf-8")
-        cat_tab = (
-            MOBILE_DIR / "lib" / "screens" / "tabs" / "catalog_tab.dart"
+        lookup_src = (
+            MOBILE_DIR / "lib" / "screens" / "stock_lookup_screen.dart"
         ).read_text(encoding="utf-8")
-        home_src = (MOBILE_DIR / "lib" / "screens" / "home_screen.dart").read_text(
-            encoding="utf-8"
-        )
+        home_src = (
+            MOBILE_DIR / "lib" / "screens" / "scanner_home_screen.dart"
+        ).read_text(encoding="utf-8")
         theme_src = (MOBILE_DIR / "lib" / "theme" / "app_theme.dart").read_text(
             encoding="utf-8"
         )
@@ -236,22 +236,21 @@ class TestFase4MobileSecurityUX(unittest.TestCase):
         self.assertIn("laserMode", barcode_src)
         self.assertIn("minHeight: 48", barcode_src)
 
-        self.assertIn("DESHACER", inv_tab)
-        self.assertIn("PopScope", inv_tab)
-        self.assertIn("minHeight: 48", inv_tab)
+        self.assertIn("minHeight: 48", session_src)
+        self.assertIn("reconnectSyncTrigger", session_src)
+        self.assertIn("canAssociateBarcode", session_src)
 
-        self.assertIn("canRevertDispatchState", disp_tab)
-        self.assertIn("RefreshIndicator", disp_tab)
-        self.assertIn("reconnectSyncTrigger", disp_tab)
+        self.assertIn("minHeight: 48", disp_qr_src)
+        self.assertIn("reconnectSyncTrigger", disp_qr_src)
+        self.assertIn("sincronizarColaOffline", disp_qr_src)
 
-        self.assertIn("ValueListenableBuilder<TextEditingValue>", cat_tab)
-        self.assertIn("keyboardType: TextInputType.text", cat_tab)
-        self.assertNotIn("keyboardType: TextInputType.number", cat_tab)
-        self.assertIn("canEditCatalog", cat_tab)
+        self.assertIn("SOLO LECTURA", lookup_src)
+        self.assertIn("laserMode", lookup_src)
 
         self.assertIn("onUnauthorized: _manejarSesionExpirada", home_src)
         self.assertIn("ONLINE", home_src)
         self.assertIn("OFFLINE", home_src)
+        self.assertIn("isBlockedFromMobileTerminal", home_src)
         self.assertIn("lightTheme", theme_src)
         self.assertIn("themeModeNotifier", theme_src)
 
