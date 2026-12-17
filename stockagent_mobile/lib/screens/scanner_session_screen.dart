@@ -6,6 +6,7 @@ import '../models/scanner_models.dart';
 import '../services/api_service.dart';
 import '../widgets/barcode_scan_field.dart';
 import '../widgets/scanner_offline_sheet.dart';
+import '../widgets/scanner_session_widgets.dart';
 
 /// Pantalla unificada para los 5 modos lectores de stock (Carga, ML, Full, Entrada y Salida).
 class ScannerSessionScreen extends StatefulWidget {
@@ -218,8 +219,22 @@ class _ScannerSessionScreenState extends State<ScannerSessionScreen> {
               ),
               const SizedBox(height: 10),
               if (mode == ScannerMode.cargaProductos) _buildLotesChips(color),
-              if (mode.isQuickMovement) _buildControlesMovimientoRapido(color),
-              if (_ctrl.ultimoMensaje != null) _buildFeedbackBanner(),
+              if (mode.isQuickMovement)
+                ScannerQuickControls(
+                  accentColor: color,
+                  motivos: _ctrl.motivosDisponibles,
+                  motivoSeleccionado: _ctrl.motivoSeleccionado,
+                  modoContinuo: _ctrl.modoContinuo,
+                  cantidadRapida: _ctrl.cantidadRapida,
+                  onMotivoChanged: _ctrl.setMotivoSeleccionado,
+                  onModoContinuoChanged: _ctrl.setModoContinuo,
+                  onCantidadChanged: _ctrl.setCantidadRapida,
+                ),
+              if (_ctrl.ultimoMensaje != null)
+                ScannerFeedbackBanner(
+                  message: _ctrl.ultimoMensaje ?? '',
+                  isError: _ctrl.ultimoEsError,
+                ),
               const SizedBox(height: 8),
               Expanded(child: _buildListaItems(color)),
               if (_ctrl.items.isNotEmpty) ...[
@@ -288,90 +303,6 @@ class _ScannerSessionScreenState extends State<ScannerSessionScreen> {
     );
   }
 
-  Widget _buildControlesMovimientoRapido(Color color) {
-    final motivos = _ctrl.motivosDisponibles;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DropdownButtonFormField<String>(
-          key: ValueKey(_ctrl.motivoSeleccionado),
-          initialValue: motivos.contains(_ctrl.motivoSeleccionado)
-              ? _ctrl.motivoSeleccionado
-              : null,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            labelText: 'Motivo obligatorio *',
-            isDense: true,
-          ),
-          items: motivos
-              .map((m) => DropdownMenuItem<String>(value: m, child: Text(m)))
-              .toList(),
-          onChanged: _ctrl.setMotivoSeleccionado,
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('Pistoleo continuo'),
-                value: _ctrl.modoContinuo,
-                activeThumbColor: color,
-                onChanged: _ctrl.setModoContinuo,
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: () =>
-                      _ctrl.setCantidadRapida(_ctrl.cantidadRapida - 1),
-                ),
-                Text(
-                  'x${_ctrl.cantidadRapida}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                IconButton(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: const Icon(Icons.add_circle_outline),
-                  onPressed: () =>
-                      _ctrl.setCantidadRapida(_ctrl.cantidadRapida + 1),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFeedbackBanner() {
-    final esErr = _ctrl.ultimoEsError;
-    return Container(
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: (esErr ? Colors.red : Colors.green).withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: (esErr ? Colors.redAccent : Colors.green)
-              .withValues(alpha: 0.5),
-        ),
-      ),
-      child: Text(
-        _ctrl.ultimoMensaje ?? '',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: esErr ? Colors.redAccent : Colors.green,
-        ),
-      ),
-    );
-  }
-
   Widget _buildListaItems(Color color) {
     if (_ctrl.items.isEmpty) {
       return Center(
@@ -390,80 +321,22 @@ class _ScannerSessionScreenState extends State<ScannerSessionScreen> {
       );
     }
 
+    final mostrarBarcode = widget.mode == ScannerMode.cargaProductos &&
+        widget.currentUser.canAssociateBarcode;
+
     return ListView.separated(
       itemCount: _ctrl.items.length,
       separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemBuilder: (ctx, i) {
         final item = _ctrl.items[i];
-        final proyectado =
-            item.projectedStock(isDecrement: widget.mode.isDecrement);
-        final alerta = item.leavesQuiebre(isDecrement: widget.mode.isDecrement);
-
-        return Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '[${item.code}] ${item.name}',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Stock: ${item.stockActual} → $proyectado u.'
-                        '${alerta ? ' · ⚠️ QUIEBRE' : ''}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: alerta ? Colors.redAccent : null,
-                          fontWeight: alerta ? FontWeight.bold : null,
-                        ),
-                      ),
-                      if (widget.mode == ScannerMode.cargaProductos &&
-                          widget.currentUser.canAssociateBarcode)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: const Size(48, 36),
-                          ),
-                          icon: const Icon(Icons.qr_code_2, size: 16),
-                          label: Text(
-                            item.codBarras.isEmpty
-                                ? 'Asociar código de barras'
-                                : 'Barcode: ${item.codBarras}',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          onPressed: () => _dialogoAsociarBarcode(item),
-                        ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: () => _ctrl.ajustarCantidadItem(item.code, -1),
-                ),
-                Text(
-                  '${item.cantidad}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                IconButton(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: Icon(Icons.add_circle_outline, color: color),
-                  onPressed: () => _ctrl.ajustarCantidadItem(item.code, 1),
-                ),
-              ],
-            ),
-          ),
+        return ScannerBatchItemCard(
+          item: item,
+          accentColor: color,
+          isDecrement: widget.mode.isDecrement,
+          showAssociateBarcode: mostrarBarcode,
+          onAssociateBarcode: () => _dialogoAsociarBarcode(item),
+          onDecrement: () => _ctrl.ajustarCantidadItem(item.code, -1),
+          onIncrement: () => _ctrl.ajustarCantidadItem(item.code, 1),
         );
       },
     );

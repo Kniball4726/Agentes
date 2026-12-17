@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../models/scanner_models.dart';
 import '../services/api_service.dart';
 import '../widgets/barcode_scan_field.dart';
+import '../widgets/guided_plan_widgets.dart';
+import '../widgets/scanner_session_widgets.dart';
 
 /// Pantalla de Control Guiado contra planilla activa (Mercado Full o Ingreso de Fábrica · RF-13).
 class GuidedPlanScreen extends StatefulWidget {
@@ -231,9 +233,6 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
   Widget build(BuildContext context) {
     final color = widget.mode.accentColor;
     final plan = _planActivo;
-    final progreso = plan == null
-        ? 0.0
-        : (plan.porcentaje.clamp(0.0, 100.0) / 100.0);
 
     return Scaffold(
       appBar: AppBar(
@@ -303,34 +302,7 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
                               },
                             ),
                           ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                plan.nombre,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Text(
-                              '${plan.porcentaje.toStringAsFixed(1)}% (${plan.unidadesHechas}/${plan.unidadesEsperadas} u.)',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: color,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        LinearProgressIndicator(
-                          value: progreso,
-                          minHeight: 8,
-                          color: color,
-                        ),
+                        GuidedPlanProgressHeader(plan: plan, accentColor: color),
                         const SizedBox(height: 10),
                         Row(
                           children: [
@@ -374,26 +346,9 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
                           ],
                         ),
                         if (_mensaje != null)
-                          Container(
-                            margin: const EdgeInsets.only(top: 8),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: (_esError ? Colors.red : Colors.green)
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              _mensaje!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color:
-                                    _esError ? Colors.redAccent : Colors.green,
-                              ),
-                            ),
+                          ScannerFeedbackBanner(
+                            message: _mensaje!,
+                            isError: _esError,
                           ),
                         const SizedBox(height: 8),
                         Expanded(
@@ -403,79 +358,15 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
                                 const SizedBox(height: 6),
                             itemBuilder: (ctx, i) {
                               final it = _items[i];
-                              return Card(
-                                margin: EdgeInsets.zero,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        it.completado
-                                            ? Icons.check_circle
-                                            : Icons.radio_button_unchecked,
-                                        color: it.completado
-                                            ? Colors.green
-                                            : Colors.grey,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '[${it.codigo}] ${it.descripcion}',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 13,
-                                              ),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            Text(
-                                              '${it.actual} / ${it.esperada} u.',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: it.completado
-                                                    ? Colors.green
-                                                    : color,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      IconButton(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 48,
-                                          minHeight: 48,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.remove_circle_outline,
-                                        ),
-                                        onPressed: it.actual > 0
-                                            ? () => _ajustarItem(it, -1)
-                                            : null,
-                                      ),
-                                      IconButton(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 48,
-                                          minHeight: 48,
-                                        ),
-                                        icon: Icon(
-                                          Icons.add_circle_outline,
-                                          color: color,
-                                        ),
-                                        onPressed: it.actual < it.esperada
-                                            ? () => _ajustarItem(it, 1)
-                                            : null,
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                              return GuidedPlanItemCard(
+                                item: it,
+                                accentColor: color,
+                                onDecrement: it.actual > 0
+                                    ? () => _ajustarItem(it, -1)
+                                    : null,
+                                onIncrement: it.actual < it.esperada
+                                    ? () => _ajustarItem(it, 1)
+                                    : null,
                               );
                             },
                           ),

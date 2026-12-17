@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import logging
-import os
-from pathlib import Path
 import time
-from typing import Any, Callable, Protocol, runtime_checkable
+from typing import Any, Callable
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,138 +15,22 @@ from ..core.network_security import (
     crear_contexto_tls_estricto,
     validar_url_externa_segura,
 )
-from ..orders.client_repo import validar_coordenadas_geograficas
-from ..paths import get_data_dir
+from ..orders.client_geo_repo import validar_coordenadas_geograficas
+from .maps_config_store import (
+    DEFAULT_COUNTRY_CODE,
+    DEFAULT_REGION_BIAS,
+    GeocoderProtocol,
+    MapsConfig,
+    MapsConfigStore,
+    ResultadoGeocodificacion,
+    construir_query_con_sesgo,
+)
 
 logger = logging.getLogger("stockagent.integrations.osm_geocoder")
 
 NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_USER_AGENT = "StockAgent-Deposito/2.0 (geocoding-clientes)"
-DEFAULT_REGION_BIAS = "Buenos Aires, Argentina"
-DEFAULT_COUNTRY_CODE = "ar"
 MAX_LOTE_GEOCODIFICACION = 25
-
-
-@dataclass(frozen=True)
-class MapsConfig:
-    """Configuración persistente del módulo Mapa de Clientes."""
-
-    habilitado: bool = True
-    region_defecto: str = DEFAULT_REGION_BIAS
-    country_code: str = DEFAULT_COUNTRY_CODE
-
-
-@dataclass(frozen=True)
-class ResultadoGeocodificacion:
-    """Resultado normalizado de una consulta de geocodificación."""
-
-    estado: str  # "ok" | "sin_resultados" | "error"
-    lat: float | None = None
-    lng: float | None = None
-    direccion_normalizada: str = ""
-    fuente: str = "nominatim"
-    mensaje: str = ""
-
-
-@runtime_checkable
-class GeocoderProtocol(Protocol):
-    """Contrato desacoplado de proveedor de geocodificación (permite mocks en tests)."""
-
-    def geocode(
-        self,
-        direccion: str,
-        *,
-        region_defecto: str = DEFAULT_REGION_BIAS,
-        country_code: str = DEFAULT_COUNTRY_CODE,
-    ) -> ResultadoGeocodificacion: ...
-
-
-class MapsConfigStore:
-    """Almacén JSON atómico en `get_data_dir() / 'maps_config.json'` (respeta Prod vs. QA)."""
-
-    def __init__(self, config_path: Path | None = None) -> None:
-        self._config_path = Path(config_path) if config_path is not None else None
-
-    @property
-    def path(self) -> Path:
-        if self._config_path is not None:
-            return self._config_path
-        return get_data_dir() / "maps_config.json"
-
-    def cargar(self) -> MapsConfig:
-        """Carga la configuración de mapas o devuelve los valores seguros por defecto."""
-        ruta = self.path
-        if not ruta.exists():
-            return MapsConfig()
-        try:
-            raw = json.loads(ruta.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            logger.warning("No se pudo leer %s; usando configuración por defecto: %s", ruta, exc)
-            return MapsConfig()
-        if not isinstance(raw, dict):
-            return MapsConfig()
-        habilitado = bool(raw.get("habilitado", True))
-        region = str(raw.get("region_defecto", DEFAULT_REGION_BIAS) or "").strip()[:120]
-        country = str(raw.get("country_code", DEFAULT_COUNTRY_CODE) or "").strip().lower()[:2]
-        return MapsConfig(
-            habilitado=habilitado,
-            region_defecto=region or DEFAULT_REGION_BIAS,
-            country_code=country,
-        )
-
-    def guardar(
-        self,
-        *,
-        habilitado: bool,
-        region_defecto: str,
-        country_code: str = DEFAULT_COUNTRY_CODE,
-    ) -> MapsConfig:
-        """Valida y persiste atómicamente `maps_config.json`."""
-        region = (region_defecto or "").strip()
-        if len(region) > 120:
-            raise ValueError("La región por defecto no puede superar los 120 caracteres.")
-        cc = (country_code or "").strip().lower()
-        if cc and (len(cc) != 2 or not cc.isalpha()):
-            raise ValueError("El código de país debe ser un código ISO-2 de dos letras (ej. 'ar') o vacío.")
-
-        cfg = MapsConfig(
-            habilitado=bool(habilitado),
-            region_defecto=region,
-            country_code=cc,
-        )
-        ruta = self.path
-        ruta.parent.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps(
-            {
-                "habilitado": cfg.habilitado,
-                "region_defecto": cfg.region_defecto,
-                "country_code": cfg.country_code,
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-        tmp_path = ruta.with_suffix(ruta.suffix + ".tmp")
-        tmp_path.write_text(payload, encoding="utf-8")
-        os.replace(tmp_path, ruta)
-        return cfg
-
-
-def construir_query_con_sesgo(direccion: str, region_defecto: str) -> str:
-    """Agrega la región geográfica por defecto si la dirección aún no incluye el contexto."""
-    dir_limpia = " ".join((direccion or "").strip().split())
-    reg_limpia = " ".join((region_defecto or "").strip().split())
-    if not dir_limpia or not reg_limpia:
-        return dir_limpia
-
-    dir_lower = dir_limpia.lower()
-    partes_region = [p.strip().lower() for p in reg_limpia.split(",") if p.strip()]
-    # Si ya contiene todos los tokens de la región (ej. "buenos aires" y "argentina"), no duplicar
-    if partes_region and all(p in dir_lower for p in partes_region):
-        return dir_limpia
-    faltantes = [p.strip() for p in reg_limpia.split(",") if p.strip() and p.strip().lower() not in dir_lower]
-    if not faltantes:
-        return dir_limpia
-    return f"{dir_limpia}, {', '.join(faltantes)}"
 
 
 class NominatimGeocoder:
@@ -174,10 +55,7 @@ class NominatimGeocoder:
         """Consulta exclusivamente `https://nominatim.openstreetmap.org/search`."""
         consulta = construir_query_con_sesgo(direccion, region_defecto)
         if not consulta:
-            return ResultadoGeocodificacion(
-                estado="sin_resultados",
-                mensaje="Dirección vacía.",
-            )
+            return ResultadoGeocodificacion(estado="sin_resultados", mensaje="Dirección vacía.")
 
         params: dict[str, str] = {
             "q": consulta,
@@ -231,19 +109,13 @@ class NominatimGeocoder:
                 mensaje="Respuesta inválida recibida desde Nominatim.",
             )
 
-        if not isinstance(datos, list) or not datos:
+        if not isinstance(datos, list) or not datos or not isinstance(datos[0], dict):
             return ResultadoGeocodificacion(
                 estado="sin_resultados",
                 mensaje="No se encontraron coincidencias para la dirección.",
             )
 
         primero = datos[0]
-        if not isinstance(primero, dict):
-            return ResultadoGeocodificacion(
-                estado="sin_resultados",
-                mensaje="Sin resultados utilizables.",
-            )
-
         try:
             lat_ok, lng_ok = validar_coordenadas_geograficas(primero.get("lat"), primero.get("lon"))
         except ValueError as exc:
@@ -280,6 +152,27 @@ def _serializar_cliente_geo(cliente: Any, *, desde_cache: bool, mensaje: str = "
     }
 
 
+def _persistir_resultado_geo(order_store: Any, cliente_id: int, res: ResultadoGeocodificacion) -> Any:
+    if res.estado == "ok" and res.lat is not None and res.lng is not None:
+        return order_store.actualizar_geolocalizacion_cliente(
+            cliente_id,
+            lat=res.lat,
+            lng=res.lng,
+            direccion_normalizada=res.direccion_normalizada,
+            geocode_estado="ok",
+            geocode_fuente=res.fuente or "nominatim",
+        )
+    estado_persist = res.estado if res.estado in ("sin_resultados", "error") else "error"
+    return order_store.actualizar_geolocalizacion_cliente(
+        cliente_id,
+        lat=None,
+        lng=None,
+        direccion_normalizada="",
+        geocode_estado=estado_persist,
+        geocode_fuente=res.fuente or "nominatim",
+    )
+
+
 def geocodificar_cliente_individual(
     order_store: Any,
     cliente_id: int,
@@ -296,9 +189,7 @@ def geocodificar_cliente_individual(
 
     if not (cliente.direccion or "").strip():
         return _serializar_cliente_geo(
-            cliente,
-            desde_cache=True,
-            mensaje="El cliente no tiene dirección cargada.",
+            cliente, desde_cache=True, mensaje="El cliente no tiene dirección cargada."
         )
 
     if (
@@ -308,9 +199,7 @@ def geocodificar_cliente_individual(
         and cliente.geocode_estado in ("ok", "manual")
     ):
         return _serializar_cliente_geo(
-            cliente,
-            desde_cache=True,
-            mensaje="Coordenadas recuperadas desde caché local SQLite.",
+            cliente, desde_cache=True, mensaje="Coordenadas recuperadas desde caché local SQLite."
         )
 
     cfg = (config_store or MapsConfigStore()).cargar()
@@ -323,27 +212,7 @@ def geocodificar_cliente_individual(
         region_defecto=cfg.region_defecto,
         country_code=cfg.country_code,
     )
-
-    if res.estado == "ok" and res.lat is not None and res.lng is not None:
-        actualizado = order_store.actualizar_geolocalizacion_cliente(
-            cliente.id,
-            lat=res.lat,
-            lng=res.lng,
-            direccion_normalizada=res.direccion_normalizada,
-            geocode_estado="ok",
-            geocode_fuente=res.fuente or "nominatim",
-        )
-    else:
-        estado_persist = res.estado if res.estado in ("sin_resultados", "error") else "error"
-        actualizado = order_store.actualizar_geolocalizacion_cliente(
-            cliente.id,
-            lat=None,
-            lng=None,
-            direccion_normalizada="",
-            geocode_estado=estado_persist,
-            geocode_fuente=res.fuente or "nominatim",
-        )
-
+    actualizado = _persistir_resultado_geo(order_store, cliente.id, res)
     order_store.registrar_auditoria(
         usuario,
         "CLIENTES_GEOCODIFICADOS",
@@ -373,22 +242,16 @@ def geocodificar_lote_clientes(
     pausa = max(0.0, float(pausa_seg))
     proveedor = geocoder or NominatimGeocoder()
 
-    if forzar:
-        candidatos = [
-            c for c in order_store.listar_clientes() if (c.direccion or "").strip()
-        ][:limite_seguro]
-    else:
-        candidatos = order_store.listar_clientes_pendientes_geocodificacion(
-            limite=limite_seguro,
-            incluir_errores=incluir_errores,
+    candidatos = (
+        [c for c in order_store.listar_clientes() if (c.direccion or "").strip()][:limite_seguro]
+        if forzar
+        else order_store.listar_clientes_pendientes_geocodificacion(
+            limite=limite_seguro, incluir_errores=incluir_errores
         )
+    )
 
-    ubicados = 0
-    sin_resultados = 0
-    errores = 0
-    omitidos_cache = 0
+    ubicados = sin_resultados = errores = omitidos_cache = llamadas_externas = 0
     resultados: list[dict[str, object]] = []
-    llamadas_externas = 0
 
     for cliente in candidatos:
         if (
@@ -398,9 +261,7 @@ def geocodificar_lote_clientes(
             and cliente.geocode_estado in ("ok", "manual")
         ):
             omitidos_cache += 1
-            resultados.append(
-                _serializar_cliente_geo(cliente, desde_cache=True, mensaje="En caché local.")
-            )
+            resultados.append(_serializar_cliente_geo(cliente, desde_cache=True, mensaje="En caché local."))
             continue
 
         if llamadas_externas > 0 and pausa > 0:
@@ -412,53 +273,27 @@ def geocodificar_lote_clientes(
             country_code=cfg.country_code,
         )
         llamadas_externas += 1
-
-        if res.estado == "ok" and res.lat is not None and res.lng is not None:
-            actualizado = order_store.actualizar_geolocalizacion_cliente(
-                cliente.id,
-                lat=res.lat,
-                lng=res.lng,
-                direccion_normalizada=res.direccion_normalizada,
-                geocode_estado="ok",
-                geocode_fuente=res.fuente or "nominatim",
-            )
+        actualizado = _persistir_resultado_geo(order_store, cliente.id, res)
+        if actualizado.geocode_estado == "ok":
             ubicados += 1
-        elif res.estado == "sin_resultados":
-            actualizado = order_store.actualizar_geolocalizacion_cliente(
-                cliente.id,
-                lat=None,
-                lng=None,
-                direccion_normalizada="",
-                geocode_estado="sin_resultados",
-                geocode_fuente=res.fuente or "nominatim",
-            )
+        elif actualizado.geocode_estado == "sin_resultados":
             sin_resultados += 1
         else:
-            actualizado = order_store.actualizar_geolocalizacion_cliente(
-                cliente.id,
-                lat=None,
-                lng=None,
-                direccion_normalizada="",
-                geocode_estado="error",
-                geocode_fuente=res.fuente or "nominatim",
-            )
             errores += 1
-
         resultados.append(_serializar_cliente_geo(actualizado, desde_cache=False, mensaje=res.mensaje))
 
-    procesados = llamadas_externas
-    if procesados > 0:
+    if llamadas_externas > 0:
         order_store.registrar_auditoria(
             usuario,
             "CLIENTES_GEOCODIFICADOS",
             (
-                f"Lote geocodificación OSM: procesados={procesados}, ubicados={ubicados}, "
+                f"Lote geocodificación OSM: procesados={llamadas_externas}, ubicados={ubicados}, "
                 f"sin_resultados={sin_resultados}, errores={errores}"
             ),
         )
 
     return {
-        "procesados": procesados,
+        "procesados": llamadas_externas,
         "ubicados": ubicados,
         "sin_resultados": sin_resultados,
         "errores": errores,

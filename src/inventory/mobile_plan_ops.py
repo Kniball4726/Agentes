@@ -7,10 +7,10 @@ from typing import Any, Literal
 
 from ..core.backorder_allocator import asignar_backorders_fifo_por_ingreso
 from ..core.exceptions import OrderValidationError
-from .mobile_scanner_ops import (
+from .mobile_scanner_core import (
     MAX_CANTIDAD_ITEM_MOVIL,
-    _sincronizar_stock_manager,
     resolver_producto_escaner,
+    sincronizar_stock_manager as _sincronizar_stock_manager,
     validar_rol_escaner_stock,
 )
 

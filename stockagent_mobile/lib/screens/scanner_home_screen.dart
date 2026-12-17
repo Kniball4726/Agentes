@@ -10,6 +10,7 @@ import '../services/api_service.dart';
 import '../services/storage_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/scanner_home_widgets.dart';
 import '../widgets/scanner_offline_sheet.dart';
 import '../widgets/update_dialog.dart';
 import 'config_screen.dart';
@@ -428,205 +429,31 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
                 onSyncNow: _sincronizarColaGlobal,
               ),
             ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            onSelected: (val) {
-              if (val == 'theme') _toggleThemeMode();
-              if (val == 'laser') _toggleLaserMode();
-              if (val == 'update') _verificarActualizacionesOta(manual: true);
-              if (val == 'config') _abrirConfiguracion();
-              if (val == 'logout') _cerrarSesion();
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                enabled: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _currentUser.nombre,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      'Rol: ${_currentUser.role.toUpperCase()}',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    Text(
-                      'PC: ${cfg.host}:${cfg.port}',
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                  ],
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'theme',
-                child: Text(
-                  _isLightTheme
-                      ? 'Modo Oscuro Depósito'
-                      : 'Modo Claro Alto Contraste',
-                ),
-              ),
-              PopupMenuItem(
-                value: 'laser',
-                child: Text(
-                  _laserMode ? 'Activar Teclado Virtual' : 'Modo Lector Láser',
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'update',
-                child: Text('Buscar Actualización APK'),
-              ),
-              const PopupMenuItem(
-                value: 'config',
-                child: Text('Ajustes de Servidor'),
-              ),
-              const PopupMenuItem(
-                value: 'logout',
-                child: Text(
-                  'Cerrar Sesión',
-                  style: TextStyle(color: Colors.redAccent),
-                ),
-              ),
-            ],
+          ScannerHomeMenuButton(
+            currentUser: _currentUser,
+            serverConfig: cfg,
+            isLightTheme: _isLightTheme,
+            laserMode: _laserMode,
+            onToggleTheme: _toggleThemeMode,
+            onToggleLaser: _toggleLaserMode,
+            onCheckUpdate: () => _verificarActualizacionesOta(manual: true),
+            onOpenConfig: _abrirConfiguracion,
+            onLogout: _cerrarSesion,
           ),
         ],
       ),
       body: SafeArea(
         child: _currentUser.isBlockedFromMobileTerminal
-            ? _buildAvisoMaster()
+            ? MasterBlockedCard(onLogout: _cerrarSesion)
             : ListView.separated(
                 padding: const EdgeInsets.all(14),
                 itemCount: modos.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 10),
-                itemBuilder: (ctx, i) => _buildTarjetaModo(modos[i]),
-              ),
-      ),
-    );
-  }
-
-  Widget _buildAvisoMaster() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.admin_panel_settings_outlined,
-                  size: 48,
-                  color: Colors.amber,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Acceso restringido por segregación de funciones (SoD)',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'El rol MASTER administra seguridad, auditoría e infraestructura desde la versión Web/Escritorio y no opera el terminal lector de depósito.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryRed,
-                      foregroundColor: Colors.white,
-                    ),
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Cerrar Sesión'),
-                    onPressed: _cerrarSesion,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTarjetaModo(ScannerMode mode) {
-    final color = mode.accentColor;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _abrirModo(mode),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withValues(alpha: 0.45), width: 1.4),
-            color: color.withValues(alpha: 0.08),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(mode.icon, color: Colors.white, size: 28),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            mode.title,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            mode.directionBadge,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: color,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      mode.subtitle,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ],
+                itemBuilder: (ctx, i) => ScannerModeCard(
+                  mode: modos[i],
+                  onTap: () => _abrirModo(modos[i]),
                 ),
               ),
-              const SizedBox(width: 6),
-              Icon(Icons.chevron_right_rounded, color: color),
-            ],
-          ),
-        ),
       ),
     );
   }
