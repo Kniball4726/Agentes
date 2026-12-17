@@ -57,13 +57,16 @@ class TestAdminVerStockEInformes(unittest.TestCase):
         self.assertIn("Seguimiento Operativo en Vivo", titulos_encontrados)
 
     def test_sidebar_administrador_secciones_limpias_sin_secciones_redundantes(self):
-        """Verifica que para Administrador se hayan eliminado las secciones redundantes (CATÁLOGO, CLIENTES, INVENTARIO Y REPOSICIÓN, CANALES DE VENTA)."""
+        """Verifica secciones limpias en Administrador: sin redundantes y con desplegable minimalista CLIENTES."""
         secciones = obtener_secciones_rol(self.mock_interfaz)
         titulos_secciones = [s.titulo for s in secciones]
         self.assertNotIn("CATÁLOGO", titulos_secciones)
-        self.assertNotIn("CLIENTES", titulos_secciones)
         self.assertNotIn("INVENTARIO Y REPOSICIÓN", titulos_secciones)
         self.assertNotIn("CANALES DE VENTA", titulos_secciones)
+        self.assertIn("CLIENTES", titulos_secciones)
+        sec_clientes = next((s for s in secciones if s.titulo == "CLIENTES"), None)
+        self.assertIsNotNone(sec_clientes)
+        self.assertEqual([item[0] for item in sec_clientes.items], ["Gestión de Clientes", "Mapa de Clientes"])
         self.assertIn("SUPERVISIÓN", titulos_secciones)
         self.assertIn("INFORMES", titulos_secciones)
         sec_informes = next((s for s in secciones if s.titulo == "INFORMES"), None)
