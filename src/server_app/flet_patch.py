@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 from pathlib import Path
+import ssl
 import sys
 from typing import Any, Callable
 import webbrowser
@@ -172,12 +173,19 @@ def iniciar_servidor_web(
                 Path(ssl_certfile) if ssl_certfile else None,
                 Path(ssl_keyfile) if ssl_keyfile else None,
             )
+            ctx_verificacion = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx_verificacion.load_cert_chain(
+                certfile=str(cert_path_final),
+                keyfile=str(key_path_final),
+            )
             asegurar_ca_confiable_windows(cert_path_final.parent / "stockagent_ca.crt")
             logger.info("Certificado SSL preparado para HTTPS: %s", cert_path_final)
         except Exception as exc_ssl:
             logger.warning("No se pudo preparar certificado SSL, continuando en HTTP: %s", exc_ssl)
             https = False
             esquema = "http"
+            cert_path_final = None
+            key_path_final = None
             os.environ["STOCKAGENT_SCHEME"] = "http"
 
     assets_dir = obtener_directorio_assets()

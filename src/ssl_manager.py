@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import csv
 import datetime
 import ipaddress
 import logging
 import os
 import re
 import socket
+import ssl
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +29,7 @@ _REDES_PERMITIDAS_CA = (
     ipaddress.ip_network("100.64.0.0/10"),
 )
 _DNS_LABEL_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$")
+_SID_WINDOWS_RE = re.compile(r"^S-1-\d+(?:-\d+)+$")
 
 
 def _es_dns_rfc_valido(nombre: str) -> bool:
@@ -79,31 +82,145 @@ def _obtener_ips_locales() -> list[str]:
     return filtradas or ["127.0.0.1"]
 
 
-def _proteger_clave_privada(ruta_key: Path) -> None:
-    """Aplica permisos restrictivos sobre una clave privada (.key) en POSIX y NTFS Windows."""
+def _obtener_sid_usuario_windows() -> str | None:
+    """Obtiene el SID exacto del usuario actual de Windows (funciona en cuentas locales, dominio y Azure AD)."""
+    if sys.platform != "win32":
+        return None
     try:
-        os.chmod(ruta_key, 0o600)
-    except OSError as exc:
-        logger.debug("No se pudo aplicar chmod 0600 sobre %s: %s", ruta_key, exc)
-    if sys.platform == "win32":
+        res = subprocess.run(
+            ["whoami", "/user", "/fo", "csv", "/nh"],
+            capture_output=True,
+            text=True,
+            errors="ignore",
+            timeout=5,
+            check=False,
+        )
+        if res.returncode == 0 and res.stdout:
+            for row in csv.reader(res.stdout.splitlines()):
+                if len(row) >= 2:
+                    sid = row[1].strip()
+                    if _SID_WINDOWS_RE.match(sid):
+                        return sid
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.debug("No se pudo obtener SID de Windows con whoami: %s", exc)
+    return None
+
+
+def _restablecer_permisos_windows(ruta: Path) -> None:
+    """Restablece permisos NTFS heredados si una ACL restrictiva bloqueó la lectura/escritura."""
+    if sys.platform != "win32":
+        return
+    try:
+        subprocess.run(
+            ["icacls", str(ruta), "/reset"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.debug("No se pudo ejecutar icacls /reset sobre %s: %s", ruta, exc)
+
+
+def _clave_privada_legible(ruta_key: Path) -> bool:
+    """Comprueba que el proceso actual pueda abrir y leer los bytes de la clave privada."""
+    try:
+        with ruta_key.open("rb") as fh:
+            return len(fh.read(32)) > 0
+    except OSError:
+        return False
+
+
+def _proteger_clave_privada(ruta_key: Path) -> None:
+    """Aplica permisos restrictivos sobre una clave privada (.key) sin bloquear nunca al proceso actual."""
+    if sys.platform != "win32":
+        try:
+            os.chmod(ruta_key, 0o600)
+        except OSError as exc:
+            logger.debug("No se pudo aplicar chmod 0600 sobre %s: %s", ruta_key, exc)
+        return
+
+    sid = _obtener_sid_usuario_windows()
+    principal: str | None = f"*{sid}" if sid else None
+    if principal is None:
         usuario = os.environ.get("USERNAME", "").strip()
+        dominio = os.environ.get("USERDOMAIN", "").strip()
         if usuario and all(c.isalnum() or c in "._- $" for c in usuario):
-            try:
-                subprocess.run(
-                    [
-                        "icacls",
-                        str(ruta_key),
-                        "/inheritance:r",
-                        "/grant:r",
-                        f"{usuario}:(R,W)",
-                    ],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=5,
-                    check=False,
+            if dominio and all(c.isalnum() or c in "._- $" for c in dominio):
+                principal = f"{dominio}\\{usuario}"
+            else:
+                principal = usuario
+
+    if not principal:
+        return
+
+    try:
+        res = subprocess.run(
+            [
+                "icacls",
+                str(ruta_key),
+                "/inheritance:r",
+                "/grant:r",
+                f"{principal}:(R,W,D)",
+                "*S-1-5-18:(F)",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+        if res.returncode != 0 or not _clave_privada_legible(ruta_key):
+            logger.warning(
+                "ACL restrictiva en %s no permitió lectura del proceso actual (rc=%s); restableciendo herencia NTFS.",
+                ruta_key,
+                res.returncode,
+            )
+            _restablecer_permisos_windows(ruta_key)
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("No se pudieron restringir permisos NTFS de clave privada %s: %s", ruta_key, exc)
+        if not _clave_privada_legible(ruta_key):
+            _restablecer_permisos_windows(ruta_key)
+
+
+def _escribir_bytes_con_reparacion_permisos(ruta: Path, contenido: bytes) -> None:
+    """Escribe un archivo de clave/certificado reparando permisos NTFS heredados si existía bloqueado."""
+    try:
+        ruta.write_bytes(contenido)
+    except PermissionError:
+        _restablecer_permisos_windows(ruta)
+        try:
+            os.chmod(ruta, 0o600)
+        except OSError as exc_chmod:
+            logger.debug("No se pudo ajustar chmod previo a reescritura en %s: %s", ruta, exc_chmod)
+        ruta.write_bytes(contenido)
+
+
+def _reparar_o_validar_par_ssl(ruta_cert: Path, ruta_key: Path) -> bool:
+    """Valida que OpenSSL/Uvicorn puedan cargar `(ruta_cert, ruta_key)`; repara ACLs en Windows si falla."""
+    if not (ruta_cert.exists() and ruta_key.exists()):
+        return False
+    for intento in range(2):
+        try:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.load_cert_chain(certfile=str(ruta_cert), keyfile=str(ruta_key))
+            return True
+        except PermissionError as exc:
+            if intento == 0 and sys.platform == "win32":
+                logger.warning(
+                    "Permiso denegado al leer %s; intentando reparar ACL NTFS con icacls /reset: %s",
+                    ruta_key,
+                    exc,
                 )
-            except (OSError, subprocess.SubprocessError) as exc:
-                logger.warning("No se pudieron restringir permisos NTFS de clave privada %s: %s", ruta_key, exc)
+                _restablecer_permisos_windows(ruta_key)
+                _restablecer_permisos_windows(ruta_cert)
+                _proteger_clave_privada(ruta_key)
+                continue
+            logger.warning("No se pudo leer par SSL (%s, %s): %s", ruta_cert, ruta_key, exc)
+            return False
+        except (ssl.SSLError, OSError) as exc:
+            logger.warning("Par SSL inválido o inconsistente (%s, %s): %s", ruta_cert, ruta_key, exc)
+            return False
+    return False
 
 
 def _ca_instalada_en_root_windows() -> bool:
@@ -281,15 +398,18 @@ def _cargar_o_crear_ca_local(certs_dir: Path, hostname_limpio: str):
         .sign(ca_key, hashes.SHA256())
     )
 
-    ca_key_path.write_bytes(
+    _escribir_bytes_con_reparacion_permisos(
+        ca_key_path,
         ca_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
             encryption_algorithm=serialization.NoEncryption(),
-        )
+        ),
     )
     _proteger_clave_privada(ca_key_path)
-    ca_cert_path.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+    _escribir_bytes_con_reparacion_permisos(
+        ca_cert_path, ca_cert.public_bytes(serialization.Encoding.PEM)
+    )
     return ca_cert, ca_key, ca_cert_path
 
 
@@ -328,6 +448,7 @@ def asegurar_certificado_ssl(
         and ruta_cert.exists()
         and ruta_key.exists()
         and not _certificado_requiere_renovacion(ruta_cert)
+        and _reparar_o_validar_par_ssl(ruta_cert, ruta_key)
     ):
         return ruta_cert, ruta_key
 
@@ -393,12 +514,13 @@ def asegurar_certificado_ssl(
         .sign(ca_key, hashes.SHA256())
     )
 
-    ruta_key.write_bytes(
+    _escribir_bytes_con_reparacion_permisos(
+        ruta_key,
         leaf_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
             encryption_algorithm=serialization.NoEncryption(),
-        )
+        ),
     )
     _proteger_clave_privada(ruta_key)
 
@@ -406,5 +528,9 @@ def asegurar_certificado_ssl(
         leaf_cert.public_bytes(serialization.Encoding.PEM)
         + ca_cert.public_bytes(serialization.Encoding.PEM)
     )
-    ruta_cert.write_bytes(cadena_pem)
+    _escribir_bytes_con_reparacion_permisos(ruta_cert, cadena_pem)
+    if not _reparar_o_validar_par_ssl(ruta_cert, ruta_key):
+        raise PermissionError(
+            f"No se pudo verificar la lectura del certificado/clave SSL generado en {ruta_key}."
+        )
     return ruta_cert, ruta_key
