@@ -498,7 +498,7 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
             : ListView.separated(
                 padding: const EdgeInsets.all(14),
                 itemCount: modos.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                separatorBuilder: (context, index) => const SizedBox(height: 10),
                 itemBuilder: (ctx, i) => _buildTarjetaModo(modos[i]),
               ),
       ),

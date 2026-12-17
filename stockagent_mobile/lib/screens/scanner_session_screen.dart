@@ -392,7 +392,7 @@ class _ScannerSessionScreenState extends State<ScannerSessionScreen> {
 
     return ListView.separated(
       itemCount: _ctrl.items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemBuilder: (ctx, i) {
         final item = _ctrl.items[i];
         final proyectado =

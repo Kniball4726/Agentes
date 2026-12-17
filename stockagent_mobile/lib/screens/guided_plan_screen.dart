@@ -399,7 +399,7 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
                         Expanded(
                           child: ListView.separated(
                             itemCount: _items.length,
-                            separatorBuilder: (_, _) =>
+                            separatorBuilder: (context, index) =>
                                 const SizedBox(height: 6),
                             itemBuilder: (ctx, i) {
                               final it = _items[i];
