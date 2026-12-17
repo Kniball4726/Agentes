@@ -80,6 +80,14 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant ScannerHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentUser != widget.currentUser) {
+      _currentUser = widget.currentUser;
+    }
+  }
+
+  @override
   void dispose() {
     _heartbeatTimer?.cancel();
     if (ApiService.globalOnUnauthorized == _manejarSesionExpirada) {
@@ -490,7 +498,7 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
             : ListView.separated(
                 padding: const EdgeInsets.all(14),
                 itemCount: modos.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (ctx, i) => _buildTarjetaModo(modos[i]),
               ),
       ),

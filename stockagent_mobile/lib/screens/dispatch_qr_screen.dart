@@ -171,7 +171,7 @@ class _DispatchQrScreenState extends State<DispatchQrScreen> {
                       )
                     : ListView.separated(
                         itemCount: _ctrl.historial.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 6),
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
                         itemBuilder: (ctx, i) {
                           final rec = _ctrl.historial[i];
                           return Card(

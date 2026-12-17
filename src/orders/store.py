@@ -181,11 +181,17 @@ class OrderStore:
     listar_clientes = DelegadoAtributo("client_repo", ClientRepository)
     listar_nombres_clientes = DelegadoAtributo("client_repo", ClientRepository)
     buscar_clientes = DelegadoAtributo("client_repo", ClientRepository)
+    obtener_cliente_por_id = DelegadoAtributo("client_repo", ClientRepository)
     crear_cliente = DelegadoAtributo("client_repo", ClientRepository)
     registrar_cliente = DelegadoAtributo("client_repo", ClientRepository)
     obtener_o_crear_cliente = DelegadoAtributo("client_repo", ClientRepository)
     actualizar_cliente = DelegadoAtributo("client_repo", ClientRepository)
     eliminar_cliente = DelegadoAtributo("client_repo", ClientRepository)
+    actualizar_geolocalizacion_cliente = DelegadoAtributo("client_repo", ClientRepository)
+    fijar_coordenadas_manuales_cliente = DelegadoAtributo("client_repo", ClientRepository)
+    listar_clientes_para_mapa = DelegadoAtributo("client_repo", ClientRepository)
+    listar_clientes_pendientes_geocodificacion = DelegadoAtributo("client_repo", ClientRepository)
+    contar_estados_geocodificacion_clientes = DelegadoAtributo("client_repo", ClientRepository)
 
     # --- Cierres de Jornada y Mercado (ClosureRepository) ---
     listar_pedidos_pendientes_cierre = DelegadoAtributo("closure_repo", ClosureRepository)

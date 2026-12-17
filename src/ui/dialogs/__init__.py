@@ -92,6 +92,11 @@ from .dlg_envios_sin_entrega import (
     envios_sin_entrega_habilitado,
     mostrar_envios_sin_entrega,
 )
+from .dlg_mapa_clientes import (
+    mapa_clientes_habilitado,
+    mostrar_configuracion_mapa,
+    mostrar_mapa_clientes,
+)
 
 from .dlg_api import (
     mostrar_dialogo_api_master,
@@ -117,6 +122,9 @@ __all__ = [
     "mostrar_centro_reportes",
     # Clientes & Usuarios
     "mostrar_dialogo_gestion_clientes",
+    "mostrar_mapa_clientes",
+    "mostrar_configuracion_mapa",
+    "mapa_clientes_habilitado",
     "mostrar_dialogo_gestion_usuarios",
     "mostrar_dialogo_api_keys",
     # Config & Backup & Restauración & Ambientes

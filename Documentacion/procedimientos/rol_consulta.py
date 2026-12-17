@@ -79,6 +79,19 @@ def construir_manual_consulta(ruta_destino: Path) -> Path:
                 "validaciones_advertencias": "Los botones de edición, anulación y desarme permanecen deshabilitados para el rol Consulta.",
             },
             {
+                "nombre_boton": "Mapa de Clientes (Solo Lectura)",
+                "icono_str": "[🗺️]",
+                "modulo": "INFORMES Y PEDIDOS",
+                "proposito_funcional": "Permite visualizar la distribución geográfica de la cartera de clientes en OpenStreetMap con filtros por turno y despacho, sin permisos de modificación ni geocodificación.",
+                "datos_modificados": "Ninguno (solo lectura sobre coordenadas cacheadas en SQLite).",
+                "pasos_procedimiento": [
+                    "Pulsar <b>'Mapa de Clientes'</b> en el menú lateral.",
+                    "Pulsar <b>'Abrir Mapa Interactivo'</b> para explorar los pines y usar el buscador.",
+                ],
+                "resultado_obtenido": "Visibilidad comercial y territorial en tiempo real.",
+                "validaciones_advertencias": "Todos los controles de edición de direcciones, coordenadas manuales y geocodificación permanecen ocultos y bloqueados en API para el rol Consulta.",
+            },
+            {
                 "nombre_boton": "Compartir por correo / WhatsApp Web",
                 "icono_str": "[✉️]",
                 "modulo": "INFORMES",

@@ -294,7 +294,8 @@ class _ScannerSessionScreenState extends State<ScannerSessionScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<String>(
-          value: motivos.contains(_ctrl.motivoSeleccionado)
+          key: ValueKey(_ctrl.motivoSeleccionado),
+          initialValue: motivos.contains(_ctrl.motivoSeleccionado)
               ? _ctrl.motivoSeleccionado
               : null,
           isExpanded: true,
@@ -316,7 +317,7 @@ class _ScannerSessionScreenState extends State<ScannerSessionScreen> {
                 dense: true,
                 title: const Text('Pistoleo continuo'),
                 value: _ctrl.modoContinuo,
-                activeColor: color,
+                activeThumbColor: color,
                 onChanged: _ctrl.setModoContinuo,
               ),
             ),
@@ -391,7 +392,7 @@ class _ScannerSessionScreenState extends State<ScannerSessionScreen> {
 
     return ListView.separated(
       itemCount: _ctrl.items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (ctx, i) {
         final item = _ctrl.items[i];
         final proyectado =

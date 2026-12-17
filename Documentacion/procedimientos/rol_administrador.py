@@ -380,6 +380,21 @@ def construir_manual_administrador(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Alertas de entrega calibradas a la operación real, con trazabilidad del cambio.",
                 "validaciones_advertencias": "Exclusivo del rol <b>Administrador</b>. Valores no positivos, superiores al máximo permitido o un crítico menor o igual al temprano bloquean el guardado y conservan la configuración previa.",
             },
+            {
+                "nombre_boton": "🗺️ Mapa de Clientes (OpenStreetMap) y Configuración Regional",
+                "icono_str": "[🗺️ Mapa]",
+                "modulo": "SUPERVISIÓN Y GEOLOCALIZACIÓN",
+                "proposito_funcional": "Supervisa la distribución geográfica de clientes activos en un mapa interactivo 100% gratuito (OpenStreetMap + Leaflet local), filtra por pedidos en turno o listos para despacho, geocodifica en lote y configura el sesgo geográfico por defecto (por defecto <i>Buenos Aires, Argentina</i>).",
+                "datos_modificados": "Coordenadas en caché SQLite (`clientes`), archivo `maps_config.json` del ambiente activo y eventos de auditoría `CLIENTES_GEOCODIFICADOS`, `CLIENTE_UBICACION_MANUAL` y `MAPS_CONFIG_ACTUALIZADA`.",
+                "pasos_procedimiento": [
+                    "Pulsar <b>'Mapa de Clientes'</b> en la sección Supervisión del menú lateral.",
+                    "Usar <b>'Abrir Mapa Interactivo'</b> para abrir `/mapa-clientes` con token temporal seguro `?dt=`.",
+                    "Ejecutar <b>'Geocodificar pendientes'</b> (hasta 25 por lote) o ajustar direcciones/coordenadas manuales en clientes sin ubicar.",
+                    "Pulsar <b>'Configurar Mapa'</b> para habilitar/deshabilitar la geocodificación o cambiar la región por defecto.",
+                ],
+                "resultado_obtenido": "Cobertura geográfica centralizada de la cartera sin API Keys ni cargos de facturación.",
+                "validaciones_advertencias": "Respeta SoD: Despachador y Consulta operan en solo lectura; Picker no tiene acceso; Master solo puede editar la configuración global. Kill switch: <code>STOCKAGENT_UI_MAPA_CLIENTES=0</code>.",
+            },
         ],
         page_break=True,
     )

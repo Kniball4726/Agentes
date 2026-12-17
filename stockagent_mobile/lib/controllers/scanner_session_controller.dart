@@ -243,7 +243,7 @@ class ScannerSessionController extends ChangeNotifier {
       SystemSound.play(SystemSoundType.click);
       ultimoEsError = false;
       ultimoMensaje =
-          '[${prod.code}] ${prod.name} (+${incremento} u. · Stock: ${prod.stock})';
+          '[${prod.code}] ${prod.name} (+$incremento u. · Stock: ${prod.stock})';
       _safeNotify();
     } on ApiException catch (e) {
       HapticFeedback.heavyImpact();

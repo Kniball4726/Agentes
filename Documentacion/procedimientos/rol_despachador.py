@@ -137,6 +137,20 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Envío cerrado como entregado, con trazabilidad de usuario y marca temporal.",
                 "validaciones_advertencias": "Una segunda confirmación sobre el mismo envío es rechazada por la máquina de estados (transición inválida).",
             },
+            {
+                "nombre_boton": "🗺️ Mapa de Clientes (Solo Lectura Logística)",
+                "icono_str": "[🗺️ Mapa]",
+                "modulo": "DESPACHO Y LOGÍSTICA",
+                "proposito_funcional": "Consulta en mapa interactivo (OpenStreetMap) los clientes ubicados por zona, priorizando pines con pedidos <b>Listos para despacho</b> o del <b>Turno actual</b>, con enlace directo <b>'Cómo llegar'</b> para coordinar repartos.",
+                "datos_modificados": "Ninguno (vista de solo lectura protegida por token `?dt=` y control SoD).",
+                "pasos_procedimiento": [
+                    "Pulsar <b>'Mapa de Clientes'</b> en el menú lateral (sección Despacho).",
+                    "Pulsar <b>'Abrir Mapa Interactivo'</b> y filtrar por <i>Listos despacho</i> o <i>Turno actual</i>.",
+                    "Hacer clic en un pin para revisar dirección, cantidad de pedidos listos y abrir <b>'Cómo llegar (OSM)'</b>.",
+                ],
+                "resultado_obtenido": "Planificación rápida de recorridos y entregas por zona sin alterar datos maestros.",
+                "validaciones_advertencias": "Por segregación de funciones (SoD), el Despachador no puede editar direcciones ni disparar geocodificaciones; ante una dirección faltante, solicitar actualización a Operador o Administrador.",
+            },
         ],
         page_break=True,
     )

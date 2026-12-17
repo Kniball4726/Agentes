@@ -12,6 +12,8 @@ import 'package:stockagent_mobile/screens/scanner_home_screen.dart';
 import 'package:stockagent_mobile/services/api_service.dart';
 import 'package:stockagent_mobile/services/storage_service.dart';
 
+class _DirectHttpOverrides extends HttpOverrides {}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -56,8 +58,9 @@ void main() {
 
   group('ScannerHomeScreen filtrado por rol (Escenario 1)', () {
     Future<StorageService> initStorage() async {
-      SharedPreferences.setMockInitialValues({});
-      final storage = await StorageService.init();
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = StorageService(prefs);
       await storage.saveConfig(
         const ServerConfig(host: '127.0.0.1', port: '8550', protocol: 'http'),
       );
@@ -66,6 +69,10 @@ void main() {
 
     testWidgets('operador ve 5 modos de stock + Despacho QR + Ver Stock',
         (tester) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final storage = await initStorage();
       const user = AuthUser(id: 3, username: 'oper1', role: 'operador', nombre: 'Oper');
 
@@ -93,6 +100,10 @@ void main() {
 
     testWidgets('picker ve Control Full, Control Fábrica, 5 lectores y Ver Stock (sin Despacho QR)',
         (tester) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final storage = await initStorage();
       const picker =
           AuthUser(id: 4, username: 'pick1', role: 'picker', nombre: 'Picker');
@@ -144,6 +155,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: ScannerHomeScreen(
+            key: const ValueKey('consulta'),
             storageService: storage,
             currentUser: cons,
             enableNetworkInit: false,
@@ -158,6 +170,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: ScannerHomeScreen(
+            key: const ValueKey('master'),
             storageService: storage,
             currentUser: master,
             enableNetworkInit: false,
@@ -235,8 +248,9 @@ void main() {
         await req.response.close();
       });
 
-      SharedPreferences.setMockInitialValues({});
-      storage = await StorageService.init();
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      storage = StorageService(prefs);
       await storage.saveConfig(
         ServerConfig(
           host: '127.0.0.1',
@@ -245,7 +259,11 @@ void main() {
         ),
       );
       await storage.saveAuthToken('token_test_123456');
-      apiService = ApiService(storageService: storage, client: HttpClient());
+      final realHttpClient = HttpOverrides.runWithHttpOverrides(
+        () => HttpClient(),
+        _DirectHttpOverrides(),
+      );
+      apiService = ApiService(storageService: storage, client: realHttpClient);
     });
 
     tearDown(() async {

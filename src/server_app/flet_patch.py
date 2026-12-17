@@ -29,6 +29,7 @@ from .network_utils import (
     ocultar_consola_windows,
     resolver_instancia_unica,
 )
+from .maps_routes import registrar_rutas_mapa_clientes
 from .protected_docs_routes import registrar_rutas_documentos_e_informes
 from .static_routes import registrar_rutas_ota, registrar_rutas_pwa
 
@@ -88,6 +89,7 @@ def crear_aplicacion_asgi(
     registrar_rutas_pwa(app, assets_path)
     registrar_rutas_ota(app)
     registrar_rutas_documentos_e_informes(app)
+    registrar_rutas_mapa_clientes(app)
 
     sub_app_flet = flet_web_fastapi.app(
         entrypoint_main,

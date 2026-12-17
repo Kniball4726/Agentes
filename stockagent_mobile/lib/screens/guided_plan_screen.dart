@@ -150,7 +150,7 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
 
   Future<void> _ajustarItem(GuidedPlanItem item, int delta) async {
     if (_planActivo == null || _procesando) return;
-    final nueva = (item.actual + delta).clamp(0, item.esperada);
+    final nueva = (item.actual + delta).clamp(0, item.esperada).toInt();
     if (nueva == item.actual) return;
     setState(() => _procesando = true);
     try {
@@ -280,7 +280,8 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: DropdownButtonFormField<int>(
-                              value: plan.id,
+                              key: ValueKey(plan.id),
+                              initialValue: plan.id,
                               isExpanded: true,
                               decoration: const InputDecoration(
                                 labelText: 'Plan activo',
@@ -351,7 +352,7 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
                               icon: const Icon(Icons.remove_circle_outline),
                               onPressed: () => setState(() {
                                 _cantidadEscaneo =
-                                    (_cantidadEscaneo - 1).clamp(1, 999);
+                                    (_cantidadEscaneo - 1).clamp(1, 999).toInt();
                               }),
                             ),
                             Text(
@@ -367,7 +368,7 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
                               icon: Icon(Icons.add_circle_outline, color: color),
                               onPressed: () => setState(() {
                                 _cantidadEscaneo =
-                                    (_cantidadEscaneo + 1).clamp(1, 999);
+                                    (_cantidadEscaneo + 1).clamp(1, 999).toInt();
                               }),
                             ),
                           ],
@@ -398,7 +399,7 @@ class _GuidedPlanScreenState extends State<GuidedPlanScreen> {
                         Expanded(
                           child: ListView.separated(
                             itemCount: _items.length,
-                            separatorBuilder: (_, __) =>
+                            separatorBuilder: (_, _) =>
                                 const SizedBox(height: 6),
                             itemBuilder: (ctx, i) {
                               final it = _items[i];

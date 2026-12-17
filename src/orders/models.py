@@ -85,6 +85,12 @@ class Cliente:
     created_at: str
     codigo: str = ""
     direccion: str = ""
+    lat: float | None = None
+    lng: float | None = None
+    direccion_normalizada: str = ""
+    geocode_estado: str = "pendiente"
+    geocode_fuente: str = ""
+    geocoded_at: str = ""
 
 
 @dataclass(frozen=True)

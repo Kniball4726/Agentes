@@ -152,6 +152,24 @@ def registrar_rutas_pwa(app, assets_path: Path) -> None:
             no_cache,
         ),
         (
+            ("/js/clientes_mapa.js",),
+            assets_path / "js" / "clientes_mapa.js",
+            "application/javascript; charset=utf-8",
+            no_cache,
+        ),
+        (
+            ("/vendor/leaflet/leaflet.js",),
+            assets_path / "vendor" / "leaflet" / "leaflet.js",
+            "application/javascript; charset=utf-8",
+            {"Cache-Control": "public, max-age=86400"},
+        ),
+        (
+            ("/vendor/leaflet/leaflet.css",),
+            assets_path / "vendor" / "leaflet" / "leaflet.css",
+            "text/css; charset=utf-8",
+            {"Cache-Control": "public, max-age=86400"},
+        ),
+        (
             ("/vendor/three.module.min.js",),
             assets_path / "vendor" / "three.module.min.js",
             "application/javascript; charset=utf-8",

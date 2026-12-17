@@ -606,3 +606,94 @@ class EscanerPlanCierreResponse(BaseModel):
     unidades_aplicadas: int = 0
     backorders_asignados: int = 0
     estado_plan: str = ""
+
+
+# =============================================================================
+# MAPA INTERACTIVO DE CLIENTES (FEATURE 025 · /api/v1/clientes/mapa)
+# =============================================================================
+
+
+class ClienteMapaItemResponse(BaseModel):
+    id: int
+    nombre: str
+    codigo: str = ""
+    direccion: str = ""
+    direccion_normalizada: str = ""
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    geocode_estado: str = "pendiente"
+    geocode_fuente: str = ""
+    geocoded_at: str = ""
+    pedidos_turno: int = 0
+    pedidos_listos_despacho: int = 0
+
+
+class ClientesMapaResumenResponse(BaseModel):
+    total: int = 0
+    ubicados: int = 0
+    sin_direccion: int = 0
+    pendientes: int = 0
+    sin_resultados: int = 0
+    error: int = 0
+    manual: int = 0
+
+
+class ClientesMapaResponse(BaseModel):
+    filtro: str = "todos"
+    busqueda: str = ""
+    habilitado: bool = True
+    region_defecto: str = "Buenos Aires, Argentina"
+    resumen: ClientesMapaResumenResponse
+    clientes: List[ClienteMapaItemResponse] = Field(default_factory=list)
+
+
+class GeocodificarClienteRequest(BaseModel):
+    forzar: bool = False
+
+
+class GeocodificarClienteResponse(BaseModel):
+    cliente_id: int
+    nombre: str
+    direccion: str = ""
+    direccion_normalizada: str = ""
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    geocode_estado: str
+    geocode_fuente: str = ""
+    geocoded_at: str = ""
+    desde_cache: bool = False
+    mensaje: str = ""
+
+
+class GeocodificarLoteRequest(BaseModel):
+    limite: int = Field(25, ge=1, le=25)
+    incluir_errores: bool = False
+    forzar: bool = False
+
+
+class GeocodificarLoteResponse(BaseModel):
+    procesados: int = 0
+    ubicados: int = 0
+    sin_resultados: int = 0
+    errores: int = 0
+    omitidos_cache: int = 0
+    resultados: List[GeocodificarClienteResponse] = Field(default_factory=list)
+
+
+class CoordenadasManualRequest(BaseModel):
+    lat: float
+    lng: float
+    direccion_normalizada: str = Field("", max_length=300)
+
+
+class MapsConfigResponse(BaseModel):
+    habilitado: bool = True
+    region_defecto: str = "Buenos Aires, Argentina"
+    country_code: str = "ar"
+    proveedor: str = "openstreetmap-nominatim"
+
+
+class MapsConfigUpdateRequest(BaseModel):
+    habilitado: bool = True
+    region_defecto: str = Field(..., max_length=120)
+    country_code: str = Field("ar", max_length=2)

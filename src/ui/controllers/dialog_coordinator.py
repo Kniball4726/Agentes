@@ -45,6 +45,8 @@ from ..dialogs import (
     mostrar_dialogo_escaner_qr_despacho,
     mostrar_dialogo_creador_etiquetas,
     mostrar_envios_sin_entrega,
+    mostrar_mapa_clientes,
+    mostrar_configuracion_mapa,
     mostrar_modulo_despacho,
     mostrar_dialogo_formulario_producto,
     mostrar_dialogo_gestion_clientes,
@@ -183,6 +185,22 @@ class DialogCoordinator:
 
     def mostrar_gestion_clientes(self, _evento: ft.Event | None = None) -> None:
         self._dispatch(mostrar_dialogo_gestion_clientes, close_drawer=True)
+
+    def mostrar_mapa_clientes(self, _evento: ft.Event | None = None) -> None:
+        self._dispatch(
+            mostrar_mapa_clientes,
+            _evento,
+            close_drawer=True,
+            roles=("administrador", "operador", "despachador", "consulta"),
+        )
+
+    def mostrar_configuracion_mapa(self, _evento: ft.Event | None = None) -> None:
+        self._dispatch(
+            mostrar_configuracion_mapa,
+            _evento,
+            close_drawer=True,
+            roles=("administrador", "master"),
+        )
 
     def mostrar_crear_pedido(self, _evento: ft.Event | None = None) -> None:
         self._dispatch(mostrar_dialogo_crear_pedido, close_drawer=True, ensure_picker=True)

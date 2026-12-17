@@ -8,6 +8,7 @@ import flet as ft
 from ..design import altura_boton
 from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
 from ..dialogs.dlg_envios_sin_entrega import envios_sin_entrega_habilitado
+from ..dialogs.dlg_mapa_clientes import mapa_clientes_habilitado
 from ..dialogs.dlg_preferencias import mostrar_dialogo_preferencias
 from ..help import envolver_accion_con_ayuda
 from .sidebar_button_styles import (
@@ -36,6 +37,19 @@ def _items_envios_sin_entrega(interfaz: Any) -> list[tuple[str, ft.IconData, Cal
             "Envíos sin entrega",
             ft.Icons.PENDING_ACTIONS,
             _callback_opcional(interfaz, "mostrar_envios_sin_entrega"),
+        )
+    ]
+
+
+def _items_mapa_clientes(interfaz: Any) -> list[tuple[str, ft.IconData, Callable[..., Any]]]:
+    """Devuelve la entrada del Mapa de Clientes salvo que el kill switch esté desactivado."""
+    if not mapa_clientes_habilitado():
+        return []
+    return [
+        (
+            "Mapa de Clientes",
+            ft.Icons.MAP,
+            _callback_opcional(interfaz, "mostrar_mapa_clientes"),
         )
     ]
 
@@ -118,6 +132,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                 icono=ft.Icons.LOCAL_SHIPPING,
                 items=[
                     ("Despacho", ft.Icons.QR_CODE_SCANNER, interfaz.mostrar_modulo_despacho),
+                    *_items_mapa_clientes(interfaz),
                     *_items_envios_sin_entrega(interfaz),
                 ],
             ),
@@ -168,6 +183,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                     ("Ola de Picking", ft.Icons.WAVES, lambda _: interfaz.mostrar_dialogo_ola_picking()),
                     ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                     ("Gestión de Clientes", ft.Icons.PEOPLE_ALT, interfaz.mostrar_gestion_clientes),
+                    *_items_mapa_clientes(interfaz),
                     *_items_envios_sin_entrega(interfaz),
                 ],
             ),
@@ -235,6 +251,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                     ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                     ("Radar de anomalías", ft.Icons.AUTO_GRAPH, interfaz.mostrar_dialogo_anomalias),
                     ("Umbrales de entrega", ft.Icons.TIMER, _callback_opcional(interfaz, "mostrar_umbrales_sin_entrega")),
+                    *_items_mapa_clientes(interfaz),
                     *_items_envios_sin_entrega(interfaz),
                 ],
             ),
@@ -310,6 +327,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                     ("Configuración SMTP", ft.Icons.EMAIL, interfaz.mostrar_configuracion_smtp),
                     ("Alertas Telegram", ft.Icons.SEND, interfaz.mostrar_configuracion_telegram),
                     ("Mercado Libre API (Credenciales)", ft.Icons.CLOUD_SYNC, interfaz.mostrar_sincronizacion_mercadolibre),
+                    ("Mapa de Clientes (Config)", ft.Icons.MAP, _callback_opcional(interfaz, "mostrar_configuracion_mapa")),
                 ],
             ),
             SeccionMenu(
@@ -328,6 +346,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                 ("Centro de Reportes", ft.Icons.ASSESSMENT, interfaz.mostrar_centro_reportes),
                 ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                 ("Abrir informe", ft.Icons.OPEN_IN_NEW, interfaz.abrir_informe),
+                *_items_mapa_clientes(interfaz),
                 *_items_envios_sin_entrega(interfaz),
             ],
         ),

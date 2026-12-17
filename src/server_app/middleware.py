@@ -29,6 +29,17 @@ _CORS_ORIGIN_REGEX_LAN_TAILSCALE = (
     r"|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})(:\d+)?$"
 )
 _CSP_API_ESTRICTA = "default-src 'self'; frame-ancestors 'self'; object-src 'self'; base-uri 'self'"
+_CSP_MAPA_CLIENTES = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: https://tile.openstreetmap.org https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'"
+)
 _CSP_APP_WEB_LOCAL = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; "
@@ -270,7 +281,9 @@ def configurar_middlewares_http(
             if request.url.scheme == "https":
                 response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
             ruta = request.url.path or "/"
-            if ruta.startswith(("/api/", "/documentos/", "/documentacion/", "/descargas/")):
+            if ruta == "/mapa-clientes" or ruta.startswith("/mapa-clientes/"):
+                response.headers.setdefault("Content-Security-Policy", _CSP_MAPA_CLIENTES)
+            elif ruta.startswith(("/api/", "/documentos/", "/documentacion/", "/descargas/")):
                 response.headers.setdefault("Content-Security-Policy", _CSP_API_ESTRICTA)
             else:
                 response.headers.setdefault("Content-Security-Policy", csp_app_web)
