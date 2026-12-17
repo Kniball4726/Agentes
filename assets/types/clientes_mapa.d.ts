@@ -78,6 +78,21 @@ interface ClientesMapaApiResponse {
   busqueda: string;
   habilitado: boolean;
   region_defecto: string;
+  puede_editar: boolean;
   resumen: ClientesMapaResumenDTO;
   clientes: ClienteMapaDTO[];
+}
+
+interface GeocodificarClienteApiResponse {
+  cliente_id: number;
+  nombre: string;
+  direccion: string;
+  direccion_normalizada: string;
+  lat: number | null;
+  lng: number | null;
+  geocode_estado: string;
+  geocode_fuente: string;
+  geocoded_at: string;
+  desde_cache: boolean;
+  mensaje: string;
 }

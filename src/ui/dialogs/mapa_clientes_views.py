@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import os
 from typing import Any, Callable
 import urllib.parse
@@ -21,6 +23,12 @@ AMBAR = ft.Colors.AMBER_700
 AZUL = ft.Colors.BLUE_700
 
 
+def _construir_url_absoluta_mapa(dt_query: str) -> str:
+    esquema = os.environ.get("STOCKAGENT_SCHEME", "https").strip() or "https"
+    puerto = os.environ.get("STOCKAGENT_PORT", "8550").strip() or "8550"
+    return f"{esquema}://localhost:{puerto}/mapa-clientes{dt_query}"
+
+
 def construir_url_mapa_clientes(interfaz: Any) -> str:
     """Construye la URL autenticada `/mapa-clientes?dt=<token>` para el usuario actual."""
     usuario = getattr(interfaz, "usuario_actual", None)
@@ -34,13 +42,11 @@ def construir_url_mapa_clientes(interfaz: Any) -> str:
     if getattr(getattr(interfaz, "page", None), "web", False):
         return f"/mapa-clientes{dt_query}"
 
-    esquema = os.environ.get("STOCKAGENT_SCHEME", "https").strip() or "https"
-    puerto = os.environ.get("STOCKAGENT_PORT", "8550").strip() or "8550"
-    return f"{esquema}://localhost:{puerto}/mapa-clientes{dt_query}"
+    return _construir_url_absoluta_mapa(dt_query)
 
 
 def abrir_mapa_interactivo_navegador(interfaz: Any) -> bool:
-    """Abre `/mapa-clientes` en una pestaña del navegador usando token efímero `?dt=`."""
+    """Abre `/mapa-clientes` en una pestaña del navegador compatible con Flet 1.0.5 y desktop."""
     url = construir_url_mapa_clientes(interfaz)
     page = getattr(interfaz, "page", None)
     if page is not None and hasattr(page, "launch_url") and callable(page.launch_url):
@@ -52,9 +58,45 @@ def abrir_mapa_interactivo_navegador(interfaz: Any) -> bool:
             return True
         except Exception:
             pass
+
+    if page is not None:
+        try:
+            launcher = None
+            if hasattr(page, "services") and isinstance(page.services, list):
+                for svc in page.services:
+                    if isinstance(svc, ft.UrlLauncher):
+                        launcher = svc
+                        break
+                if launcher is None:
+                    launcher = ft.UrlLauncher()
+                    page.services.append(launcher)
+                    try:
+                        page.update()
+                    except Exception:
+                        pass
+            if launcher is not None:
+                if hasattr(page, "run_task") and callable(page.run_task):
+                    page.run_task(launcher.launch_url, url, web_only_window_name="_blank")
+                    return True
+                coro = launcher.launch_url(url, web_only_window_name="_blank")
+                if inspect.iscoroutine(coro):
+                    try:
+                        loop = asyncio.get_event_loop()
+                        if loop.is_running():
+                            asyncio.create_task(coro)
+                        else:
+                            loop.run_until_complete(coro)
+                        return True
+                    except Exception:
+                        coro.close()
+        except Exception:
+            pass
+
+    url_desktop = url if url.startswith(("http://", "https://")) else _construir_url_absoluta_mapa(
+        url[len("/mapa-clientes") :] if url.startswith("/mapa-clientes") else ""
+    )
     try:
-        webbrowser.open(url)
-        return True
+        return bool(webbrowser.open(url_desktop))
     except Exception:
         return False
 

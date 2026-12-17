@@ -643,6 +643,7 @@ class ClientesMapaResponse(BaseModel):
     busqueda: str = ""
     habilitado: bool = True
     region_defecto: str = "Buenos Aires, Argentina"
+    puede_editar: bool = False
     resumen: ClientesMapaResumenResponse
     clientes: List[ClienteMapaItemResponse] = Field(default_factory=list)
 
@@ -684,6 +685,11 @@ class CoordenadasManualRequest(BaseModel):
     lat: float
     lng: float
     direccion_normalizada: str = Field("", max_length=300)
+
+
+class ActualizarDireccionClienteRequest(BaseModel):
+    direccion: str = Field(..., max_length=240)
+    geocodificar: bool = True
 
 
 class MapsConfigResponse(BaseModel):

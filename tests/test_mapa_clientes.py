@@ -392,11 +392,13 @@ def test_api_sod_seis_roles_y_ruta_protegida_csp(tmp_path: Path) -> None:
     assert client.post("/api/v1/clientes/geocodificar-lote", json={}).status_code == 401
     assert client.get("/mapa-clientes").status_code == 401
 
-    # Lectura GET /api/v1/clientes/mapa
+    # Lectura GET /api/v1/clientes/mapa y flag puede_editar por SoD
     for rol_ok in ("administrador", "operador", "despachador", "consulta"):
         r = client.get("/api/v1/clientes/mapa", headers={"Authorization": f"Bearer {tokens[rol_ok]}"})
         assert r.status_code == 200, f"Rol {rol_ok} debería poder leer mapa"
-        assert r.json()["resumen"]["total"] == 1
+        data_mapa = r.json()
+        assert data_mapa["resumen"]["total"] == 1
+        assert data_mapa["puede_editar"] is (rol_ok in ("administrador", "operador"))
     for rol_no in ("picker", "master"):
         r = client.get("/api/v1/clientes/mapa", headers={"Authorization": f"Bearer {tokens[rol_no]}"})
         assert r.status_code == 403, f"Rol {rol_no} debe ser bloqueado por SoD"
@@ -460,9 +462,11 @@ def test_api_sod_seis_roles_y_ruta_protegida_csp(tmp_path: Path) -> None:
         )
 
     # Ruta /mapa-clientes protegida por ?dt= y CSP confinada
+    u_oper = user_store.get_user_by_username("usr_oper")
     u_desp = user_store.get_user_by_username("usr_desp")
     u_pick = user_store.get_user_by_username("usr_pick")
     u_master = user_store.get_user_by_username("usr_master")
+    dt_oper = crear_token_documento(u_oper, recurso="mapa-clientes")
     dt_desp = crear_token_documento(u_desp, recurso="mapa-clientes")
     dt_pick = crear_token_documento(u_pick, recurso="mapa-clientes")
     dt_master = crear_token_documento(u_master, recurso="mapa-clientes")
@@ -474,19 +478,53 @@ def test_api_sod_seis_roles_y_ruta_protegida_csp(tmp_path: Path) -> None:
     assert "tile.openstreetmap.org" in csp_mapa
     assert "/vendor/leaflet/leaflet.js" in r_html.text
     assert "/js/clientes_mapa.js" in r_html.text
+    assert 'id="btn-geocode-pending"' in r_html.text
+    assert 'id="addr-modal"' in r_html.text
     assert "https://unpkg.com" not in r_html.text
     assert "https://cdn." not in r_html.text
 
-    # El mismo ?dt= de despachador autoriza GET /api/v1/clientes/mapa
+    # El mismo ?dt= de despachador autoriza GET lectura pero NO escritura/geocodificación (SoD)
     r_api_dt = client.get(f"/api/v1/clientes/mapa?dt={dt_desp}")
     assert r_api_dt.status_code == 200
+    assert r_api_dt.json()["puede_editar"] is False
     csp_api = r_api_dt.headers.get("content-security-policy", "")
     assert "openstreetmap.org" not in csp_api
+    assert client.post(f"/api/v1/clientes/{cli.id}/geocodificar?dt={dt_desp}", json={}).status_code == 403
+    assert (
+        client.put(
+            f"/api/v1/clientes/{cli.id}/direccion?dt={dt_desp}",
+            json={"direccion": "Av. Santa Fe 1500", "geocodificar": True},
+        ).status_code
+        == 403
+    )
 
-    # Picker y Master bloqueados en /mapa-clientes
+    # ?dt= de operador SÍ permite actualizar dirección + geocodificar en vivo desde el mapa
+    r_dir_dt = client.put(
+        f"/api/v1/clientes/{cli.id}/direccion?dt={dt_oper}",
+        json={"direccion": "Av. Santa Fe 1500", "geocodificar": True},
+    )
+    assert r_dir_dt.status_code == 200
+    data_dir = r_dir_dt.json()
+    assert data_dir["direccion"] == "Av. Santa Fe 1500"
+    assert data_dir["geocode_estado"] == "ok"
+    assert data_dir["lat"] == pytest.approx(-34.603722, abs=1e-5)
+
+    r_geo_dt = client.post(f"/api/v1/clientes/{cli.id}/geocodificar?dt={dt_oper}", json={"forzar": True})
+    assert r_geo_dt.status_code == 200
+
+    # Picker y Master bloqueados en /mapa-clientes y en PUT /direccion
     assert client.get(f"/mapa-clientes?dt={dt_pick}").status_code == 403
     assert client.get(f"/mapa-clientes?dt={dt_master}").status_code == 403
     assert client.get("/mapa-clientes?dt=token-invalido").status_code == 401
+    for rol_no in ("despachador", "consulta", "picker", "master"):
+        assert (
+            client.put(
+                f"/api/v1/clientes/{cli.id}/direccion",
+                json={"direccion": "Av. Mitre 100", "geocodificar": True},
+                headers={"Authorization": f"Bearer {tokens[rol_no]}"},
+            ).status_code
+            == 403
+        )
 
 
 def test_anti_xss_js_qa_sandbox_y_kill_switch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -536,3 +574,35 @@ def test_anti_xss_js_qa_sandbox_y_kill_switch(tmp_path: Path, monkeypatch: pytes
     _app, client, user_store, _order_store, _cfg_store, _fake_geo, _tokens = _crear_app_mapa_aislada(tmp_path)
     dt_oper = crear_token_documento(user_store.get_user_by_username("usr_oper"), recurso="mapa-clientes")
     assert client.get(f"/mapa-clientes?dt={dt_oper}").status_code == 503
+
+
+def test_boton_mapa_clientes_abre_mapa_interactivo_directamente(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.ui.dialogs import dlg_mapa_clientes
+
+    monkeypatch.setenv("STOCKAGENT_UI_MAPA_CLIENTES", "1")
+    notificaciones: list[str] = []
+    dialogos: list[object] = []
+    urls_lanzadas: list[str] = []
+
+    class _FakePage:
+        web = True
+
+        def launch_url(self, url: str, web_window_name: str | None = None) -> None:
+            urls_lanzadas.append(url)
+
+        def show_dialog(self, dlg: object) -> None:
+            dialogos.append(dlg)
+
+    fake_ui = SimpleNamespace(
+        order_store=object(),
+        usuario_actual=SimpleNamespace(username="oper1", role="operador"),
+        page=_FakePage(),
+        notificar=notificaciones.append,
+    )
+
+    dlg_mapa_clientes.mostrar_mapa_clientes(fake_ui)
+
+    assert len(urls_lanzadas) == 1
+    assert urls_lanzadas[0].startswith("/mapa-clientes?dt=")
+    assert dialogos == []
+    assert any("Mapa Interactivo" in msg for msg in notificaciones)

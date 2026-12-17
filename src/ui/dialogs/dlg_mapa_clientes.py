@@ -46,7 +46,25 @@ def mostrar_configuracion_mapa(interfaz: Any, _evento: ft.Event | None = None) -
 
 
 def mostrar_mapa_clientes(interfaz: Any, _evento: ft.Event | None = None) -> None:
-    """Abre el panel operativo de Mapa de Clientes con KPIs, geocodificación y enlace interactivo."""
+    """Abre directamente el Mapa Interactivo de Clientes (con fallback al panel Flet)."""
+    if not mapa_clientes_habilitado():
+        interfaz.notificar("El módulo Mapa de Clientes está deshabilitado por configuración.")
+        return
+    if getattr(interfaz, "order_store", None) is None:
+        interfaz.notificar("No se encontró el almacenamiento de clientes.")
+        return
+    rol = interfaz.usuario_actual.role if getattr(interfaz, "usuario_actual", None) else "consulta"
+    if rol not in _ROLES_LECTURA:
+        interfaz.notificar("Tu rol no tiene permisos SoD para consultar el Mapa de Clientes.")
+        return
+    if abrir_mapa_interactivo_navegador(interfaz):
+        interfaz.notificar("Abriendo Mapa Interactivo de Clientes en el navegador...")
+        return
+    mostrar_panel_gestion_mapa_clientes(interfaz)
+
+
+def mostrar_panel_gestion_mapa_clientes(interfaz: Any, _evento: ft.Event | None = None) -> None:
+    """Panel Flet de respaldo con KPIs, geocodificación por lotes y edición de direcciones."""
     if not mapa_clientes_habilitado():
         interfaz.notificar("El módulo Mapa de Clientes está deshabilitado por configuración.")
         return
@@ -267,4 +285,5 @@ __all__ = [
     "mapa_clientes_habilitado",
     "mostrar_configuracion_mapa",
     "mostrar_mapa_clientes",
+    "mostrar_panel_gestion_mapa_clientes",
 ]

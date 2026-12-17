@@ -1,5 +1,5 @@
 // StockAgent · Mapa Interactivo de Clientes (OpenStreetMap + Leaflet local)
-// Construcción estrictamente segura vía DOM (textContent), sin innerHTML con datos de usuario.
+// Construcción estrictamente segura vía DOM (textContent), sin HTML interpolado con datos de usuario.
 
 (() => {
   "use strict";
@@ -7,6 +7,8 @@
   /** @type {[number, number]} */
   const CENTRO_BUENOS_AIRES = [-34.6037, -58.3816];
   const ZOOM_INICIAL = 11;
+  const MAX_AUTO_GEOCODIFICACION = 25;
+  const PAUSA_NOMINATIM_MS = 1050;
 
   /** @type {string} */
   let filtroActual = "todos";
@@ -14,6 +16,30 @@
   let busquedaActual = "";
   /** @type {number | null} */
   let timerBusqueda = null;
+  /** @type {boolean} */
+  let puedeEditar = false;
+  /** @type {boolean} */
+  let habilitadoGeo = true;
+  /** @type {string} */
+  let regionDefecto = "Buenos Aires, Argentina";
+  /** @type {boolean} */
+  let autoGeoEjecutado = false;
+  /** @type {boolean} */
+  let geocodificando = false;
+  /** @type {ClienteMapaDTO[]} */
+  let clientesActuales = [];
+  /** @type {ClientesMapaResumenDTO} */
+  let resumenActual = {
+    total: 0,
+    ubicados: 0,
+    sin_direccion: 0,
+    pendientes: 0,
+    sin_resultados: 0,
+    error: 0,
+    manual: 0,
+  };
+  /** @type {ClienteMapaDTO | null} */
+  let clienteEditando = null;
   /** @type {Map<number, L.Layer>} */
   const marcadoresPorId = new Map();
 
@@ -48,7 +74,7 @@
   }
 
   /**
-   * Limpia todos los hijos de un nodo DOM sin usar innerHTML.
+   * Limpia todos los hijos de un nodo DOM de forma segura.
    * @param {HTMLElement | null} node
    */
   function clearNode(node) {
@@ -58,6 +84,32 @@
     while (node.firstChild) {
       node.removeChild(node.firstChild);
     }
+  }
+
+  /**
+   * Construye URL de API agregando token `?dt=` si existe en la página.
+   * @param {string} path
+   * @param {URLSearchParams} [params]
+   * @returns {string}
+   */
+  function buildApiUrl(path, params) {
+    const query = params ? new URLSearchParams(params.toString()) : new URLSearchParams();
+    if (docToken) {
+      query.set("dt", docToken);
+    }
+    const qs = query.toString();
+    return qs ? `${path}?${qs}` : path;
+  }
+
+  /**
+   * Espera la cantidad de milisegundos indicada.
+   * @param {number} ms
+   * @returns {Promise<void>}
+   */
+  function esperarMs(ms) {
+    return new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
   }
 
   /**
@@ -72,6 +124,19 @@
     }
     banner.textContent = texto;
     banner.classList.toggle("status-error", Boolean(esError));
+  }
+
+  /**
+   * Determina si un cliente ya cuenta con un pin válido en el mapa.
+   * @param {ClienteMapaDTO} cliente
+   * @returns {boolean}
+   */
+  function estaUbicado(cliente) {
+    return (
+      cliente.lat !== null &&
+      cliente.lng !== null &&
+      (cliente.geocode_estado === "ok" || cliente.geocode_estado === "manual")
+    );
   }
 
   /**
@@ -105,13 +170,14 @@
   }
 
   /**
-   * Construye el contenido del popup de Leaflet con nodos DOM seguros (sin HTML interpolado).
+   * Construye el contenido del popup de Leaflet con nodos DOM seguros.
    * @param {ClienteMapaDTO} cliente
    * @param {number} lat
    * @param {number} lng
+   * @param {(cliente: ClienteMapaDTO) => void} onEditarDireccion
    * @returns {HTMLElement}
    */
-  function construirPopup(cliente, lat, lng) {
+  function construirPopup(cliente, lat, lng, onEditarDireccion) {
     const box = el("div", "sa-popup");
 
     const titleRow = el("div", "sa-popup-title");
@@ -156,8 +222,18 @@
     link.rel = "noopener noreferrer";
     link.textContent = "Cómo llegar (OSM)";
     actions.appendChild(link);
-    box.appendChild(actions);
 
+    if (puedeEditar) {
+      const btnEdit = el("button", "sa-mini-btn", "Editar dirección");
+      btnEdit.setAttribute("type", "button");
+      btnEdit.style.marginLeft = "6px";
+      btnEdit.addEventListener("click", () => {
+        onEditarDireccion(cliente);
+      });
+      actions.appendChild(btnEdit);
+    }
+
+    box.appendChild(actions);
     return box;
   }
 
@@ -178,6 +254,50 @@
         node.textContent = valor;
       }
     }
+  }
+
+  /**
+   * Clasifica el estado de un cliente en las cubetas del KPI resumen.
+   * @param {string} direccion
+   * @param {string} estado
+   * @returns {"ubicados" | "sin_direccion" | "pendientes" | "sin_resultados" | "error"}
+   */
+  function categoriaResumen(direccion, estado) {
+    if (estado === "ok" || estado === "manual") {
+      return "ubicados";
+    }
+    if (!direccion.trim()) {
+      return "sin_direccion";
+    }
+    if (estado === "sin_resultados") {
+      return "sin_resultados";
+    }
+    if (estado === "error") {
+      return "error";
+    }
+    return "pendientes";
+  }
+
+  /**
+   * Ajusta el contador de KPIs en memoria tras actualizar un cliente.
+   * @param {string} dirAnterior
+   * @param {string} estadoAnterior
+   * @param {string} dirNueva
+   * @param {string} estadoNuevo
+   */
+  function ajustarResumenLocal(dirAnterior, estadoAnterior, dirNueva, estadoNuevo) {
+    const catAntes = categoriaResumen(dirAnterior, estadoAnterior);
+    const catDespues = categoriaResumen(dirNueva, estadoNuevo);
+    if (catAntes !== catDespues) {
+      resumenActual[catAntes] = Math.max(0, resumenActual[catAntes] - 1);
+      resumenActual[catDespues] += 1;
+    }
+    if (estadoAnterior === "manual" && estadoNuevo !== "manual") {
+      resumenActual.manual = Math.max(0, resumenActual.manual - 1);
+    } else if (estadoAnterior !== "manual" && estadoNuevo === "manual") {
+      resumenActual.manual += 1;
+    }
+    renderResumen(resumenActual);
   }
 
   /**
@@ -223,11 +343,29 @@
   }
 
   /**
-   * Renderiza la lista lateral de clientes y vincula click -> zoom en el mapa.
+   * Centra el mapa en el pin de un cliente y abre su popup.
+   * @param {L.LeafletMap} map
+   * @param {ClienteMapaDTO} cliente
+   */
+  function enfocarClienteEnMapa(map, cliente) {
+    if (cliente.lat === null || cliente.lng === null) {
+      return;
+    }
+    map.flyTo([cliente.lat, cliente.lng], 15, { duration: 0.6 });
+    const marker = marcadoresPorId.get(cliente.id);
+    if (marker) {
+      marker.openPopup();
+    }
+  }
+
+  /**
+   * Renderiza la lista lateral de clientes con zoom al pin y acciones por dirección.
    * @param {ClienteMapaDTO[]} clientes
    * @param {L.LeafletMap} map
+   * @param {(cliente: ClienteMapaDTO) => void} onEditarDireccion
+   * @param {(cliente: ClienteMapaDTO) => void} onUbicarUno
    */
-  function renderListaClientes(clientes, map) {
+  function renderListaClientes(clientes, map, onEditarDireccion, onUbicarUno) {
     const lista = byId("client-list");
     if (!lista) {
       return;
@@ -240,8 +378,8 @@
     }
 
     for (const cliente of clientes) {
-      const card = el("button", "sa-client-card");
-      card.setAttribute("type", "button");
+      const card = el("div", "sa-client-card");
+      const ubicado = estaUbicado(cliente);
 
       const header = el("div", "sa-client-header");
       header.appendChild(el("span", "sa-client-name", cliente.nombre));
@@ -254,7 +392,6 @@
       card.appendChild(el("div", "sa-client-dir", dirTexto));
 
       const meta = el("div", "sa-client-meta");
-      const ubicado = cliente.lat !== null && cliente.lng !== null;
       if (ubicado) {
         const est = estiloPin(cliente);
         meta.appendChild(el("span", "sa-pill sa-pill-blue", est.etiqueta));
@@ -271,14 +408,42 @@
       }
       card.appendChild(meta);
 
-      if (ubicado && cliente.lat !== null && cliente.lng !== null) {
-        const latNum = cliente.lat;
-        const lngNum = cliente.lng;
+      if (puedeEditar) {
+        const actions = el("div", "sa-card-actions");
+        const btnDir = el(
+          "button",
+          "sa-mini-btn",
+          cliente.direccion ? "Editar dirección" : "Agregar dirección"
+        );
+        btnDir.setAttribute("type", "button");
+        btnDir.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onEditarDireccion(cliente);
+        });
+        actions.appendChild(btnDir);
+
+        if (!ubicado && cliente.direccion && habilitadoGeo) {
+          const btnGeo = el("button", "sa-mini-btn sa-mini-btn-primary", "Ubicar ahora");
+          btnGeo.setAttribute("type", "button");
+          btnGeo.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            onUbicarUno(cliente);
+          });
+          actions.appendChild(btnGeo);
+        }
+        card.appendChild(actions);
+      }
+
+      if (ubicado) {
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
         card.addEventListener("click", () => {
-          map.flyTo([latNum, lngNum], 15, { duration: 0.6 });
-          const marker = marcadoresPorId.get(cliente.id);
-          if (marker) {
-            marker.openPopup();
+          enfocarClienteEnMapa(map, cliente);
+        });
+        card.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            enfocarClienteEnMapa(map, cliente);
           }
         });
       } else {
@@ -287,6 +452,106 @@
 
       lista.appendChild(card);
     }
+  }
+
+  /**
+   * Actualiza visibilidad y texto del botón "Ubicar pendientes" en la barra superior.
+   */
+  function actualizarBotonPendientes() {
+    const btn = /** @type {HTMLButtonElement | null} */ (byId("btn-geocode-pending"));
+    if (!btn) {
+      return;
+    }
+    const pendientes = clientesActuales.filter(
+      (c) =>
+        Boolean((c.direccion || "").trim()) &&
+        (c.geocode_estado === "pendiente" || c.geocode_estado === "error")
+    );
+    if (!puedeEditar || !habilitadoGeo || pendientes.length === 0) {
+      btn.classList.add("hidden");
+      return;
+    }
+    btn.classList.remove("hidden");
+    btn.disabled = geocodificando;
+    btn.textContent = geocodificando
+      ? "Ubicando..."
+      : `Ubicar pendientes (${pendientes.length})`;
+  }
+
+  /**
+   * Aplica la respuesta de geocodificación sobre un cliente en memoria.
+   * @param {number} clienteId
+   * @param {GeocodificarClienteApiResponse} res
+   * @returns {ClienteMapaDTO | null}
+   */
+  function aplicarResultadoGeocodificacion(clienteId, res) {
+    const idx = clientesActuales.findIndex((c) => c.id === clienteId);
+    if (idx < 0) {
+      return null;
+    }
+    const anterior = clientesActuales[idx];
+    ajustarResumenLocal(
+      anterior.direccion || "",
+      anterior.geocode_estado || "pendiente",
+      res.direccion || "",
+      res.geocode_estado || "pendiente"
+    );
+    const actualizado = {
+      ...anterior,
+      direccion: res.direccion,
+      direccion_normalizada: res.direccion_normalizada,
+      lat: res.lat,
+      lng: res.lng,
+      geocode_estado: res.geocode_estado,
+      geocode_fuente: res.geocode_fuente,
+      geocoded_at: res.geocoded_at,
+    };
+    clientesActuales[idx] = actualizado;
+    return actualizado;
+  }
+
+  /**
+   * Solicita geocodificación individual al backend a partir de la dirección del cliente.
+   * @param {number} clienteId
+   * @param {boolean} forzar
+   * @returns {Promise<GeocodificarClienteApiResponse>}
+   */
+  async function apiGeocodificarCliente(clienteId, forzar) {
+    const resp = await fetch(buildApiUrl(`/api/v1/clientes/${clienteId}/geocodificar`), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      credentials: "same-origin",
+      body: JSON.stringify({ forzar }),
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    return /** @type {Promise<GeocodificarClienteApiResponse>} */ (resp.json());
+  }
+
+  /**
+   * Guarda la dirección postal de un cliente y la geocodifica de inmediato.
+   * @param {number} clienteId
+   * @param {string} direccion
+   * @returns {Promise<GeocodificarClienteApiResponse>}
+   */
+  async function apiGuardarDireccion(clienteId, direccion) {
+    const resp = await fetch(buildApiUrl(`/api/v1/clientes/${clienteId}/direccion`), {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      credentials: "same-origin",
+      body: JSON.stringify({ direccion, geocodificar: true }),
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    return /** @type {Promise<GeocodificarClienteApiResponse>} */ (resp.json());
   }
 
   function inicializar() {
@@ -309,19 +574,234 @@
 
     const capaMarcadores = L.layerGroup().addTo(map);
 
+    const modal = byId("addr-modal");
+    const modalTitle = byId("addr-title");
+    const modalInput = /** @type {HTMLInputElement | null} */ (byId("addr-input"));
+    const modalError = byId("addr-error");
+    const modalCancel = byId("addr-cancel");
+    const modalSave = /** @type {HTMLButtonElement | null} */ (byId("addr-save"));
+
+    /**
+     * Abre el modal inline para cargar o corregir la dirección de un cliente.
+     * @param {ClienteMapaDTO} cliente
+     */
+    function abrirModalDireccion(cliente) {
+      if (!modal || !modalInput || !modalTitle || !modalError) {
+        return;
+      }
+      clienteEditando = cliente;
+      modalTitle.textContent = `Dirección · ${cliente.nombre}`;
+      modalInput.value = cliente.direccion || "";
+      modalError.textContent = "";
+      modal.classList.remove("hidden");
+      modalInput.focus();
+    }
+
+    function cerrarModalDireccion() {
+      if (!modal) {
+        return;
+      }
+      clienteEditando = null;
+      modal.classList.add("hidden");
+    }
+
+    /**
+     * Redibuja pines en el mapa, listado lateral y botón de pendientes.
+     * @param {boolean} ajustarVista
+     */
+    function renderMapaYLista(ajustarVista) {
+      capaMarcadores.clearLayers();
+      marcadoresPorId.clear();
+
+      const ubicados = clientesActuales.filter(estaUbicado);
+      const posiciones = calcularPosicionesAgrupadas(ubicados);
+
+      /** @type {Array<[number, number]>} */
+      const coordsBounds = [];
+      for (const item of posiciones) {
+        const est = estiloPin(item.cliente);
+        const marker = L.circleMarker([item.lat, item.lng], {
+          radius: est.radius,
+          color: est.color,
+          weight: 2,
+          fillColor: est.fillColor,
+          fillOpacity: 0.88,
+        });
+        marker.bindPopup(
+          construirPopup(item.cliente, item.lat, item.lng, abrirModalDireccion),
+          { maxWidth: 300 }
+        );
+        marker.addTo(capaMarcadores);
+        marcadoresPorId.set(item.cliente.id, marker);
+        coordsBounds.push([item.lat, item.lng]);
+      }
+
+      renderListaClientes(
+        clientesActuales,
+        map,
+        abrirModalDireccion,
+        (cliente) => {
+          void ubicarUnoSolo(cliente);
+        }
+      );
+      actualizarBotonPendientes();
+
+      if (ajustarVista && coordsBounds.length > 0) {
+        const bounds = L.latLngBounds(coordsBounds);
+        if (bounds.isValid()) {
+          map.fitBounds(bounds.pad(0.15), { padding: [32, 32], maxZoom: 15 });
+        }
+      }
+    }
+
+    /**
+     * Ubica un cliente individual a partir de su dirección y enfoca su pin.
+     * @param {ClienteMapaDTO} cliente
+     */
+    async function ubicarUnoSolo(cliente) {
+      if (geocodificando) {
+        setEstado("Esperá a que termine la ubicación en curso...", false);
+        return;
+      }
+      geocodificando = true;
+      actualizarBotonPendientes();
+      setEstado(`Ubicando a ${cliente.nombre} desde su dirección...`, false);
+      try {
+        const res = await apiGeocodificarCliente(cliente.id, true);
+        const actualizado = aplicarResultadoGeocodificacion(cliente.id, res);
+        renderMapaYLista(false);
+        if (actualizado && estaUbicado(actualizado)) {
+          enfocarClienteEnMapa(map, actualizado);
+          setEstado(`${res.nombre}: ubicado correctamente en el mapa.`, false);
+        } else {
+          setEstado(`${res.nombre}: ${res.mensaje}`, true);
+        }
+      } catch (_err) {
+        setEstado(`No se pudo ubicar a ${cliente.nombre}. Revisá la dirección o conexión.`, true);
+      } finally {
+        geocodificando = false;
+        actualizarBotonPendientes();
+      }
+    }
+
+    /**
+     * Ubica progresivamente clientes pendientes desde su dirección (1 req/seg) dibujando pines en vivo.
+     * @param {ClienteMapaDTO[]} candidatos
+     */
+    async function ubicarPendientesProgresivo(candidatos) {
+      if (geocodificando || !puedeEditar || !habilitadoGeo || candidatos.length === 0) {
+        return;
+      }
+      const lote = candidatos.slice(0, MAX_AUTO_GEOCODIFICACION);
+      geocodificando = true;
+      actualizarBotonPendientes();
+
+      let ubicadosNuevos = 0;
+      let sinResultados = 0;
+      let errores = 0;
+
+      try {
+        for (let i = 0; i < lote.length; i += 1) {
+          const cli = lote[i];
+          setEstado(
+            `Ubicando clientes desde su dirección (${i + 1}/${lote.length}): ${cli.nombre}...`,
+            false
+          );
+          try {
+            const res = await apiGeocodificarCliente(cli.id, false);
+            aplicarResultadoGeocodificacion(cli.id, res);
+            if (res.geocode_estado === "ok" || res.geocode_estado === "manual") {
+              ubicadosNuevos += 1;
+            } else if (res.geocode_estado === "sin_resultados") {
+              sinResultados += 1;
+            } else {
+              errores += 1;
+            }
+            renderMapaYLista(false);
+            if (!res.desde_cache && i < lote.length - 1) {
+              await esperarMs(PAUSA_NOMINATIM_MS);
+            }
+          } catch (_err) {
+            errores += 1;
+          }
+        }
+      } finally {
+        geocodificando = false;
+        renderMapaYLista(ubicadosNuevos > 0);
+        const totalUbicados = clientesActuales.filter(estaUbicado).length;
+        setEstado(
+          `Mapa listo: ${totalUbicados} cliente(s) ubicado(s) (+${ubicadosNuevos} nuevo(s), ${sinResultados} sin coincidencia, ${errores} error(es)).`,
+          errores > 0 && ubicadosNuevos === 0
+        );
+      }
+    }
+
+    async function guardarDireccionModal() {
+      if (!clienteEditando || !modalInput || !modalError || !modalSave) {
+        return;
+      }
+      const nuevaDir = modalInput.value.trim();
+      const target = clienteEditando;
+      modalError.textContent = "";
+      modalSave.disabled = true;
+      modalSave.textContent = "Ubicando...";
+      try {
+        const res = await apiGuardarDireccion(target.id, nuevaDir);
+        const actualizado = aplicarResultadoGeocodificacion(target.id, res);
+        cerrarModalDireccion();
+        renderMapaYLista(false);
+        if (actualizado && estaUbicado(actualizado)) {
+          enfocarClienteEnMapa(map, actualizado);
+          setEstado(`${res.nombre}: dirección guardada y ubicada en el mapa.`, false);
+        } else if (!nuevaDir) {
+          setEstado(`${res.nombre}: dirección limpiada.`, false);
+        } else {
+          setEstado(`${res.nombre}: dirección guardada, pero ${res.mensaje}`, true);
+        }
+      } catch (_err) {
+        modalError.textContent = "No se pudo guardar la dirección. Verificá tu sesión e intentá nuevamente.";
+      } finally {
+        modalSave.disabled = false;
+        modalSave.textContent = "Guardar y ubicar en el mapa";
+      }
+    }
+
+    if (modalCancel) {
+      modalCancel.addEventListener("click", cerrarModalDireccion);
+    }
+    if (modalSave) {
+      modalSave.addEventListener("click", () => {
+        void guardarDireccionModal();
+      });
+    }
+    if (modalInput) {
+      modalInput.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          void guardarDireccionModal();
+        } else if (ev.key === "Escape") {
+          cerrarModalDireccion();
+        }
+      });
+    }
+    if (modal) {
+      modal.addEventListener("click", (ev) => {
+        if (ev.target === modal) {
+          cerrarModalDireccion();
+        }
+      });
+    }
+
     async function cargarClientes() {
-      setEstado("Cargando clientes...", false);
+      setEstado("Cargando clientes en el mapa...", false);
       const query = new URLSearchParams();
       query.set("filtro", filtroActual);
       if (busquedaActual) {
         query.set("q", busquedaActual);
       }
-      if (docToken) {
-        query.set("dt", docToken);
-      }
 
       try {
-        const resp = await fetch(`/api/v1/clientes/mapa?${query.toString()}`, {
+        const resp = await fetch(buildApiUrl("/api/v1/clientes/mapa", query), {
           method: "GET",
           headers: { Accept: "application/json" },
           credentials: "same-origin",
@@ -336,45 +816,30 @@
         }
         /** @type {ClientesMapaApiResponse} */
         const data = await resp.json();
-        renderResumen(data.resumen);
-        capaMarcadores.clearLayers();
-        marcadoresPorId.clear();
+        puedeEditar = Boolean(data.puede_editar);
+        habilitadoGeo = Boolean(data.habilitado);
+        regionDefecto = data.region_defecto || regionDefecto;
+        resumenActual = { ...data.resumen };
+        clientesActuales = Array.isArray(data.clientes) ? data.clientes : [];
 
-        const ubicados = data.clientes.filter(
-          (c) => c.lat !== null && c.lng !== null && (c.geocode_estado === "ok" || c.geocode_estado === "manual")
-        );
-        const posiciones = calcularPosicionesAgrupadas(ubicados);
+        renderResumen(resumenActual);
+        renderMapaYLista(true);
 
-        /** @type {Array<[number, number]>} */
-        const coordsBounds = [];
-        for (const item of posiciones) {
-          const est = estiloPin(item.cliente);
-          const marker = L.circleMarker([item.lat, item.lng], {
-            radius: est.radius,
-            color: est.color,
-            weight: 2,
-            fillColor: est.fillColor,
-            fillOpacity: 0.88,
-          });
-          marker.bindPopup(construirPopup(item.cliente, item.lat, item.lng), { maxWidth: 300 });
-          marker.addTo(capaMarcadores);
-          marcadoresPorId.set(item.cliente.id, marker);
-          coordsBounds.push([item.lat, item.lng]);
-        }
-
-        renderListaClientes(data.clientes, map);
-
-        if (coordsBounds.length > 0) {
-          const bounds = L.latLngBounds(coordsBounds);
-          if (bounds.isValid()) {
-            map.fitBounds(bounds.pad(0.15), { padding: [32, 32], maxZoom: 15 });
-          }
-        }
-
-        const estadoTexto = data.habilitado
-          ? `Mostrando ${ubicados.length} cliente(s) ubicado(s) de ${data.clientes.length} en filtro '${data.filtro}' · Región: ${data.region_defecto}`
+        const ubicadosCount = clientesActuales.filter(estaUbicado).length;
+        const estadoTexto = habilitadoGeo
+          ? `Mostrando ${ubicadosCount} cliente(s) ubicado(s) de ${clientesActuales.length} en filtro '${data.filtro}' · Región: ${regionDefecto}`
           : "Geolocalización pausada por administrador (solo coordenadas en caché).";
         setEstado(estadoTexto, false);
+
+        if (!autoGeoEjecutado && puedeEditar && habilitadoGeo) {
+          autoGeoEjecutado = true;
+          const pendientesAuto = clientesActuales.filter(
+            (c) => Boolean((c.direccion || "").trim()) && c.geocode_estado === "pendiente"
+          );
+          if (pendientesAuto.length > 0) {
+            void ubicarPendientesProgresivo(pendientesAuto);
+          }
+        }
       } catch (_err) {
         setEstado("No se pudo conectar con el servidor StockAgent para cargar el mapa.", true);
       }
@@ -400,6 +865,18 @@
           busquedaActual = inputBuscar.value.trim();
           void cargarClientes();
         }, 280);
+      });
+    }
+
+    const btnPendientes = byId("btn-geocode-pending");
+    if (btnPendientes) {
+      btnPendientes.addEventListener("click", () => {
+        const pendientes = clientesActuales.filter(
+          (c) =>
+            Boolean((c.direccion || "").trim()) &&
+            (c.geocode_estado === "pendiente" || c.geocode_estado === "error")
+        );
+        void ubicarPendientesProgresivo(pendientes);
       });
     }
 

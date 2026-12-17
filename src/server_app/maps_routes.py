@@ -98,6 +98,18 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
       font-weight: 600;
       cursor: pointer;
     }
+    .btn-primary {
+      padding: 7px 12px;
+      border: 1px solid var(--primary);
+      background: var(--primary);
+      color: #fff;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+    .hidden { display: none !important; }
     .status-bar { font-size: 12px; color: var(--muted); margin-left: auto; }
     .status-bar.status-error { color: #b91c1c; font-weight: 600; }
     main { flex: 1; display: flex; min-height: 0; }
@@ -131,6 +143,52 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
     .sa-client-name { font-weight: 700; font-size: 13px; color: var(--text); }
     .sa-client-dir { font-size: 12px; color: var(--muted); }
     .sa-client-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+    .sa-card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .sa-mini-btn {
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sa-mini-btn:hover { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+    .sa-mini-btn-primary { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+    .sa-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 16px;
+    }
+    .sa-modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 440px;
+      padding: 18px;
+      box-shadow: 0 20px 35px rgba(15, 23, 42, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sa-modal h3 { margin: 0; font-size: 16px; color: var(--text); }
+    .sa-modal p { margin: 0; font-size: 12px; color: var(--muted); }
+    .sa-modal-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .sa-modal-error { font-size: 12px; color: #b91c1c; min-height: 16px; }
+    .sa-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
     .sa-badge {
       background: #e2e8f0;
       color: #334155;
@@ -184,6 +242,7 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
       <button type="button" class="btn-filter" data-filtro="despacho">Listos despacho</button>
     </div>
     <input id="search-input" class="search-input" type="search" placeholder="Buscar cliente, código o dirección..." />
+    <button id="btn-geocode-pending" type="button" class="btn-primary hidden">Ubicar pendientes</button>
     <button id="btn-refresh" type="button" class="btn-refresh">Actualizar</button>
     <span id="map-status" class="status-bar">Inicializando mapa...</span>
   </div>
@@ -191,6 +250,18 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
     <aside id="client-list" aria-label="Listado de clientes"></aside>
     <div id="map" role="region" aria-label="Mapa interactivo de clientes"></div>
   </main>
+  <div id="addr-modal" class="sa-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addr-title">
+    <div class="sa-modal">
+      <h3 id="addr-title">Dirección del cliente</h3>
+      <p>Ingresá la dirección postal (ej: Av. Corrientes 1234, CABA). StockAgent la ubicará automáticamente en el mapa.</p>
+      <input id="addr-input" class="sa-modal-input" type="text" maxlength="240" placeholder="Calle, altura, localidad..." />
+      <div id="addr-error" class="sa-modal-error"></div>
+      <div class="sa-modal-actions">
+        <button id="addr-cancel" type="button" class="btn-refresh">Cancelar</button>
+        <button id="addr-save" type="button" class="btn-primary">Guardar y ubicar en el mapa</button>
+      </div>
+    </div>
+  </div>
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/js/clientes_mapa.js"></script>
 </body>
