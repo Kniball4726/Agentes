@@ -5,13 +5,23 @@
   "use strict";
 
   /** @type {[number, number]} */
-  const CENTRO_BUENOS_AIRES = [-34.6037, -58.3816];
-  const ZOOM_INICIAL = 11;
+  const CENTRO_BUENOS_AIRES = [-34.60069, -58.40195];
+  const ZOOM_INICIAL = 12;
   const MAX_AUTO_GEOCODIFICACION = 25;
   const PAUSA_NOMINATIM_MS = 1050;
 
+  /** @type {DepositoMapaDTO} */
+  const DEPOSITO_DEFECTO = {
+    nombre: "Depósito Pasteur",
+    direccion: "Pasteur 731, Buenos Aires, Argentina",
+    lat: -34.60069,
+    lng: -58.40195,
+  };
+
   /** @type {string} */
   let filtroActual = "todos";
+  /** @type {string} */
+  let ordenActual = "nombre";
   /** @type {string} */
   let busquedaActual = "";
   /** @type {number | null} */
@@ -22,12 +32,18 @@
   let habilitadoGeo = true;
   /** @type {string} */
   let regionDefecto = "Buenos Aires, Argentina";
+  /** @type {DepositoMapaDTO} */
+  let depositoActual = { ...DEPOSITO_DEFECTO };
   /** @type {boolean} */
   let autoGeoEjecutado = false;
   /** @type {boolean} */
   let geocodificando = false;
+  /** @type {boolean} */
+  let calculandoRuta = false;
   /** @type {ClienteMapaDTO[]} */
   let clientesActuales = [];
+  /** @type {L.Layer | null} */
+  let marcadorDeposito = null;
   /** @type {ClientesMapaResumenDTO} */
   let resumenActual = {
     total: 0,
@@ -175,9 +191,11 @@
    * @param {number} lat
    * @param {number} lng
    * @param {(cliente: ClienteMapaDTO) => void} onEditarDireccion
+   * @param {(cliente: ClienteMapaDTO) => void} onVerRuta
    * @returns {HTMLElement}
    */
-  function construirPopup(cliente, lat, lng, onEditarDireccion) {
+  function construirPopup(cliente, lat, lng, onEditarDireccion, onVerRuta) {
+    const geo = window.StockAgentMapaGeo;
     const box = el("div", "sa-popup");
 
     const titleRow = el("div", "sa-popup-title");
@@ -195,6 +213,10 @@
     }
 
     const badges = el("div", "sa-popup-badges");
+    const distTxt = geo ? geo.formatearDistanciaKm(cliente.distancia_deposito_km) : "";
+    if (distTxt) {
+      badges.appendChild(el("span", "sa-pill sa-pill-dist", `A ${distTxt} del depósito`));
+    }
     if (cliente.pedidos_listos_despacho > 0) {
       badges.appendChild(
         el("span", "sa-pill sa-pill-green", `Listos despacho: ${cliente.pedidos_listos_despacho}`)
@@ -215,13 +237,21 @@
     const actions = el("div", "sa-popup-actions");
     const link = document.createElement("a");
     link.className = "sa-btn-directions";
-    const latStr = encodeURIComponent(String(lat));
-    const lngStr = encodeURIComponent(String(lng));
-    link.href = `https://www.openstreetmap.org/directions?to=${latStr},${lngStr}`;
+    link.href = geo
+      ? geo.construirUrlComoLlegarOsm(depositoActual, lat, lng)
+      : `https://www.openstreetmap.org/directions?to=${encodeURIComponent(String(lat))},${encodeURIComponent(String(lng))}`;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = "Cómo llegar (OSM)";
     actions.appendChild(link);
+
+    const btnRuta = el("button", "sa-mini-btn sa-mini-btn-primary", "Ver ruta por calles");
+    btnRuta.setAttribute("type", "button");
+    btnRuta.style.marginLeft = "6px";
+    btnRuta.addEventListener("click", () => {
+      onVerRuta(cliente);
+    });
+    actions.appendChild(btnRuta);
 
     if (puedeEditar) {
       const btnEdit = el("button", "sa-mini-btn", "Editar dirección");
@@ -359,13 +389,14 @@
   }
 
   /**
-   * Renderiza la lista lateral de clientes con zoom al pin y acciones por dirección.
+   * Renderiza la lista lateral de clientes con zoom al pin, distancia y acciones.
    * @param {ClienteMapaDTO[]} clientes
    * @param {L.LeafletMap} map
    * @param {(cliente: ClienteMapaDTO) => void} onEditarDireccion
    * @param {(cliente: ClienteMapaDTO) => void} onUbicarUno
+   * @param {(cliente: ClienteMapaDTO) => void} onVerRuta
    */
-  function renderListaClientes(clientes, map, onEditarDireccion, onUbicarUno) {
+  function renderListaClientes(clientes, map, onEditarDireccion, onUbicarUno, onVerRuta) {
     const lista = byId("client-list");
     if (!lista) {
       return;
@@ -377,7 +408,10 @@
       return;
     }
 
-    for (const cliente of clientes) {
+    const geo = window.StockAgentMapaGeo;
+    const ordenados = geo ? geo.ordenarClientes(clientes, ordenActual) : clientes;
+
+    for (const cliente of ordenados) {
       const card = el("div", "sa-client-card");
       const ubicado = estaUbicado(cliente);
 
@@ -393,6 +427,10 @@
 
       const meta = el("div", "sa-client-meta");
       if (ubicado) {
+        const distTxt = geo ? geo.formatearDistanciaKm(cliente.distancia_deposito_km) : "";
+        if (distTxt) {
+          meta.appendChild(el("span", "sa-pill sa-pill-dist", distTxt));
+        }
         const est = estiloPin(cliente);
         meta.appendChild(el("span", "sa-pill sa-pill-blue", est.etiqueta));
       } else {
@@ -408,8 +446,17 @@
       }
       card.appendChild(meta);
 
+      const actions = el("div", "sa-card-actions");
+      if (ubicado) {
+        const btnRuta = el("button", "sa-mini-btn sa-mini-btn-primary", "Ver ruta por calles");
+        btnRuta.setAttribute("type", "button");
+        btnRuta.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onVerRuta(cliente);
+        });
+        actions.appendChild(btnRuta);
+      }
       if (puedeEditar) {
-        const actions = el("div", "sa-card-actions");
         const btnDir = el(
           "button",
           "sa-mini-btn",
@@ -431,6 +478,8 @@
           });
           actions.appendChild(btnGeo);
         }
+      }
+      if (actions.childNodes.length > 0) {
         card.appendChild(actions);
       }
 
@@ -496,6 +545,11 @@
       res.direccion || "",
       res.geocode_estado || "pendiente"
     );
+    const geo = window.StockAgentMapaGeo;
+    const distNueva =
+      geo && res.lat !== null && res.lng !== null
+        ? geo.haversineKm(depositoActual.lat, depositoActual.lng, res.lat, res.lng)
+        : null;
     const actualizado = {
       ...anterior,
       direccion: res.direccion,
@@ -505,6 +559,7 @@
       geocode_estado: res.geocode_estado,
       geocode_fuente: res.geocode_fuente,
       geocoded_at: res.geocoded_at,
+      distancia_deposito_km: distNueva,
     };
     clientesActuales[idx] = actualizado;
     return actualizado;
@@ -533,6 +588,23 @@
   }
 
   /**
+   * Consulta al backend la ruta vehicular desde el depósito hasta un cliente.
+   * @param {number} clienteId
+   * @returns {Promise<RutaClienteMapaApiResponse>}
+   */
+  async function apiObtenerRutaCliente(clienteId) {
+    const resp = await fetch(buildApiUrl(`/api/v1/clientes/${clienteId}/ruta`), {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    return /** @type {Promise<RutaClienteMapaApiResponse>} */ (resp.json());
+  }
+
+  /**
    * Guarda la dirección postal de un cliente y la geocodifica de inmediato.
    * @param {number} clienteId
    * @param {string} direccion
@@ -554,6 +626,23 @@
     return /** @type {Promise<GeocodificarClienteApiResponse>} */ (resp.json());
   }
 
+  /**
+   * Consulta al backend la ruta vehicular desde el depósito hasta un cliente.
+   * @param {number} clienteId
+   * @returns {Promise<RutaClienteMapaApiResponse>}
+   */
+  async function apiObtenerRutaCliente(clienteId) {
+    const resp = await fetch(buildApiUrl(`/api/v1/clientes/${clienteId}/ruta`), {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    return /** @type {Promise<RutaClienteMapaApiResponse>} */ (resp.json());
+  }
+
   function inicializar() {
     const mapContainer = byId("map");
     if (!mapContainer || typeof L === "undefined") {
@@ -570,9 +659,90 @@
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors",
+      referrerPolicy: "strict-origin-when-cross-origin",
     }).addTo(map);
 
+    const capaRuta = L.layerGroup().addTo(map);
     const capaMarcadores = L.layerGroup().addTo(map);
+    const capaDeposito = L.layerGroup().addTo(map);
+    const btnLimpiarRuta = byId("btn-clear-route");
+
+    function renderMarcadorDeposito() {
+      capaDeposito.clearLayers();
+      marcadorDeposito = null;
+      const geo = window.StockAgentMapaGeo;
+      if (!geo || !depositoActual) {
+        return;
+      }
+      marcadorDeposito = geo.crearMarcadorDeposito(depositoActual);
+      marcadorDeposito.addTo(capaDeposito);
+      if (typeof marcadorDeposito.bringToFront === "function") {
+        marcadorDeposito.bringToFront();
+      }
+    }
+
+    /**
+     * Limpia el trazado de ruta activo en el mapa.
+     * @param {boolean} notificar
+     */
+    function limpiarRutaActiva(notificar) {
+      capaRuta.clearLayers();
+      if (btnLimpiarRuta) {
+        btnLimpiarRuta.classList.add("hidden");
+      }
+      if (notificar) {
+        setEstado("Ruta limpiada.", false);
+      }
+    }
+
+    /**
+     * Solicita y dibuja la ruta por calles (o línea guía punteada) desde el depósito al cliente.
+     * @param {ClienteMapaDTO} cliente
+     */
+    async function mostrarRutaHaciaCliente(cliente) {
+      if (calculandoRuta) {
+        setEstado("Esperá a que finalice el cálculo de ruta actual...", false);
+        return;
+      }
+      const geo = window.StockAgentMapaGeo;
+      calculandoRuta = true;
+      setEstado(`Calculando ruta por calles desde ${depositoActual.nombre} hacia ${cliente.nombre}...`, false);
+      try {
+        const res = await apiObtenerRutaCliente(cliente.id);
+        if (res.deposito) {
+          depositoActual = res.deposito;
+          renderMarcadorDeposito();
+        }
+        const bounds = geo ? geo.dibujarRutaEnCapa(capaRuta, res) : null;
+        if (btnLimpiarRuta) {
+          btnLimpiarRuta.classList.remove("hidden");
+        }
+        if (bounds && bounds.isValid()) {
+          map.fitBounds(bounds.pad(0.18), { padding: [36, 36], maxZoom: 16 });
+        }
+        if (marcadorDeposito && typeof marcadorDeposito.bringToFront === "function") {
+          marcadorDeposito.bringToFront();
+        }
+        const distTxt = geo ? geo.formatearDistanciaKm(res.distancia_km) : `${res.distancia_km} km`;
+        if (res.modo === "calles") {
+          const durTxt = geo ? geo.formatearDuracionMin(res.duracion_min) : "";
+          const sufijoCache = res.desde_cache ? " · caché" : "";
+          setEstado(
+            `Ruta por calles hacia ${res.cliente_nombre}: ${distTxt}${durTxt ? ` · ${durTxt}` : ""} (desde ${depositoActual.nombre}${sufijoCache})`,
+            false
+          );
+        } else {
+          setEstado(
+            `${res.mensaje} (${res.cliente_nombre}: ${distTxt} en línea recta)`,
+            true
+          );
+        }
+      } catch (_err) {
+        setEstado(`No se pudo calcular la ruta hacia ${cliente.nombre}.`, true);
+      } finally {
+        calculandoRuta = false;
+      }
+    }
 
     const modal = byId("addr-modal");
     const modalTitle = byId("addr-title");
@@ -628,12 +798,25 @@
           fillOpacity: 0.88,
         });
         marker.bindPopup(
-          construirPopup(item.cliente, item.lat, item.lng, abrirModalDireccion),
-          { maxWidth: 300 }
+          construirPopup(
+            item.cliente,
+            item.lat,
+            item.lng,
+            abrirModalDireccion,
+            (cli) => {
+              void mostrarRutaHaciaCliente(cli);
+            }
+          ),
+          { maxWidth: 320 }
         );
         marker.addTo(capaMarcadores);
         marcadoresPorId.set(item.cliente.id, marker);
         coordsBounds.push([item.lat, item.lng]);
+      }
+
+      renderMarcadorDeposito();
+      if (depositoActual && Number.isFinite(depositoActual.lat) && Number.isFinite(depositoActual.lng)) {
+        coordsBounds.push([depositoActual.lat, depositoActual.lng]);
       }
 
       renderListaClientes(
@@ -642,6 +825,9 @@
         abrirModalDireccion,
         (cliente) => {
           void ubicarUnoSolo(cliente);
+        },
+        (cliente) => {
+          void mostrarRutaHaciaCliente(cliente);
         }
       );
       actualizarBotonPendientes();
@@ -819,16 +1005,20 @@
         puedeEditar = Boolean(data.puede_editar);
         habilitadoGeo = Boolean(data.habilitado);
         regionDefecto = data.region_defecto || regionDefecto;
+        if (data.deposito && Number.isFinite(data.deposito.lat) && Number.isFinite(data.deposito.lng)) {
+          depositoActual = { ...data.deposito };
+        }
         resumenActual = { ...data.resumen };
         clientesActuales = Array.isArray(data.clientes) ? data.clientes : [];
 
+        limpiarRutaActiva(false);
         renderResumen(resumenActual);
         renderMapaYLista(true);
 
         const ubicadosCount = clientesActuales.filter(estaUbicado).length;
         const estadoTexto = habilitadoGeo
-          ? `Mostrando ${ubicadosCount} cliente(s) ubicado(s) de ${clientesActuales.length} en filtro '${data.filtro}' · Región: ${regionDefecto}`
-          : "Geolocalización pausada por administrador (solo coordenadas en caché).";
+          ? `Mostrando ${ubicadosCount} cliente(s) ubicado(s) de ${clientesActuales.length} · Origen: ${depositoActual.nombre} (${depositoActual.direccion})`
+          : "Geolocalización pausada por administrador (solo coordenadas en caché y distancias directas).";
         setEstado(estadoTexto, false);
 
         if (!autoGeoEjecutado && puedeEditar && habilitadoGeo) {
@@ -877,6 +1067,43 @@
             (c.geocode_estado === "pendiente" || c.geocode_estado === "error")
         );
         void ubicarPendientesProgresivo(pendientes);
+      });
+    }
+
+    const selectOrden = /** @type {HTMLSelectElement | null} */ (byId("sort-select"));
+    if (selectOrden) {
+      selectOrden.addEventListener("change", () => {
+        ordenActual = selectOrden.value || "nombre";
+        renderListaClientes(
+          clientesActuales,
+          map,
+          abrirModalDireccion,
+          (cliente) => {
+            void ubicarUnoSolo(cliente);
+          },
+          (cliente) => {
+            void mostrarRutaHaciaCliente(cliente);
+          }
+        );
+      });
+    }
+
+    const btnCentrarDeposito = byId("btn-center-depot");
+    if (btnCentrarDeposito) {
+      btnCentrarDeposito.addEventListener("click", () => {
+        if (!depositoActual) {
+          return;
+        }
+        map.flyTo([depositoActual.lat, depositoActual.lng], 15, { duration: 0.6 });
+        if (marcadorDeposito) {
+          marcadorDeposito.openPopup();
+        }
+      });
+    }
+
+    if (btnLimpiarRuta) {
+      btnLimpiarRuta.addEventListener("click", () => {
+        limpiarRutaActiva(true);
       });
     }
 

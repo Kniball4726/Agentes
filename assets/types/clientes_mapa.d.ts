@@ -13,6 +13,7 @@ declare namespace L {
   interface TileLayerOptions {
     maxZoom?: number;
     attribution?: string;
+    referrerPolicy?: string | boolean;
   }
 
   interface CircleMarkerOptions {
@@ -23,10 +24,25 @@ declare namespace L {
     fillOpacity?: number;
   }
 
+  interface PolylineOptions {
+    color?: string;
+    weight?: number;
+    opacity?: number;
+    dashArray?: string;
+  }
+
+  interface TooltipOptions {
+    direction?: string;
+    offset?: [number, number];
+    permanent?: boolean;
+  }
+
   interface Layer {
     addTo(target: LeafletMap | LayerGroup): this;
     bindPopup(content: HTMLElement | string, options?: { maxWidth?: number }): this;
+    bindTooltip(content: string, options?: TooltipOptions): this;
     openPopup(): this;
+    bringToFront?(): this;
   }
 
   interface LayerGroup {
@@ -45,7 +61,15 @@ declare namespace L {
   function tileLayer(urlTemplate: string, options?: TileLayerOptions): Layer;
   function layerGroup(): LayerGroup;
   function circleMarker(latlng: [number, number], options?: CircleMarkerOptions): Layer;
+  function polyline(latlngs: Array<[number, number]>, options?: PolylineOptions): Layer;
   function latLngBounds(latlngs: Array<[number, number]>): LatLngBounds;
+}
+
+interface DepositoMapaDTO {
+  nombre: string;
+  direccion: string;
+  lat: number;
+  lng: number;
 }
 
 interface ClienteMapaDTO {
@@ -61,6 +85,7 @@ interface ClienteMapaDTO {
   geocoded_at: string;
   pedidos_turno: number;
   pedidos_listos_despacho: number;
+  distancia_deposito_km?: number | null;
 }
 
 interface ClientesMapaResumenDTO {
@@ -79,8 +104,23 @@ interface ClientesMapaApiResponse {
   habilitado: boolean;
   region_defecto: string;
   puede_editar: boolean;
+  deposito?: DepositoMapaDTO;
   resumen: ClientesMapaResumenDTO;
   clientes: ClienteMapaDTO[];
+}
+
+interface RutaClienteMapaApiResponse {
+  cliente_id: number;
+  cliente_nombre: string;
+  deposito: DepositoMapaDTO;
+  modo: "calles" | "linea_recta";
+  distancia_km: number;
+  distancia_linea_recta_km: number;
+  duracion_min: number | null;
+  geometria: Array<[number, number]>;
+  desde_cache: boolean;
+  fuente: string;
+  mensaje: string;
 }
 
 interface GeocodificarClienteApiResponse {
@@ -95,4 +135,18 @@ interface GeocodificarClienteApiResponse {
   geocoded_at: string;
   desde_cache: boolean;
   mensaje: string;
+}
+
+interface StockAgentMapaGeoApi {
+  formatearDistanciaKm(km: number | null | undefined): string;
+  formatearDuracionMin(min: number | null | undefined): string;
+  haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number;
+  ordenarClientes(clientes: ClienteMapaDTO[], modoOrden: string): ClienteMapaDTO[];
+  construirUrlComoLlegarOsm(deposito: DepositoMapaDTO | null, cliLat: number, cliLng: number): string;
+  crearMarcadorDeposito(deposito: DepositoMapaDTO): L.Layer;
+  dibujarRutaEnCapa(capaRuta: L.LayerGroup, ruta: RutaClienteMapaApiResponse): L.LatLngBounds | null;
+}
+
+interface Window {
+  StockAgentMapaGeo?: StockAgentMapaGeoApi;
 }

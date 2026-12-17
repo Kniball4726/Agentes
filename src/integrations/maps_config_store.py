@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import logging
+import math
 import os
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -15,6 +16,26 @@ logger = logging.getLogger("stockagent.integrations.maps_config")
 
 DEFAULT_REGION_BIAS = "Buenos Aires, Argentina"
 DEFAULT_COUNTRY_CODE = "ar"
+DEFAULT_DEPOSITO_NOMBRE = "Depósito Pasteur"
+DEFAULT_DEPOSITO_DIRECCION = "Pasteur 731, Buenos Aires, Argentina"
+DEFAULT_DEPOSITO_LAT = -34.60069
+DEFAULT_DEPOSITO_LNG = -58.40195
+
+
+def _validar_coord_deposito(lat: float, lng: float) -> tuple[float, float]:
+    """Valida coordenadas geográficas del depósito excluyendo NaN, Inf y (0, 0)."""
+    try:
+        lat_f = float(lat)
+        lng_f = float(lng)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Latitud y longitud del depósito deben ser valores numéricos.") from exc
+    if not (math.isfinite(lat_f) and math.isfinite(lng_f)):
+        raise ValueError("Latitud y longitud del depósito deben ser números finitos.")
+    if not (-90.0 <= lat_f <= 90.0) or not (-180.0 <= lng_f <= 180.0):
+        raise ValueError("Coordenadas del depósito fuera de rango (lat [-90, 90], lng [-180, 180]).")
+    if abs(lat_f) < 1e-6 and abs(lng_f) < 1e-6:
+        raise ValueError("Las coordenadas (0, 0) no son válidas para el depósito.")
+    return round(lat_f, 6), round(lng_f, 6)
 
 
 @dataclass(frozen=True)
@@ -24,6 +45,10 @@ class MapsConfig:
     habilitado: bool = True
     region_defecto: str = DEFAULT_REGION_BIAS
     country_code: str = DEFAULT_COUNTRY_CODE
+    deposito_nombre: str = DEFAULT_DEPOSITO_NOMBRE
+    deposito_direccion: str = DEFAULT_DEPOSITO_DIRECCION
+    deposito_lat: float = DEFAULT_DEPOSITO_LAT
+    deposito_lng: float = DEFAULT_DEPOSITO_LNG
 
 
 @dataclass(frozen=True)
@@ -78,10 +103,23 @@ class MapsConfigStore:
         habilitado = bool(raw.get("habilitado", True))
         region = str(raw.get("region_defecto", DEFAULT_REGION_BIAS) or "").strip()[:120]
         country = str(raw.get("country_code", DEFAULT_COUNTRY_CODE) or "").strip().lower()[:2]
+        dep_nombre = str(raw.get("deposito_nombre", DEFAULT_DEPOSITO_NOMBRE) or "").strip()[:120]
+        dep_dir = str(raw.get("deposito_direccion", DEFAULT_DEPOSITO_DIRECCION) or "").strip()[:240]
+        try:
+            dep_lat, dep_lng = _validar_coord_deposito(
+                raw.get("deposito_lat", DEFAULT_DEPOSITO_LAT),
+                raw.get("deposito_lng", DEFAULT_DEPOSITO_LNG),
+            )
+        except ValueError:
+            dep_lat, dep_lng = DEFAULT_DEPOSITO_LAT, DEFAULT_DEPOSITO_LNG
         return MapsConfig(
             habilitado=habilitado,
             region_defecto=region or DEFAULT_REGION_BIAS,
             country_code=country,
+            deposito_nombre=dep_nombre or DEFAULT_DEPOSITO_NOMBRE,
+            deposito_direccion=dep_dir or DEFAULT_DEPOSITO_DIRECCION,
+            deposito_lat=dep_lat,
+            deposito_lng=dep_lng,
         )
 
     def guardar(
@@ -90,8 +128,13 @@ class MapsConfigStore:
         habilitado: bool,
         region_defecto: str,
         country_code: str = DEFAULT_COUNTRY_CODE,
+        deposito_nombre: str | None = None,
+        deposito_direccion: str | None = None,
+        deposito_lat: float | None = None,
+        deposito_lng: float | None = None,
     ) -> MapsConfig:
-        """Valida y persiste atómicamente `maps_config.json`."""
+        """Valida y persiste atómicamente `maps_config.json` preservando campos omitidos."""
+        actual = self.cargar()
         region = (region_defecto or "").strip()
         if len(region) > 120:
             raise ValueError("La región por defecto no puede superar los 120 caracteres.")
@@ -99,10 +142,30 @@ class MapsConfigStore:
         if cc and (len(cc) != 2 or not cc.isalpha()):
             raise ValueError("El código de país debe ser un código ISO-2 de dos letras (ej. 'ar') o vacío.")
 
+        dep_nombre_val = actual.deposito_nombre if deposito_nombre is None else deposito_nombre.strip()
+        if not dep_nombre_val:
+            raise ValueError("El nombre del depósito no puede estar vacío.")
+        if len(dep_nombre_val) > 120:
+            raise ValueError("El nombre del depósito no puede superar los 120 caracteres.")
+
+        dep_dir_val = actual.deposito_direccion if deposito_direccion is None else deposito_direccion.strip()
+        if not dep_dir_val:
+            raise ValueError("La dirección del depósito no puede estar vacía.")
+        if len(dep_dir_val) > 240:
+            raise ValueError("La dirección del depósito no puede superar los 240 caracteres.")
+
+        lat_in = actual.deposito_lat if deposito_lat is None else deposito_lat
+        lng_in = actual.deposito_lng if deposito_lng is None else deposito_lng
+        dep_lat_val, dep_lng_val = _validar_coord_deposito(lat_in, lng_in)
+
         cfg = MapsConfig(
             habilitado=bool(habilitado),
             region_defecto=region,
             country_code=cc,
+            deposito_nombre=dep_nombre_val,
+            deposito_direccion=dep_dir_val,
+            deposito_lat=dep_lat_val,
+            deposito_lng=dep_lng_val,
         )
         ruta = self.path
         ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -111,6 +174,10 @@ class MapsConfigStore:
                 "habilitado": cfg.habilitado,
                 "region_defecto": cfg.region_defecto,
                 "country_code": cfg.country_code,
+                "deposito_nombre": cfg.deposito_nombre,
+                "deposito_direccion": cfg.deposito_direccion,
+                "deposito_lat": cfg.deposito_lat,
+                "deposito_lng": cfg.deposito_lng,
             },
             ensure_ascii=False,
             indent=2,

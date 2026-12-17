@@ -613,6 +613,13 @@ class EscanerPlanCierreResponse(BaseModel):
 # =============================================================================
 
 
+class DepositoMapaResponse(BaseModel):
+    nombre: str = "Depósito Pasteur"
+    direccion: str = "Pasteur 731, Buenos Aires, Argentina"
+    lat: float = -34.60069
+    lng: float = -58.40195
+
+
 class ClienteMapaItemResponse(BaseModel):
     id: int
     nombre: str
@@ -626,6 +633,7 @@ class ClienteMapaItemResponse(BaseModel):
     geocoded_at: str = ""
     pedidos_turno: int = 0
     pedidos_listos_despacho: int = 0
+    distancia_deposito_km: Optional[float] = None
 
 
 class ClientesMapaResumenResponse(BaseModel):
@@ -644,8 +652,23 @@ class ClientesMapaResponse(BaseModel):
     habilitado: bool = True
     region_defecto: str = "Buenos Aires, Argentina"
     puede_editar: bool = False
+    deposito: DepositoMapaResponse = Field(default_factory=DepositoMapaResponse)
     resumen: ClientesMapaResumenResponse
     clientes: List[ClienteMapaItemResponse] = Field(default_factory=list)
+
+
+class RutaClienteMapaResponse(BaseModel):
+    cliente_id: int
+    cliente_nombre: str
+    deposito: DepositoMapaResponse
+    modo: str  # "calles" | "linea_recta"
+    distancia_km: float
+    distancia_linea_recta_km: float
+    duracion_min: Optional[float] = None
+    geometria: List[List[float]] = Field(default_factory=list)
+    desde_cache: bool = False
+    fuente: str = "osrm"
+    mensaje: str = ""
 
 
 class GeocodificarClienteRequest(BaseModel):
@@ -696,6 +719,10 @@ class MapsConfigResponse(BaseModel):
     habilitado: bool = True
     region_defecto: str = "Buenos Aires, Argentina"
     country_code: str = "ar"
+    deposito_nombre: str = "Depósito Pasteur"
+    deposito_direccion: str = "Pasteur 731, Buenos Aires, Argentina"
+    deposito_lat: float = -34.60069
+    deposito_lng: float = -58.40195
     proveedor: str = "openstreetmap-nominatim"
 
 
@@ -703,3 +730,8 @@ class MapsConfigUpdateRequest(BaseModel):
     habilitado: bool = True
     region_defecto: str = Field(..., max_length=120)
     country_code: str = Field("ar", max_length=2)
+    deposito_nombre: Optional[str] = Field(default=None, max_length=120)
+    deposito_direccion: Optional[str] = Field(default=None, max_length=240)
+    deposito_lat: Optional[float] = None
+    deposito_lng: Optional[float] = None
+    geocodificar_deposito: bool = False

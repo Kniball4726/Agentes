@@ -473,6 +473,8 @@ def test_api_sod_seis_roles_y_ruta_protegida_csp(tmp_path: Path) -> None:
 
     r_html = client.get(f"/mapa-clientes?dt={dt_desp}")
     assert r_html.status_code == 200
+    assert r_html.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert '<meta name="referrer" content="strict-origin-when-cross-origin" />' in r_html.text
     csp_mapa = r_html.headers.get("content-security-policy", "")
     assert "script-src 'self'" in csp_mapa
     assert "tile.openstreetmap.org" in csp_mapa
@@ -486,6 +488,7 @@ def test_api_sod_seis_roles_y_ruta_protegida_csp(tmp_path: Path) -> None:
     # El mismo ?dt= de despachador autoriza GET lectura pero NO escritura/geocodificación (SoD)
     r_api_dt = client.get(f"/api/v1/clientes/mapa?dt={dt_desp}")
     assert r_api_dt.status_code == 200
+    assert r_api_dt.headers.get("referrer-policy") == "no-referrer"
     assert r_api_dt.json()["puede_editar"] is False
     csp_api = r_api_dt.headers.get("content-security-policy", "")
     assert "openstreetmap.org" not in csp_api

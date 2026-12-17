@@ -152,6 +152,12 @@ def registrar_rutas_pwa(app, assets_path: Path) -> None:
             no_cache,
         ),
         (
+            ("/js/clientes_mapa_geo.js",),
+            assets_path / "js" / "clientes_mapa_geo.js",
+            "application/javascript; charset=utf-8",
+            no_cache,
+        ),
+        (
             ("/js/clientes_mapa.js",),
             assets_path / "js" / "clientes_mapa.js",
             "application/javascript; charset=utf-8",

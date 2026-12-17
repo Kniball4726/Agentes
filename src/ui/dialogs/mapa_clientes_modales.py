@@ -7,6 +7,8 @@ from typing import Any, Callable
 import flet as ft
 
 from ...integrations.maps_config_store import MapsConfigStore
+from ...integrations.osm_geocoder_service import NominatimGeocoder
+from ...integrations.osm_routing_service import limpiar_cache_rutas
 from ..design import boton_cancelar, boton_primario
 from ..theme import ROJO
 
@@ -165,6 +167,31 @@ def construir_dialogo_config_mapa(
         value=cfg.country_code,
         width=180,
     )
+    campo_dep_nombre = ft.TextField(
+        label="Nombre del depósito (pin origen)",
+        value=cfg.deposito_nombre,
+        width=400,
+    )
+    campo_dep_dir = ft.TextField(
+        label="Dirección del depósito",
+        value=cfg.deposito_direccion,
+        hint_text="Pasteur 731, Buenos Aires, Argentina",
+        width=400,
+    )
+    campo_dep_lat = ft.TextField(
+        label="Latitud depósito",
+        value=str(cfg.deposito_lat),
+        width=195,
+    )
+    campo_dep_lng = ft.TextField(
+        label="Longitud depósito",
+        value=str(cfg.deposito_lng),
+        width=195,
+    )
+    sw_geo_dep = ft.Switch(
+        label="Ubicar automáticamente la dirección del depósito al guardar",
+        value=False,
+    )
     msg_err = ft.Text("", size=12, color=ROJO, visible=False)
     dlg: ft.AlertDialog
 
@@ -174,11 +201,28 @@ def construir_dialogo_config_mapa(
 
     def _guardar(_e: Any = None) -> None:
         try:
+            dep_lat = float((campo_dep_lat.value or "").strip().replace(",", "."))
+            dep_lng = float((campo_dep_lng.value or "").strip().replace(",", "."))
+            if sw_geo_dep.value and (campo_dep_dir.value or "").strip():
+                geo = NominatimGeocoder().geocode(
+                    (campo_dep_dir.value or "").strip(),
+                    region_defecto=campo_region.value or "",
+                    country_code=campo_pais.value or "",
+                )
+                if geo.estado != "ok" or geo.lat is None or geo.lng is None:
+                    raise ValueError(f"No se pudo ubicar el depósito: {geo.mensaje or geo.estado}")
+                dep_lat, dep_lng = geo.lat, geo.lng
+
             nuevo = store_cfg.guardar(
                 habilitado=bool(sw_habilitado.value),
                 region_defecto=campo_region.value or "",
                 country_code=campo_pais.value or "",
+                deposito_nombre=campo_dep_nombre.value or "",
+                deposito_direccion=campo_dep_dir.value or "",
+                deposito_lat=dep_lat,
+                deposito_lng=dep_lng,
             )
+            limpiar_cache_rutas()
             order_store = getattr(interfaz, "order_store", None)
             if order_store is not None and hasattr(order_store, "registrar_auditoria"):
                 order_store.registrar_auditoria(
@@ -186,7 +230,9 @@ def construir_dialogo_config_mapa(
                     "MAPS_CONFIG_ACTUALIZADA",
                     (
                         f"Config Mapa actualizada: habilitado={nuevo.habilitado}, "
-                        f"region='{nuevo.region_defecto}', country='{nuevo.country_code}'"
+                        f"region='{nuevo.region_defecto}', country='{nuevo.country_code}', "
+                        f"deposito='{nuevo.deposito_nombre}' ({nuevo.deposito_direccion}) "
+                        f"[{nuevo.deposito_lat:.6f}, {nuevo.deposito_lng:.6f}]"
                     ),
                 )
         except Exception as exc:
@@ -196,7 +242,7 @@ def construir_dialogo_config_mapa(
             return
         dlg.open = False
         interfaz.page.update()
-        interfaz.notificar("Configuración de Mapa de Clientes guardada.")
+        interfaz.notificar("Configuración de Mapa y Depósito guardada.")
         if callable(al_guardar):
             al_guardar()
 
@@ -205,16 +251,22 @@ def construir_dialogo_config_mapa(
         title=ft.Text("Configurar Mapa de Clientes (OSM)", size=16, weight=ft.FontWeight.BOLD),
         content=ft.Column(
             tight=True,
-            spacing=10,
+            spacing=8,
+            scroll=ft.ScrollMode.AUTO,
             controls=[
                 ft.Text(
-                    "Proveedor 100% gratuito sin API Key (OpenStreetMap + Nominatim con caché SQLite).",
+                    "Proveedor 100% gratuito sin API Key (OpenStreetMap + Nominatim + OSRM).",
                     size=12,
                     color=interfaz.secundario,
                 ),
                 sw_habilitado,
                 campo_region,
                 campo_pais,
+                ft.Divider(height=8),
+                campo_dep_nombre,
+                campo_dep_dir,
+                ft.Row(spacing=8, controls=[campo_dep_lat, campo_dep_lng]),
+                sw_geo_dep,
                 msg_err,
             ],
         ),

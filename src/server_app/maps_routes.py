@@ -16,6 +16,7 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>StockAgent · Mapa de Clientes</title>
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
   <style>
@@ -109,6 +110,26 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
       cursor: pointer;
     }
     .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+    .btn-depot {
+      padding: 7px 12px;
+      border: 1px solid #b91c1c;
+      background: #fef2f2;
+      color: #991b1b;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-depot:hover { background: #fee2e2; }
+    .sort-select {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
     .hidden { display: none !important; }
     .status-bar { font-size: 12px; color: var(--muted); margin-left: auto; }
     .status-bar.status-error { color: #b91c1c; font-weight: 600; }
@@ -202,6 +223,8 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
     .sa-pill-amber { background: #fef3c7; color: #92400e; }
     .sa-pill-blue { background: #dbeafe; color: #1e40af; }
     .sa-pill-slate { background: #f1f5f9; color: #475569; }
+    .sa-pill-depot { background: #dc2626; color: #fff; }
+    .sa-pill-dist { background: #fee2e2; color: #991b1b; }
     .sa-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 24px 8px; }
     .sa-popup { min-width: 210px; display: flex; flex-direction: column; gap: 6px; }
     .sa-popup-title { display: flex; align-items: center; gap: 6px; font-size: 14px; }
@@ -242,6 +265,12 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
       <button type="button" class="btn-filter" data-filtro="despacho">Listos despacho</button>
     </div>
     <input id="search-input" class="search-input" type="search" placeholder="Buscar cliente, código o dirección..." />
+    <select id="sort-select" class="sort-select" aria-label="Ordenar clientes">
+      <option value="nombre">Orden: Alfabético</option>
+      <option value="cercania">Orden: Más cercanos al depósito</option>
+    </select>
+    <button id="btn-center-depot" type="button" class="btn-depot">Centrar en Depósito</button>
+    <button id="btn-clear-route" type="button" class="btn-refresh hidden">Limpiar ruta</button>
     <button id="btn-geocode-pending" type="button" class="btn-primary hidden">Ubicar pendientes</button>
     <button id="btn-refresh" type="button" class="btn-refresh">Actualizar</button>
     <span id="map-status" class="status-bar">Inicializando mapa...</span>
@@ -263,6 +292,7 @@ _HTML_MAPA_CLIENTES = """<!DOCTYPE html>
     </div>
   </div>
   <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/js/clientes_mapa_geo.js"></script>
   <script src="/js/clientes_mapa.js"></script>
 </body>
 </html>

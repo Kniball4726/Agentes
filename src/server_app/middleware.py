@@ -274,14 +274,17 @@ def configurar_middlewares_http(
         @app.middleware("http")
         async def _security_headers_middleware(request, call_next):
             response = await call_next(request)
+            ruta = request.url.path or "/"
+            es_mapa_clientes = ruta == "/mapa-clientes" or ruta.startswith("/mapa-clientes/")
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "SAMEORIGIN"
-            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Referrer-Policy"] = (
+                "strict-origin-when-cross-origin" if es_mapa_clientes else "no-referrer"
+            )
             response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
             if request.url.scheme == "https":
                 response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-            ruta = request.url.path or "/"
-            if ruta == "/mapa-clientes" or ruta.startswith("/mapa-clientes/"):
+            if es_mapa_clientes:
                 response.headers.setdefault("Content-Security-Policy", _CSP_MAPA_CLIENTES)
             elif ruta.startswith(("/api/", "/documentos/", "/documentacion/", "/descargas/")):
                 response.headers.setdefault("Content-Security-Policy", _CSP_API_ESTRICTA)

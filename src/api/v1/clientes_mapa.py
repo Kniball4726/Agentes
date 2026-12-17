@@ -15,6 +15,13 @@ from ...integrations.osm_geocoder_service import (
     geocodificar_cliente_individual,
     geocodificar_lote_clientes,
 )
+from ...integrations.osm_routing_service import (
+    OsrmRouteService,
+    RouteProviderProtocol,
+    calcular_ruta_deposito_a_cliente,
+    haversine_km,
+    limpiar_cache_rutas,
+)
 from ...orders import OrderStore
 from ..deps import (
     get_current_user,
@@ -30,12 +37,14 @@ from ..schemas import (
     ClientesMapaResponse,
     ClientesMapaResumenResponse,
     CoordenadasManualRequest,
+    DepositoMapaResponse,
     GeocodificarClienteRequest,
     GeocodificarClienteResponse,
     GeocodificarLoteRequest,
     GeocodificarLoteResponse,
     MapsConfigResponse,
     MapsConfigUpdateRequest,
+    RutaClienteMapaResponse,
 )
 
 router = APIRouter(prefix="/clientes", tags=["Clientes · Mapa"])
@@ -54,6 +63,20 @@ def get_geocoder_service() -> GeocoderProtocol:
 def get_maps_config_store() -> MapsConfigStore:
     """Almacén por defecto de configuración de mapa (inyectable vía dependency_overrides)."""
     return MapsConfigStore()
+
+
+def get_route_service() -> RouteProviderProtocol:
+    """Proveedor por defecto de ruteo por calles OSRM (inyectable vía dependency_overrides)."""
+    return OsrmRouteService()
+
+
+def _deposito_response(cfg: Any) -> DepositoMapaResponse:
+    return DepositoMapaResponse(
+        nombre=cfg.deposito_nombre,
+        direccion=cfg.deposito_direccion,
+        lat=cfg.deposito_lat,
+        lng=cfg.deposito_lng,
+    )
 
 
 async def _resolver_usuario_mapa(
@@ -139,19 +162,75 @@ def obtener_clientes_mapa(
     order_store: OrderStore = Depends(get_order_store),
     config_store: MapsConfigStore = Depends(get_maps_config_store),
 ) -> ClientesMapaResponse:
-    """Retorna los clientes activos enriquecidos con coordenadas en caché y conteos operativos."""
+    """Retorna los clientes activos enriquecidos con coordenadas, depósito y distancia Haversine."""
     cfg = config_store.cargar()
     filas = order_store.listar_clientes_para_mapa(filtro=filtro, busqueda=q)
     resumen = order_store.contar_estados_geocodificacion_clientes()
     rol = str(user.get("role", "")).strip().lower()
+    items: list[ClienteMapaItemResponse] = []
+    for fila in filas:
+        lat_c = fila.get("lat")
+        lng_c = fila.get("lng")
+        dist_km = (
+            round(haversine_km(cfg.deposito_lat, cfg.deposito_lng, float(lat_c), float(lng_c)), 2)
+            if lat_c is not None and lng_c is not None
+            else None
+        )
+        items.append(ClienteMapaItemResponse(**fila, distancia_deposito_km=dist_km))
     return ClientesMapaResponse(
         filtro=filtro,
         busqueda=q.strip(),
         habilitado=cfg.habilitado,
         region_defecto=cfg.region_defecto,
         puede_editar=rol in ROLES_ESCRITURA_MAPA,
+        deposito=_deposito_response(cfg),
         resumen=ClientesMapaResumenResponse(**resumen),
-        clientes=[ClienteMapaItemResponse(**f) for f in filas],
+        clientes=items,
+    )
+
+
+@router.get("/{cliente_id}/ruta", response_model=RutaClienteMapaResponse)
+def obtener_ruta_deposito_cliente(
+    cliente_id: int,
+    _user: Dict[str, Any] = Depends(_require_mapa_read_access),
+    order_store: OrderStore = Depends(get_order_store),
+    config_store: MapsConfigStore = Depends(get_maps_config_store),
+    route_service: RouteProviderProtocol = Depends(get_route_service),
+) -> RutaClienteMapaResponse:
+    """Calcula la ruta por calles desde el depósito al cliente (OSRM con caché y fallback Haversine)."""
+    cliente = order_store.obtener_cliente_por_id(cliente_id)
+    if not cliente or not cliente.activo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No se encontró el cliente activo con ID {cliente_id}.",
+        )
+    if cliente.lat is None or cliente.lng is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"El cliente '{cliente.nombre}' no tiene coordenadas ubicadas en el mapa.",
+        )
+
+    cfg = config_store.cargar()
+    res = calcular_ruta_deposito_a_cliente(
+        cfg.deposito_lat,
+        cfg.deposito_lng,
+        cliente.lat,
+        cliente.lng,
+        habilitado=cfg.habilitado,
+        provider=route_service,
+    )
+    return RutaClienteMapaResponse(
+        cliente_id=cliente.id,
+        cliente_nombre=cliente.nombre,
+        deposito=_deposito_response(cfg),
+        modo=res.modo,
+        distancia_km=res.distancia_km,
+        distancia_linea_recta_km=res.distancia_linea_recta_km,
+        duracion_min=res.duracion_min,
+        geometria=[[pt[0], pt[1]] for pt in res.geometria],
+        desde_cache=res.desde_cache,
+        fuente=res.fuente,
+        mensaje=res.mensaje,
     )
 
 
@@ -160,12 +239,16 @@ def obtener_config_mapa(
     _user: Dict[str, Any] = Depends(require_exact_roles(*ROLES_CONFIG_MAPA)),
     config_store: MapsConfigStore = Depends(get_maps_config_store),
 ) -> MapsConfigResponse:
-    """Devuelve la configuración activa de geocodificación y región por defecto."""
+    """Devuelve la configuración activa de geocodificación, región y depósito."""
     cfg = config_store.cargar()
     return MapsConfigResponse(
         habilitado=cfg.habilitado,
         region_defecto=cfg.region_defecto,
         country_code=cfg.country_code,
+        deposito_nombre=cfg.deposito_nombre,
+        deposito_direccion=cfg.deposito_direccion,
+        deposito_lat=cfg.deposito_lat,
+        deposito_lng=cfg.deposito_lng,
     )
 
 
@@ -175,29 +258,61 @@ def actualizar_config_mapa(
     user: Dict[str, Any] = Depends(require_exact_roles(*ROLES_CONFIG_MAPA)),
     order_store: OrderStore = Depends(get_order_store),
     config_store: MapsConfigStore = Depends(get_maps_config_store),
+    geocoder: GeocoderProtocol = Depends(get_geocoder_service),
 ) -> MapsConfigResponse:
-    """Actualiza configuración global de mapa (`administrador`/`master`) con auditoría."""
+    """Actualiza configuración global de mapa y ubicación del depósito (`administrador`/`master`)."""
+    dep_lat = payload.deposito_lat
+    dep_lng = payload.deposito_lng
+    if (
+        payload.geocodificar_deposito
+        and payload.deposito_direccion
+        and payload.deposito_direccion.strip()
+        and (dep_lat is None or dep_lng is None)
+    ):
+        geo = geocoder.geocode(
+            payload.deposito_direccion.strip(),
+            region_defecto=payload.region_defecto,
+            country_code=payload.country_code,
+        )
+        if geo.estado != "ok" or geo.lat is None or geo.lng is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"No se pudo ubicar la dirección del depósito: {geo.mensaje or geo.estado}",
+            )
+        dep_lat, dep_lng = geo.lat, geo.lng
+
     try:
         cfg = config_store.guardar(
             habilitado=payload.habilitado,
             region_defecto=payload.region_defecto,
             country_code=payload.country_code,
+            deposito_nombre=payload.deposito_nombre,
+            deposito_direccion=payload.deposito_direccion,
+            deposito_lat=dep_lat,
+            deposito_lng=dep_lng,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    limpiar_cache_rutas()
     order_store.registrar_auditoria(
         str(user.get("username") or "Sistema"),
         "MAPS_CONFIG_ACTUALIZADA",
         (
             f"Config Mapa actualizada: habilitado={cfg.habilitado}, "
-            f"region='{cfg.region_defecto}', country='{cfg.country_code}'"
+            f"region='{cfg.region_defecto}', country='{cfg.country_code}', "
+            f"deposito='{cfg.deposito_nombre}' ({cfg.deposito_direccion}) "
+            f"[{cfg.deposito_lat:.6f}, {cfg.deposito_lng:.6f}]"
         ),
     )
     return MapsConfigResponse(
         habilitado=cfg.habilitado,
         region_defecto=cfg.region_defecto,
         country_code=cfg.country_code,
+        deposito_nombre=cfg.deposito_nombre,
+        deposito_direccion=cfg.deposito_direccion,
+        deposito_lat=cfg.deposito_lat,
+        deposito_lng=cfg.deposito_lng,
     )
 
 
