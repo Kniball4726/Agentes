@@ -8,6 +8,7 @@ from typing import Any, Callable
 import flet as ft
 
 from ...agent import AgenteRemitosStock
+from ...core.remito_descuento_seleccion import construir_resumen_items_pedido
 from ..theme import ROJO
 from ..thread_safe_ui import ejecutar_en_loop_ui
 from ._shared import resolve_stock_manager
@@ -16,6 +17,45 @@ from ._shared import resolve_stock_manager
 def _resolver_sm_cls(interfaz: Any = None):
     """Resuelve StockManager mediante inyección en `interfaz`."""
     return resolve_stock_manager(interfaz)
+
+
+def resolver_tipo_archivo_comprobante(archivo_path: Path) -> str:
+    """Clasifica el comprobante adjunto como `pdf`, `docx` o `excel`."""
+    ext = archivo_path.suffix.lower()
+    if ext == ".pdf":
+        return "pdf"
+    if ext == ".docx":
+        return "docx"
+    return "excel"
+
+
+def construir_kwargs_agente_comprobante(tipo_archivo: str, archivo_path: Path) -> dict[str, Any]:
+    """Devuelve el argumento de rutas correspondiente para `AgenteRemitosStock.ejecutar`."""
+    tipo = (tipo_archivo or "").strip().lower()
+    if tipo == "pdf":
+        return {"rutas_pdf": [archivo_path]}
+    if tipo == "docx":
+        return {"rutas_mercado_libre": [archivo_path]}
+    return {"rutas_canjes": [archivo_path]}
+
+
+def _extraer_kwargs_seleccion(
+    cache_simulacion: dict[str, Any],
+    seleccion_cantidades: dict[str, int] | None,
+    resumen_seleccion: Any,
+    rol: str | None,
+    interfaz: Any,
+) -> tuple[dict[str, Any], Any]:
+    """Resuelve kwargs opcionales de selección parcial preservando retrocompatibilidad."""
+    sel_ef = seleccion_cantidades if seleccion_cantidades is not None else cache_simulacion.get("seleccion_cantidades")
+    res_ef = resumen_seleccion if resumen_seleccion is not None else cache_simulacion.get("resumen_seleccion")
+    rol_ef = rol or cache_simulacion.get("rol") or getattr(getattr(interfaz, "usuario_actual", None), "role", "operador")
+    kwargs_sel: dict[str, Any] = {}
+    if sel_ef is not None or res_ef is not None:
+        kwargs_sel["seleccion_cantidades"] = sel_ef
+        kwargs_sel["resumen_seleccion"] = res_ef
+        kwargs_sel["rol"] = rol_ef
+    return kwargs_sel, res_ef
 
 
 def parsear_comprobante_pedido(
@@ -288,11 +328,17 @@ def ejecutar_descuento_y_registro_pedido(
     archivo_path: Path,
     hash_comprobante: str,
     cache_simulacion: dict[str, Any],
+    seleccion_cantidades: dict[str, int] | None = None,
+    resumen_seleccion: Any = None,
+    rol: str | None = None,
 ) -> None:
     """Aplica descuento en StockManager SQLite-first, registra en OrderStore y notifica éxito."""
     from ...core.stock_order_tx import ejecutar_descuento_y_registro_atomico
 
     tx_id = f"PED_{remito}_{hash_comprobante[:10] if hash_comprobante else ''}"
+    kwargs_sel, res_efectivo = _extraer_kwargs_seleccion(
+        cache_simulacion, seleccion_cantidades, resumen_seleccion, rol, interfaz
+    )
 
     def _resolver_sm_y_reporte():
         sm_cached = cache_simulacion.get("stock_mgr")
@@ -301,7 +347,7 @@ def ejecutar_descuento_y_registro_pedido(
             return sm_cached, rep_cached
         sm_local = _resolver_sm_cls(interfaz)(ruta_excel_base=interfaz.menu.ruta_excel_base)
         agente = AgenteRemitosStock(stock_manager=sm_local)
-        kw = {"rutas_pdf": [archivo_path]} if tipo_archivo == "pdf" else {"rutas_canjes": [archivo_path]}
+        kw = construir_kwargs_agente_comprobante(tipo_archivo, archivo_path)
         rep_local = agente.ejecutar(
             **kw,
             carpeta_descuentos=interfaz.menu.carpeta_descuentos,
@@ -330,6 +376,7 @@ def ejecutar_descuento_y_registro_pedido(
         nombre_archivo=archivo_path.name,
         archivo_descuento=pdf_nom,
         hash_comprobante=hash_comprobante,
+        **kwargs_sel,
     )
     if resultado is None:
         print(f"[IDEMPOTENCIA] Transacción duplicada ignorada antes de descontar stock: {tx_id}")
@@ -337,7 +384,12 @@ def ejecutar_descuento_y_registro_pedido(
 
     _, _, reporte, _ = resultado
     total_descontado = sum(d.cantidad_descontada for d in reporte.reporte_stock.descuentos_aplicados)
-    resumen_items = f"{len(reporte.reporte_stock.descuentos_aplicados)} productos ({total_descontado} un.)"
+    resumen_items = construir_resumen_items_pedido(
+        len(reporte.reporte_stock.descuentos_aplicados),
+        total_descontado,
+        res_efectivo,
+        solo_reserva=False,
+    )
     print(f"[PEDIDO REGISTRADO] Remito/Factura: {remito} | Pedido: {num_ped} | Cliente: {cli} | Descontados: {resumen_items} | Retiro: {f_retiro}")
     _notificar_exito_pedido_en_ui(
         interfaz=interfaz,
@@ -365,7 +417,7 @@ def _resolver_sm_y_simulacion_comprobante(
         return sm_cached, rep_cached
     sm_local = _resolver_sm_cls(interfaz)(ruta_excel_base=interfaz.menu.ruta_excel_base)
     agente = AgenteRemitosStock(stock_manager=sm_local)
-    kw = {"rutas_pdf": [archivo_path]} if tipo_archivo == "pdf" else {"rutas_canjes": [archivo_path]}
+    kw = construir_kwargs_agente_comprobante(tipo_archivo, archivo_path)
     rep_local = agente.ejecutar(
         **kw,
         carpeta_descuentos=interfaz.menu.carpeta_descuentos,
@@ -390,11 +442,17 @@ def ejecutar_reserva_y_registro_pedido(
     archivo_path: Path,
     hash_comprobante: str,
     cache_simulacion: dict[str, Any],
+    seleccion_cantidades: dict[str, int] | None = None,
+    resumen_seleccion: Any = None,
+    rol: str | None = None,
 ) -> None:
     """Registra el pedido en preparación reservando stock disponible sin descontar físico todavía."""
     from ...core.stock_order_tx import ejecutar_reserva_y_registro_atomico
 
     tx_id = f"PEDRES_{remito}_{hash_comprobante[:10] if hash_comprobante else ''}"
+    kwargs_sel, res_efectivo = _extraer_kwargs_seleccion(
+        cache_simulacion, seleccion_cantidades, resumen_seleccion, rol, interfaz
+    )
 
     resultado = ejecutar_reserva_y_registro_atomico(
         order_store=interfaz.order_store,
@@ -413,6 +471,7 @@ def ejecutar_reserva_y_registro_pedido(
         tipo_archivo=tipo_archivo,
         nombre_archivo=archivo_path.name,
         hash_comprobante=hash_comprobante,
+        **kwargs_sel,
     )
     if resultado is None:
         return
@@ -420,7 +479,12 @@ def ejecutar_reserva_y_registro_pedido(
     _, _, reporte, _, res_reserva = resultado
     total_res = int(res_reserva.get("total_unidades_reservadas", 0))
     cant_skus = len(res_reserva.get("reservas", []))
-    resumen_items = f"{cant_skus} productos ({total_res} un.)"
+    resumen_items = construir_resumen_items_pedido(
+        cant_skus,
+        total_res,
+        res_efectivo,
+        solo_reserva=True,
+    )
     _notificar_exito_pedido_en_ui(
         interfaz=interfaz,
         remito=remito,
@@ -449,11 +513,17 @@ def ejecutar_armado_parcial_y_backorder_pedido(
     archivo_path: Path,
     hash_comprobante: str,
     cache_simulacion: dict[str, Any],
+    seleccion_cantidades: dict[str, int] | None = None,
+    resumen_seleccion: Any = None,
+    rol: str | None = None,
 ) -> None:
     """Ejecuta el flujo 1-clic: arma lo disponible (Envío #1) y pasa el faltante a cola FIFO de Backorders."""
     from ...core.order_partial_tx import ejecutar_armado_parcial_y_backorder_atomico
 
     tx_id = f"PEDPAR_{remito}_{hash_comprobante[:10] if hash_comprobante else ''}"
+    kwargs_sel, _ = _extraer_kwargs_seleccion(
+        cache_simulacion, seleccion_cantidades, resumen_seleccion, rol, interfaz
+    )
 
     res = ejecutar_armado_parcial_y_backorder_atomico(
         order_store=interfaz.order_store,
@@ -472,6 +542,7 @@ def ejecutar_armado_parcial_y_backorder_pedido(
         tipo_archivo=tipo_archivo,
         nombre_archivo=archivo_path.name,
         hash_comprobante=hash_comprobante,
+        **kwargs_sel,
     )
     if res is None:
         return

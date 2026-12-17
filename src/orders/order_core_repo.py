@@ -121,6 +121,7 @@ class OrderCoreRepository:
         canal: str = "",
         estado_ciclo: str = "armado",
         rol: str = "",
+        detalle_seleccion_parcial: str = "",
     ) -> Pedido:
         """Valida e inserta un nuevo pedido junto a sus ítems, evento OMS y auditoría atómica."""
         nota_pedido = nota_pedido.strip()
@@ -214,6 +215,25 @@ class OrderCoreRepository:
                     accion=accion_audit,
                     detalle=f"Remito {nota_pedido} cargado para '{cliente}' ({bultos} bulto(s), {logistica}) [{ciclo_inicial}]",
                 )
+                detalle_parcial = (detalle_seleccion_parcial or "").strip()
+                if detalle_parcial:
+                    registrar_evento_pedido_en_tx(
+                        connection,
+                        pedido_id=int(nuevo_id),
+                        nota_pedido=nota_pedido,
+                        tipo_evento="SELECCION_PARCIAL_REMITO",
+                        estado_anterior=ciclo_inicial,
+                        estado_nuevo=ciclo_inicial,
+                        usuario=armador,
+                        rol=rol,
+                        motivo=detalle_parcial,
+                    )
+                    registrar_auditoria_en_tx(
+                        connection,
+                        usuario=armador,
+                        accion="SELECCION_PARCIAL_REMITO",
+                        detalle=detalle_parcial,
+                    )
                 row = self.obtener_fila_pedido(connection, nuevo_id)
         except sqlite3.IntegrityError as error:
             raise ValueError(f"La nota de pedido '{nota_pedido}' ya fue registrada previamente.") from error

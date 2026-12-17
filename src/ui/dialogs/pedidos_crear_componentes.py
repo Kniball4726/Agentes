@@ -131,10 +131,14 @@ class SelectorComprobantePedido:
         interfaz: Any,
         on_datos_extraidos: Callable[[Any, Path, str], None],
         on_error: Callable[[str], None],
+        on_catalogo_actualizado: Callable[[Any], None] | None = None,
+        on_comprobante_limpiado: Callable[[], None] | None = None,
     ) -> None:
         self.interfaz = interfaz
         self.on_datos_extraidos = on_datos_extraidos
         self.on_error = on_error
+        self.on_catalogo_actualizado = on_catalogo_actualizado
+        self.on_comprobante_limpiado = on_comprobante_limpiado
 
         self.ruta_comprobante: list[Path] = []
         self.datos_doc_ref: list[Any] = []
@@ -201,6 +205,8 @@ class SelectorComprobantePedido:
                 if duplicado:
                     self.ruta_comprobante.clear()
                     self.datos_doc_ref.clear()
+                    if callable(self.on_comprobante_limpiado):
+                        self.on_comprobante_limpiado()
                     self.texto_archivo.value = f"⛔ DUPLICADO: {arch_candidato.name}"
                     self.texto_archivo.color = ft.Colors.RED_400
                     self.on_error(
@@ -217,15 +223,29 @@ class SelectorComprobantePedido:
             self.on_error("")
 
             try:
-                datos_doc = parsear_comprobante_pedido(arch_candidato, self.interfaz.menu.ruta_excel_base)
+                datos_doc = parsear_comprobante_pedido(
+                    arch_candidato,
+                    self.interfaz.menu.ruta_excel_base,
+                    interfaz=self.interfaz,
+                )
                 if datos_doc:
                     self.datos_doc_ref.clear()
                     self.datos_doc_ref.append(datos_doc)
                     self.on_datos_extraidos(datos_doc, arch_candidato, hash_candidato)
                     if arch_candidato.suffix.lower() in (".pdf", ".xlsx", ".xls"):
-                        verificar_y_ofrecer_alta_productos_remito(self.interfaz, datos_doc, arch_candidato)
+                        def _al_completar_alta(_res: Any, doc: Any = datos_doc) -> None:
+                            if callable(self.on_catalogo_actualizado):
+                                self.on_catalogo_actualizado(doc)
+
+                        verificar_y_ofrecer_alta_productos_remito(
+                            self.interfaz,
+                            datos_doc,
+                            arch_candidato,
+                            on_completado=_al_completar_alta,
+                        )
             except Exception:
-                pass
+                if callable(self.on_comprobante_limpiado):
+                    self.on_comprobante_limpiado()
             self.interfaz.page.update()
         except Exception as err:
             self.on_error(f"Error al seleccionar comprobante: {err}")

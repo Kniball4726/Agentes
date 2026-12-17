@@ -27,6 +27,7 @@ def verificar_y_ofrecer_alta_productos_remito(
     interfaz: Any,
     datos_doc: Any,
     arch_candidato: Path,
+    on_completado: Callable[[ResultadoAltaRemito], None] | None = None,
 ) -> None:
     """Detecta códigos ausentes/inactivos tras leer un remito PDF/Excel y abre el modal si aplica."""
     if not (getattr(datos_doc, "items", None) or []):
@@ -45,6 +46,7 @@ def verificar_y_ofrecer_alta_productos_remito(
             detectados=detectados,
             remito_origen=remito_ref,
             stock_manager=sm,
+            on_completado=on_completado,
         )
     except Exception:
         pass

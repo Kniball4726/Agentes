@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any, Callable
 
+from .remito_descuento_seleccion import (
+    ResumenSeleccionRemito,
+    filtrar_reporte_descuento_por_seleccion,
+    formatear_detalle_auditoria_seleccion,
+    validar_rol_seleccion_descuento_remito,
+)
 from .stock_order_tx import (
     _registrar_fallo_compensacion_en_cola,
     _validar_datos_basicos_pedido,
@@ -133,6 +140,8 @@ def ejecutar_armado_parcial_y_backorder_atomico(
     hash_comprobante: str,
     prioridad_backorder: str = "normal",
     rol: str = "operador",
+    seleccion_cantidades: Mapping[str, int] | None = None,
+    resumen_seleccion: ResumenSeleccionRemito | None = None,
 ) -> dict[str, Any] | None:
     """Ejecuta en 1 clic: descuenta solo lo disponible, registra pedido, crea Envío #1 y encola backorders.
 
@@ -146,6 +155,8 @@ def ejecutar_armado_parcial_y_backorder_atomico(
         logistica=log,
         tipo_archivo=tipo_archivo,
     )
+    if seleccion_cantidades is not None or resumen_seleccion is not None:
+        validar_rol_seleccion_descuento_remito(rol)
     existe_fn = getattr(order_store, "existe_nota_pedido", None)
     if callable(existe_fn) and existe_fn(remito) is True:
         raise ValueError(f"El comprobante '{remito}' ya fue registrado previamente.")
@@ -162,7 +173,12 @@ def ejecutar_armado_parcial_y_backorder_atomico(
     descontados_reales: dict[str, int] = {}
 
     try:
-        stock_mgr, reporte = stock_mgr_factory()
+        stock_mgr, reporte_raw = stock_mgr_factory()
+        reporte = (
+            filtrar_reporte_descuento_por_seleccion(reporte_raw, seleccion_cantidades)
+            if seleccion_cantidades is not None
+            else reporte_raw
+        )
         product_store = getattr(stock_mgr, "product_store", None)
         if product_store is None:
             raise ValueError("No se encontró ProductStore disponible para planificar el armado parcial.")
@@ -210,6 +226,11 @@ def ejecutar_armado_parcial_y_backorder_atomico(
         ciclo_inicial = "en_backorder" if total_falt > 0 else "armado"
         resumen_items = f"{len(items_solicitados)} productos ({total_disp} armadas, {total_falt} backorder)"
 
+        kwargs_extra: dict[str, Any] = {}
+        detalle_parcial = formatear_detalle_auditoria_seleccion(remito, resumen_seleccion)
+        if detalle_parcial:
+            kwargs_extra["detalle_seleccion_parcial"] = detalle_parcial
+
         pedido = order_store.registrar_pedido(
             nota_pedido=remito,
             numero_pedido=num_ped,
@@ -227,6 +248,7 @@ def ejecutar_armado_parcial_y_backorder_atomico(
             archivo_hash=hash_comprobante,
             estado_ciclo=ciclo_inicial,
             rol=rol,
+            **kwargs_extra,
         )
 
         # 3. Mapear líneas creadas para generar Envío #1 (disponibles) y Backorders (faltantes)

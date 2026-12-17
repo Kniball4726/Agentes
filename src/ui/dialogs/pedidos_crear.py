@@ -8,6 +8,8 @@ from typing import Any
 import flet as ft
 
 from ...agent import AgenteRemitosStock
+from ...core.exceptions import OrderValidationError
+from ...core.remito_descuento_seleccion import filtrar_reporte_descuento_por_seleccion
 from ...core.stock_order_tx import detectar_conflictos_stock_y_reservas
 from ...orders import LOGISTICA_OPCIONES, calcular_hash_archivo
 from ..theme import ROJO
@@ -19,10 +21,14 @@ from .pedidos_crear_componentes import (
 from .pedidos_crear_modales import (
     _mostrar_alerta_preventiva_quiebre,
     _resolver_sm_cls,
+    construir_kwargs_agente_comprobante,
     ejecutar_armado_parcial_y_backorder_pedido,
     ejecutar_descuento_y_registro_pedido,
     ejecutar_reserva_y_registro_pedido,
+    resolver_tipo_archivo_comprobante,
 )
+from .pedidos_crear_productos import SelectorProductosRemito
+from .pedidos_crear_productos_fila import construir_selector_bultos_pedido
 
 
 def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
@@ -44,12 +50,21 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
 
     selector_cliente = SelectorClientePedido(interfaz)
     selector_fecha = SelectorFechaRetiroPedido(interfaz)
-
+    selector_productos = SelectorProductosRemito(interfaz)
     mensaje_error = ft.Text("", color=ft.Colors.RED_400, size=12)
 
     def on_error(err_msg: str) -> None:
         mensaje_error.value = err_msg
         interfaz.page.update()
+
+    def _cargar_productos_en_selector(datos_doc: Any, *, refrescar_ui: bool = False) -> None:
+        try:
+            sm_prev = _resolver_sm_cls(interfaz)(ruta_excel_base=interfaz.menu.ruta_excel_base)
+            selector_productos.cargar_desde_documento(datos_doc, sm_prev)
+            if refrescar_ui and getattr(interfaz, "page", None):
+                interfaz.page.update()
+        except Exception:
+            selector_productos.limpiar(actualizar_ui=refrescar_ui)
 
     def on_datos_extraidos(datos_doc: Any, _arch_candidato: Path, _hash_candidato: str) -> None:
         if getattr(datos_doc, "numero_remito", None):
@@ -71,11 +86,14 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
                 selector_cliente.recargar_clientes()
             except Exception:
                 pass
+        _cargar_productos_en_selector(datos_doc)
 
     selector_comprobante = SelectorComprobantePedido(
         interfaz,
         on_datos_extraidos=on_datos_extraidos,
         on_error=on_error,
+        on_catalogo_actualizado=lambda doc: _cargar_productos_en_selector(doc, refrescar_ui=True),
+        on_comprobante_limpiado=lambda: selector_productos.limpiar(actualizar_ui=False),
     )
 
     numero_pedido_input = ft.TextField(
@@ -84,37 +102,7 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
         keyboard_type=ft.KeyboardType.NUMBER,
         expand=True,
     )
-    bultos_input = ft.TextField(value="1", keyboard_type=ft.KeyboardType.NUMBER, text_align=ft.TextAlign.CENTER, width=70, dense=True)
-
-    def ajustar_bultos(delta: int) -> None:
-        try:
-            val = int(bultos_input.value or "1")
-        except ValueError:
-            val = 1
-        bultos_input.value = str(max(1, val + delta))
-        interfaz.page.update()
-
-    fila_bultos = ft.Container(
-        content=ft.Row(
-            [
-                ft.Text("Cantidad de bultos *", size=13, weight=ft.FontWeight.W_500),
-                ft.Row(
-                    [
-                        ft.IconButton(icon=ft.Icons.REMOVE_CIRCLE_OUTLINE, tooltip="Restar 1 bulto", icon_color=interfaz.secundario, on_click=lambda _e: ajustar_bultos(-1)),
-                        bultos_input,
-                        ft.IconButton(icon=ft.Icons.ADD_CIRCLE_OUTLINE, tooltip="Sumar 1 bulto", icon_color=ROJO, on_click=lambda _e: ajustar_bultos(1)),
-                    ],
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    spacing=2,
-                ),
-            ],
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
-        padding=ft.Padding.symmetric(horizontal=10, vertical=4),
-        border=ft.Border.all(1, interfaz.borde),
-        border_radius=8,
-    )
+    bultos_input, fila_bultos = construir_selector_bultos_pedido(interfaz)
 
     selector_logistica = ft.Dropdown(
         label="Tipo de Logística *",
@@ -187,13 +175,28 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
                 interfaz.page.update()
                 return
 
+        try:
+            seleccion_validada = selector_productos.obtener_seleccion_validada()
+        except OrderValidationError as err_sel:
+            mensaje_error.value = err_sel.mensaje
+            interfaz.page.update()
+            return
+
+        seleccion_cantidades = seleccion_validada[0] if seleccion_validada else None
+        resumen_seleccion = seleccion_validada[1] if seleccion_validada else None
+
         if getattr(confirmar_pedido, "_en_curso", False):
             return
         confirmar_pedido._en_curso = True
 
         interfaz.page.pop_dialog()
-        tipo_archivo = "pdf" if archivo_path.suffix.lower() == ".pdf" else "excel"
-        cache_simulacion: dict[str, Any] = {}
+        tipo_archivo = resolver_tipo_archivo_comprobante(archivo_path)
+        rol_usuario = getattr(interfaz.usuario_actual, "role", "operador")
+        cache_simulacion: dict[str, Any] = {
+            "seleccion_cantidades": seleccion_cantidades,
+            "resumen_seleccion": resumen_seleccion,
+            "rol": rol_usuario,
+        }
 
         def ejecutar_operacion_pedido(fn=None) -> None:
             op = fn or (ejecutar_reserva_y_registro_pedido if solo_reservar else ejecutar_descuento_y_registro_pedido)
@@ -207,13 +210,18 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
         try:
             sm_sim = _resolver_sm_cls(interfaz)(ruta_excel_base=interfaz.menu.ruta_excel_base)
             ag_sim = AgenteRemitosStock(stock_manager=sm_sim)
-            kw_sim = {"rutas_pdf": [archivo_path]} if tipo_archivo == "pdf" else {"rutas_canjes": [archivo_path]}
+            kw_sim = construir_kwargs_agente_comprobante(tipo_archivo, archivo_path)
             rep_sim = ag_sim.ejecutar(**kw_sim, carpeta_descuentos=interfaz.menu.carpeta_descuentos, simulacion=True, guardar_archivo=False)
             cache_simulacion["stock_mgr"] = sm_sim
             cache_simulacion["reporte"] = rep_sim
+            rep_eval = (
+                filtrar_reporte_descuento_por_seleccion(rep_sim, seleccion_cantidades)
+                if seleccion_cantidades is not None
+                else rep_sim
+            )
             p_store_sim = getattr(sm_sim, "product_store", None) or getattr(interfaz, "product_store", None)
             conflictos = detectar_conflictos_stock_y_reservas(
-                rep_sim.reporte_stock.descuentos_aplicados,
+                rep_eval.reporte_stock.descuentos_aplicados,
                 p_store_sim,
             )
             if conflictos and interfaz.page:
@@ -249,10 +257,11 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
         modal=True,
         title=ft.Text("Cargar y Armar Pedido", weight=ft.FontWeight.BOLD),
         content=ft.Container(
-            width=interfaz.ancho_adaptable(500) if hasattr(interfaz, "ancho_adaptable") else 500,
+            width=interfaz.ancho_adaptable(560) if hasattr(interfaz, "ancho_adaptable") else 560,
             content=ft.Column(
                 [
                     selector_comprobante.contenedor,
+                    selector_productos.contenedor,
                     remito_factura_input,
                     selector_cliente.input_cliente,
                     selector_cliente.sugerencias_lista,

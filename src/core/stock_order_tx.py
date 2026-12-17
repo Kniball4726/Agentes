@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any, Callable
 from unittest.mock import NonCallableMock
 
 from ..orders.models import LOGISTICA_OPCIONES
+from .remito_descuento_seleccion import (
+    ResumenSeleccionRemito,
+    construir_resumen_items_pedido,
+    filtrar_reporte_descuento_por_seleccion,
+    formatear_detalle_auditoria_seleccion,
+    validar_rol_seleccion_descuento_remito,
+)
 
 logger = logging.getLogger("stockagent.tx")
 
@@ -111,6 +119,9 @@ def ejecutar_descuento_y_registro_atomico(
     nombre_archivo: str,
     archivo_descuento: str,
     hash_comprobante: str,
+    seleccion_cantidades: Mapping[str, int] | None = None,
+    resumen_seleccion: ResumenSeleccionRemito | None = None,
+    rol: str = "operador",
 ) -> tuple[bool, Any, Any, Any] | None:
     """Ejecuta descuento de stock y registro de pedido con prevalidación y rollback compensatorio.
 
@@ -125,6 +136,8 @@ def ejecutar_descuento_y_registro_atomico(
         logistica=log,
         tipo_archivo=tipo_archivo,
     )
+    if seleccion_cantidades is not None or resumen_seleccion is not None:
+        validar_rol_seleccion_descuento_remito(rol)
 
     existe_fn = getattr(order_store, "existe_nota_pedido", None)
     if callable(existe_fn) and existe_fn(remito) is True:
@@ -141,7 +154,12 @@ def ejecutar_descuento_y_registro_atomico(
     stock_mgr = None
     descuentos_aplicados: list[Any] = []
     try:
-        stock_mgr, reporte = stock_mgr_factory()
+        stock_mgr, reporte_raw = stock_mgr_factory()
+        reporte = (
+            filtrar_reporte_descuento_por_seleccion(reporte_raw, seleccion_cantidades)
+            if seleccion_cantidades is not None
+            else reporte_raw
+        )
         descuentos_aplicados = list(getattr(reporte.reporte_stock, "descuentos_aplicados", []) or [])
         nombre_inf = (
             str(reporte.reporte_stock.archivo_guardado or "").split("/")[-1].split("\\")[-1]
@@ -158,13 +176,24 @@ def ejecutar_descuento_y_registro_atomico(
         descontado = True
 
         total_descontado = sum(int(getattr(d, "cantidad_descontada", 0) or 0) for d in descuentos_aplicados)
-        resumen_items = f"{len(descuentos_aplicados)} productos ({total_descontado} un.)"
+        resumen_items = construir_resumen_items_pedido(
+            len(descuentos_aplicados),
+            total_descontado,
+            resumen_seleccion,
+            solo_reserva=False,
+        )
         items_descontados = [
             (d.codigo, d.nombre_producto, d.cantidad_descontada) for d in descuentos_aplicados
         ]
         sin_coincidencia_doc = []
         for doc in getattr(reporte, "documentos_verificados", None) or []:
             sin_coincidencia_doc.extend(getattr(doc, "descripciones_sin_coincidencia", []) or [])
+
+        kwargs_extra: dict[str, Any] = {}
+        detalle_parcial = formatear_detalle_auditoria_seleccion(remito, resumen_seleccion)
+        if detalle_parcial:
+            kwargs_extra["detalle_seleccion_parcial"] = detalle_parcial
+            kwargs_extra["rol"] = rol
 
         pedido_creado = order_store.registrar_pedido(
             nota_pedido=remito,
@@ -183,6 +212,7 @@ def ejecutar_descuento_y_registro_atomico(
             items=items_descontados,
             archivo_hash=hash_comprobante,
             items_sin_coincidencia=sin_coincidencia_doc,
+            **kwargs_extra,
         )
 
         if hasattr(stock_mgr, "programar_sincronizacion_excel"):
@@ -342,6 +372,9 @@ def ejecutar_reserva_y_registro_atomico(
     tipo_archivo: str,
     nombre_archivo: str,
     hash_comprobante: str,
+    seleccion_cantidades: Mapping[str, int] | None = None,
+    resumen_seleccion: ResumenSeleccionRemito | None = None,
+    rol: str = "operador",
 ) -> tuple[bool, Any, Any, Any, dict[str, Any]] | None:
     """Registra un pedido individual bloqueando stock en reserva (`referencia_tipo='pedido'`) sin descontar físico."""
     _validar_datos_basicos_pedido(
@@ -351,6 +384,8 @@ def ejecutar_reserva_y_registro_atomico(
         logistica=log,
         tipo_archivo=tipo_archivo,
     )
+    if seleccion_cantidades is not None or resumen_seleccion is not None:
+        validar_rol_seleccion_descuento_remito(rol)
 
     existe_fn = getattr(order_store, "existe_nota_pedido", None)
     if callable(existe_fn) and existe_fn(remito) is True:
@@ -366,7 +401,12 @@ def ejecutar_reserva_y_registro_atomico(
     reservado = False
     product_store = None
     try:
-        stock_mgr, reporte = stock_mgr_factory()
+        stock_mgr, reporte_raw = stock_mgr_factory()
+        reporte = (
+            filtrar_reporte_descuento_por_seleccion(reporte_raw, seleccion_cantidades)
+            if seleccion_cantidades is not None
+            else reporte_raw
+        )
         product_store = getattr(stock_mgr, "product_store", None)
         if product_store is None or isinstance(product_store, NonCallableMock) or not hasattr(product_store, "reservar_stock"):
             raise ValueError("El almacén de productos no soporta reservas activas.")
@@ -389,7 +429,12 @@ def ejecutar_reserva_y_registro_atomico(
         reservado = True
 
         total_reservado = sum(cant for _, cant in pares)
-        resumen_items = f"{len(pares)} productos ({total_reservado} un. reservadas)"
+        resumen_items = construir_resumen_items_pedido(
+            len(pares),
+            total_reservado,
+            resumen_seleccion,
+            solo_reserva=True,
+        )
         items_pedido = [
             (d.codigo, d.nombre_producto, int(d.cantidad_descontada))
             for d in descuentos_aplicados
@@ -398,6 +443,12 @@ def ejecutar_reserva_y_registro_atomico(
         sin_coincidencia_doc = []
         for doc in getattr(reporte, "documentos_verificados", None) or []:
             sin_coincidencia_doc.extend(getattr(doc, "descripciones_sin_coincidencia", []) or [])
+
+        kwargs_extra: dict[str, Any] = {}
+        detalle_parcial = formatear_detalle_auditoria_seleccion(remito, resumen_seleccion)
+        if detalle_parcial:
+            kwargs_extra["detalle_seleccion_parcial"] = detalle_parcial
+            kwargs_extra["rol"] = rol
 
         pedido_creado = order_store.registrar_pedido(
             nota_pedido=remito,
@@ -417,6 +468,7 @@ def ejecutar_reserva_y_registro_atomico(
             archivo_hash=hash_comprobante,
             items_sin_coincidencia=sin_coincidencia_doc,
             estado_ciclo="reservado",
+            **kwargs_extra,
         )
         return True, stock_mgr, reporte, pedido_creado, res_reserva
     except Exception:
