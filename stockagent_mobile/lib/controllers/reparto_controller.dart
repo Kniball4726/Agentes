@@ -160,8 +160,8 @@ class RepartoController extends ChangeNotifier {
       final data = await apiService.obtenerMisAsignacionesReparto();
       deposito = data.deposito;
       radioEntregaMetros = data.radioEntregaMetros;
-      pendientes = data.pendientes;
-      enReparto = data.enReparto;
+      pendientes = List<AsignacionReparto>.from(data.pendientes);
+      enReparto = List<AsignacionReparto>.from(data.enReparto);
       final validPendIds = pendientes.map((p) => p.pedidoId).toSet();
       seleccionadosIds.removeWhere((id) => !validPendIds.contains(id));
     } catch (e) {
