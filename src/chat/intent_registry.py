@@ -7,9 +7,11 @@ from dataclasses import dataclass
 TODOS_LOS_ROLES: frozenset[str] = frozenset({
     "master",
     "administrador",
+    "logistica",
     "operador",
     "picker",
     "despachador",
+    "cadete",
     "consulta",
 })
 
@@ -75,7 +77,7 @@ INTENT_CATALOG: tuple[IntentDefinition, ...] = (
     IntentDefinition(
         name="pedidos",
         category="operacion",
-        allowed_roles=frozenset({"administrador", "operador", "picker", "despachador"}),
+        allowed_roles=frozenset({"administrador", "logistica", "operador", "picker", "despachador"}),
         slash_commands=("/pedidos",),
         help_usage="/pedidos",
         help_description="Resumen de pedidos activos y estado de despacho.",
@@ -83,6 +85,7 @@ INTENT_CATALOG: tuple[IntentDefinition, ...] = (
         chip_command="/pedidos",
         chip_icon="RECEIPT_LONG",
         role_help_override=(
+            ("logistica", "Resumen de pedidos activos y estado de reparto externo."),
             ("operador", "Resumen de pedidos cargados y armados durante la jornada."),
             ("picker", "Consulta los pedidos del turno activo."),
             ("despachador", "Resumen del estado de pedidos listos para despacho."),
@@ -91,7 +94,7 @@ INTENT_CATALOG: tuple[IntentDefinition, ...] = (
     IntentDefinition(
         name="estancados",
         category="operacion",
-        allowed_roles=frozenset({"administrador", "operador", "despachador"}),
+        allowed_roles=frozenset({"administrador", "logistica", "operador", "despachador"}),
         slash_commands=("/estancados",),
         help_usage="/estancados",
         help_description="Lista pedidos demorados en reservado/armado por encima del SLA (48h).",
@@ -321,9 +324,11 @@ SLASH_TO_INTENT: dict[str, str] = {
 _TITULOS_AYUDA_ROL: dict[str, str] = {
     "master": "📋 Comandos disponibles para Master (Seguridad & Auditoría):",
     "administrador": "📋 Comandos disponibles para Administrador (Gestión Operativa):",
+    "logistica": "📋 Comandos disponibles para Logística (Coordinación de Reparto):",
     "operador": "📋 Comandos disponibles para Operador:",
     "picker": "📋 Comandos disponibles para Picker (Preparación & Movimientos):",
-    "despachador": "📋 Comandos disponibles para Despachador:",
+    "despachador": "📋 Comandos disponibles para Despachador (Entregas en Local):",
+    "cadete": "📋 Comandos disponibles para Cadete (Reparto en Calle):",
     "consulta": "📋 Comandos disponibles (Modo Consulta):",
 }
 
@@ -368,6 +373,8 @@ _ORDEN_CHIPS_ROL: dict[str, tuple[str, ...]] = {
         "ayuda",
     ),
     "despachador": ("chat_equipo", "pedidos", "estancados", "ayuda"),
+    "logistica": ("chat_equipo", "pedidos", "estancados", "ayuda"),
+    "cadete": ("chat_equipo", "ayuda"),
     "consulta": ("chat_equipo", "buscar_stock", "criticos", "backorders", "informes", "ultimo_informe", "ayuda"),
 }
 
@@ -425,8 +432,18 @@ def validar_permiso_intencion(rol: str | None, intencion: str) -> str | None:
         )
     if rol_norm == "despachador":
         return (
-            "⚠️ El rol Despachador está dedicado exclusivamente al módulo Despacho.\n"
+            "⚠️ El rol Despachador está dedicado exclusivamente a entregas en local.\n"
             "Puedes consultar /pedidos, hacer preguntas de procedimiento o coordinar por /equipo."
+        )
+    if rol_norm == "logistica":
+        return (
+            "⚠️ El rol Logística está dedicado exclusivamente a coordinación de repartos y seguimiento.\n"
+            "Puedes consultar /pedidos, /estancados, coordinar por /equipo o revisar guías de tu rol."
+        )
+    if rol_norm == "cadete":
+        return (
+            "⚠️ El rol Cadete está dedicado exclusivamente a tus entregas asignadas en calle.\n"
+            "Puedes coordinar con el administrador por /equipo o consultar guías de procedimiento de tu rol."
         )
     if rol_norm == "consulta":
         return (

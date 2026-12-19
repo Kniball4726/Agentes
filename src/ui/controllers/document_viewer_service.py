@@ -145,7 +145,9 @@ class DocumentViewerService:
 
     def mostrar_manual_usuario(self, _evento: ft.Event | None = None) -> None:
         """Abre directamente la documentación oficial en PDF correspondiente al rol activo."""
-        if not self._exigir_roles("operador", "picker", "despachador", "administrador", "master", "consulta"):
+        if not self._exigir_roles(
+            "operador", "picker", "despachador", "cadete", "logistica", "administrador", "master", "consulta"
+        ):
             return
         usuario = getattr(self._host, "usuario_actual", None)
         if usuario is None:
@@ -156,6 +158,8 @@ class DocumentViewerService:
             "operador": "Manual_Operador.pdf",
             "picker": "Manual_Picker.pdf",
             "despachador": "Manual_Despachador.pdf",
+            "cadete": "Manual_Cadete.pdf",
+            "logistica": "Manual_Logistica.pdf",
             "administrador": "Manual_Administrador.pdf",
             "master": "Manual_Master.pdf",
             "consulta": "Manual_Consulta.pdf",

@@ -6,7 +6,8 @@ import logging
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
-from ..deps import get_current_user, get_order_store, get_product_store, require_exact_roles, require_roles
+from ..deps import get_order_store, get_product_store, require_exact_roles
+from ..rate_limit import SlidingWindowRateLimiter
 from ..schemas import (
     AsignarFifoBackordersRequest,
     AvanzarEstadoEnvioRequest,
@@ -48,11 +49,20 @@ from ...orders import (
     DEFAULT_SLA_ESTANCADOS_HORAS,
     OrderStore,
     Pedido,
+    es_logistica_cadete,
+    es_logistica_local_despachador,
     leer_umbrales_sin_entrega,
 )
 
 logger = logging.getLogger("stockagent.api.despacho")
 router = APIRouter(prefix="/despacho", tags=["Despacho y Logística"])
+
+_escanear_lote_limiter = SlidingWindowRateLimiter(
+    max_requests=30,
+    window_seconds=60.0,
+    max_keys=512,
+    detail="Demasiados lotes de escaneo enviados desde esta dirección IP. Espere 1 minuto.",
+)
 
 
 def _pedido_a_detalle(
@@ -96,8 +106,10 @@ def _procesar_escaneo_por_rol(
     codigo: str,
     nuevo_estado: Optional[str],
     user: Dict[str, Any],
+    *,
+    lanzar_403_sod: bool = False,
 ) -> tuple[bool, str, Optional[Pedido]]:
-    """Aplica la lógica de escaneo según el rol: `despachador` verifica bultos y solo pasa a `despachado`."""
+    """Aplica la lógica de escaneo según el rol: `despachador` verifica bultos en local (`armado` -> `despachado`)."""
     rol = str(user.get("role", "")).strip().lower()
     usuario_operario = user.get("nombre") or user.get("username") or (rol or "operador")
     if rol == "despachador":
@@ -110,7 +122,13 @@ def _procesar_escaneo_por_rol(
         res = order_store.registrar_escaneo_bulto_despacho(
             codigo_qr_o_remito=codigo,
             usuario=usuario_operario,
+            rol="despachador",
         )
+        if res.get("denegado_sod") and lanzar_403_sod:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=str(res["mensaje"]),
+            )
         return bool(res["ok"]), str(res["mensaje"]), res["pedido"]
 
     puede_retroceder = rol in ("administrador", "master")
@@ -171,11 +189,11 @@ def _consolidar_reserva_al_despachar(
     response_model=EscanearDespachoResponse,
     summary="Escanear rótulo QR o remito y actualizar estado de despacho",
 )
-async def escanear_despacho(
+def escanear_despacho(
     req: EscanearDespachoRequest,
     request: Request,
     order_store: OrderStore = Depends(get_order_store),
-    user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "despachador")),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "despachador")),
 ):
     """Procesa el escaneo de un código QR de bulto o número de remito.
 
@@ -186,6 +204,7 @@ async def escanear_despacho(
         codigo=req.codigo,
         nuevo_estado=req.nuevo_estado,
         user=user,
+        lanzar_403_sod=True,
     )
     _consolidar_reserva_al_despachar(request, ok, pedido, user)
 
@@ -205,14 +224,15 @@ async def escanear_despacho(
     response_model=EscanearLoteResponse,
     summary="Procesar lote sincronizado de escaneos acumulados offline",
 )
-async def escanear_despacho_lote(
+def escanear_despacho_lote(
     req: EscanearLoteRequest,
     request: Request,
     order_store: OrderStore = Depends(get_order_store),
-    user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "despachador")),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "despachador")),
 ):
     """Procesa un lote de escaneos acumulados en cola offline durante microcortes Wi-Fi."""
-    resultados: List[EscanearDespachoResponse] = []
+    _escanear_lote_limiter.verificar_request(request)
+    procesados: list[tuple[bool, str, Optional[Pedido]]] = []
     exitosos = 0
     fallidos = 0
 
@@ -224,13 +244,22 @@ async def escanear_despacho_lote(
             user=user,
         )
         _consolidar_reserva_al_despachar(request, ok, pedido, user)
-        det: Optional[PedidoDetalleResponse] = None
-        if pedido is not None:
-            det = _pedido_a_detalle(pedido, order_store)
         if ok:
             exitosos += 1
         else:
             fallidos += 1
+        procesados.append((ok, mensaje, pedido))
+
+    ids_pedidos = list({p.id for _, _, p in procesados if p is not None})
+    mapa_items: dict[int, list[tuple[str, str, int]]] = {}
+    if ids_pedidos and hasattr(order_store, "obtener_items_pedidos_lote"):
+        mapa_items = order_store.obtener_items_pedidos_lote(ids_pedidos)
+
+    resultados: List[EscanearDespachoResponse] = []
+    for ok, mensaje, pedido in procesados:
+        det: Optional[PedidoDetalleResponse] = None
+        if pedido is not None:
+            det = _pedido_a_detalle(pedido, order_store, items_precalculados=mapa_items.get(pedido.id))
         resultados.append(EscanearDespachoResponse(ok=ok, mensaje=mensaje, pedido=det))
 
     return EscanearLoteResponse(
@@ -243,24 +272,35 @@ async def escanear_despacho_lote(
 
 
 @router.get("/pedidos", response_model=ListarPedidosResponse, summary="Listar pedidos para despacho")
-async def listar_pedidos(
+def listar_pedidos(
     estado_despacho: Optional[str] = Query(None, description="Filtrar por estado: 'armado', 'despachado', 'entregado'"),
     limit: int = Query(50, ge=1, le=200, description="Cantidad máxima de pedidos a retornar"),
+    offset: int = Query(0, ge=0, le=5000, description="Desplazamiento inicial para paginación"),
     order_store: OrderStore = Depends(get_order_store),
-    _user: Dict[str, Any] = Depends(get_current_user),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "logistica", "despachador", "consulta")),
 ):
     """Devuelve la lista de pedidos recientes o pendientes de despacho."""
+    rol = str(user.get("role", "")).strip().lower()
+    fetch_limit = min(1000, (limit + offset) * (3 if rol == "despachador" else 1))
     if estado_despacho:
         filtro = estado_despacho.strip().lower()
         if hasattr(order_store, "listar_pedidos_por_estado_despacho"):
-            todos = order_store.listar_pedidos_por_estado_despacho(estados=(filtro,), limit=limit)
+            todos = order_store.listar_pedidos_por_estado_despacho(estados=(filtro,), limit=fetch_limit)
         else:
-            todos = [p for p in order_store.listar_pedidos(limit=limit) if p.estado_despacho.lower() == filtro]
+            todos = [p for p in order_store.listar_pedidos(limit=fetch_limit) if p.estado_despacho.lower() == filtro]
     else:
         if hasattr(order_store, "listar_pedidos_por_estado_despacho"):
-            todos = order_store.listar_pedidos_por_estado_despacho(limit=limit)
+            todos = order_store.listar_pedidos_por_estado_despacho(limit=fetch_limit)
         else:
-            todos = order_store.listar_pedidos(limit=limit)
+            todos = order_store.listar_pedidos(limit=fetch_limit)
+
+    if rol == "despachador":
+        todos = [p for p in todos if es_logistica_local_despachador(p.logistica)]
+
+    if offset > 0:
+        todos = todos[offset : offset + limit]
+    else:
+        todos = todos[:limit]
 
     p_ids = [p.id for p in todos]
     mapa_items: dict[int, list[tuple[str, str, int]]] = {}
@@ -279,11 +319,11 @@ async def listar_pedidos(
     response_model=PedidosEstancadosResponse,
     summary="Listar pedidos estancados por encima del umbral SLA",
 )
-async def listar_pedidos_estancados_api(
+def listar_pedidos_estancados_api(
     horas: int = Query(DEFAULT_SLA_ESTANCADOS_HORAS, ge=1, le=720, description="Umbral SLA en horas"),
     limit: int = Query(100, ge=1, le=200),
     order_store: OrderStore = Depends(get_order_store),
-    _user: Dict[str, Any] = Depends(require_roles("administrador", "operador", "despachador", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "logistica", "operador", "despachador", "consulta")),
 ):
     """Retorna pedidos en `reservado` o `armado` que exceden el umbral SLA configurado."""
     estancados = order_store.listar_pedidos_estancados(horas_sla=horas, limit=limit)
@@ -299,11 +339,11 @@ async def listar_pedidos_estancados_api(
     response_model=CompensacionesPendientesResponse,
     summary="Listar cola de compensaciones cross-DB pendientes o resueltas",
 )
-async def listar_compensaciones_api(
+def listar_compensaciones_api(
     estado: Optional[str] = Query("pendiente", description="Filtrar por 'pendiente' o 'resuelta'"),
     limit: int = Query(100, ge=1, le=200),
     order_store: OrderStore = Depends(get_order_store),
-    _user: Dict[str, Any] = Depends(require_roles("administrador", "master")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "master")),
 ):
     """Expone la cola de reconciliación cross-DB exclusivamente a `administrador` y `master`."""
     try:
@@ -321,10 +361,10 @@ async def listar_compensaciones_api(
     response_model=EventosPedidoResponse,
     summary="Obtener línea de tiempo atómica de eventos de un pedido",
 )
-async def obtener_eventos_pedido_api(
+def obtener_eventos_pedido_api(
     pedido_id: int,
     order_store: OrderStore = Depends(get_order_store),
-    _user: Dict[str, Any] = Depends(require_roles("administrador", "operador", "despachador", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "logistica", "operador", "despachador", "consulta")),
 ):
     """Retorna la secuencia cronológica de eventos OMS registrados para `pedido_id`."""
     pedido = order_store.obtener_pedido_por_id(pedido_id)
@@ -343,11 +383,11 @@ async def obtener_eventos_pedido_api(
     response_model=PedidoDetalleResponse,
     summary="Registrar devolución formal (RMA) de un pedido despachado o entregado",
 )
-async def registrar_devolucion_pedido_api(
+def registrar_devolucion_pedido_api(
     pedido_id: int,
     req: DevolucionPedidoRequest,
     order_store: OrderStore = Depends(get_order_store),
-    user: Dict[str, Any] = Depends(require_roles("administrador")),
+    user: Dict[str, Any] = Depends(require_exact_roles("administrador")),
 ):
     """Transiciona un pedido `despachado` o `entregado` a `devuelto` con motivo obligatorio."""
     usuario = str(user.get("username") or user.get("nombre") or "administrador")
@@ -369,7 +409,7 @@ async def registrar_devolucion_pedido_api(
     response_model=BackordersResponse,
     summary="Listar cola de backorders pendientes en orden FIFO",
 )
-async def listar_backorders_api(
+def listar_backorders_api(
     estado: Optional[str] = Query(None, description="Filtrar por estado de backorder"),
     product_code: Optional[str] = Query(None, description="Filtrar por SKU"),
     solo_activos: bool = Query(True),
@@ -394,7 +434,7 @@ async def listar_backorders_api(
     "/backorders/asignar-fifo",
     summary="Disparar asignación FIFO manual de backorders para un SKU",
 )
-async def asignar_backorders_fifo_api(
+def asignar_backorders_fifo_api(
     req: AsignarFifoBackordersRequest,
     request: Request,
     order_store: OrderStore = Depends(get_order_store),
@@ -417,10 +457,10 @@ async def asignar_backorders_fifo_api(
     response_model=EnviosPedidoResponse,
     summary="Listar envíos parciales (Split Shipments) de un pedido",
 )
-async def listar_envios_pedido_api(
+def listar_envios_pedido_api(
     pedido_id: int,
     order_store: OrderStore = Depends(get_order_store),
-    _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "operador", "despachador", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "logistica", "operador", "despachador", "consulta")),
 ):
     if order_store.obtener_pedido_por_id(pedido_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No se encontró el pedido #{pedido_id}.")
@@ -437,7 +477,7 @@ async def listar_envios_pedido_api(
     response_model=EnvioParcialResponse,
     summary="Crear envío parcial sobre líneas disponibles de un pedido",
 )
-async def crear_envio_parcial_api(
+def crear_envio_parcial_api(
     pedido_id: int,
     req: CrearEnvioParcialRequest,
     order_store: OrderStore = Depends(get_order_store),
@@ -465,7 +505,7 @@ async def crear_envio_parcial_api(
     response_model=EnvioParcialResponse,
     summary="Avanzar el estado de un envío parcial",
 )
-async def avanzar_estado_envio_api(
+def avanzar_estado_envio_api(
     envio_id: int,
     req: AvanzarEstadoEnvioRequest,
     order_store: OrderStore = Depends(get_order_store),
@@ -480,6 +520,8 @@ async def avanzar_estado_envio_api(
             usuario=usuario,
             rol=rol,
         )
+    except PermissionError as err:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(err)) from err
     except OrderStoreError as err:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
     return EnvioParcialResponse(**actualizado)
@@ -490,12 +532,12 @@ async def avanzar_estado_envio_api(
     response_model=EnviosSinEntregaResponse,
     summary="Listar envíos despachados sin confirmación de entrega",
 )
-async def listar_envios_sin_entrega_api(
+def listar_envios_sin_entrega_api(
     nivel: Optional[str] = Query(None, description="Filtrar por nivel: 'alerta' o 'critico'"),
     limit: int = Query(100, ge=1, le=500, description="Máximo de envíos a devolver"),
     order_store: OrderStore = Depends(get_order_store),
     _user: Dict[str, Any] = Depends(
-        require_exact_roles("administrador", "operador", "despachador", "consulta")
+        require_exact_roles("administrador", "logistica", "operador", "despachador", "consulta")
     ),
 ):
     """Bandeja de solo lectura: envíos `despachado` sin `entregado_at` que superan el umbral temprano."""
@@ -526,11 +568,11 @@ async def listar_envios_sin_entrega_api(
     response_model=DemoraLogisticaResponse,
     summary="Declarar demora logística informada sobre un envío despachado",
 )
-async def registrar_demora_envio_api(
+def registrar_demora_envio_api(
     envio_id: int,
     req: RegistrarDemoraRequest,
     order_store: OrderStore = Depends(get_order_store),
-    user: Dict[str, Any] = Depends(require_exact_roles("administrador", "despachador")),
+    user: Dict[str, Any] = Depends(require_exact_roles("administrador", "logistica", "despachador")),
 ):
     """Registra motivo y fecha estimada sin cambiar el estado del envío (solo pospone la alerta)."""
     usuario = str(user.get("username") or user.get("nombre") or "despachador")
@@ -561,7 +603,7 @@ async def registrar_demora_envio_api(
     response_model=CancelarLineaPedidoResponse,
     summary="Cancelar parcial o totalmente una línea no despachada de un pedido",
 )
-async def cancelar_linea_pedido_api(
+def cancelar_linea_pedido_api(
     pedido_id: int,
     item_id: int,
     req: CancelarLineaPedidoRequest,
@@ -592,7 +634,7 @@ async def cancelar_linea_pedido_api(
     response_model=RegistrarInspeccionRmaResponse,
     summary="Registrar inspección RMA por línea (vendible vs. cuarentena/merma)",
 )
-async def registrar_inspeccion_rma_api(
+def registrar_inspeccion_rma_api(
     pedido_id: int,
     req: RegistrarInspeccionRmaRequest,
     request: Request,
@@ -632,7 +674,7 @@ async def registrar_inspeccion_rma_api(
     response_model=ListarInspeccionesRmaResponse,
     summary="Consultar inspecciones RMA registradas para un pedido",
 )
-async def listar_inspecciones_rma_api(
+def listar_inspecciones_rma_api(
     pedido_id: int,
     order_store: OrderStore = Depends(get_order_store),
     _user: Dict[str, Any] = Depends(require_exact_roles("administrador", "master", "consulta")),
@@ -648,10 +690,10 @@ async def listar_inspecciones_rma_api(
 
 
 @router.get("/pedidos/{nota_pedido}", response_model=PedidoDetalleResponse, summary="Obtener detalle de un pedido por remito")
-async def obtener_pedido_por_remito(
+def obtener_pedido_por_remito(
     nota_pedido: str,
     order_store: OrderStore = Depends(get_order_store),
-    _user: Dict[str, Any] = Depends(get_current_user),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "logistica", "despachador", "consulta")),
 ):
     """Retorna los datos completos y la lista de artículos de un pedido por su número de remito."""
     pedido = order_store.buscar_pedido_por_nota(nota_pedido)
@@ -659,5 +701,19 @@ async def obtener_pedido_por_remito(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No se encontró ningún pedido con el remito '{nota_pedido}'.",
+        )
+    rol = str(user.get("role", "")).strip().lower()
+    if rol == "despachador" and es_logistica_cadete(pedido.logistica):
+        order_store.registrar_auditoria(
+            str(user.get("username") or "despachador"),
+            "ACCESO_DESPACHO_DENEGADO",
+            f"Despachador intentó consultar detalle del remito {pedido.nota_pedido} (logística '{pedido.logistica}').",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"El remito #{pedido.nota_pedido} tiene logística '{pedido.logistica}' (exclusiva del rol Cadete). "
+                "El Despachador solo puede operar entregas en local."
+            ),
         )
     return _pedido_a_detalle(pedido, order_store)

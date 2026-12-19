@@ -309,13 +309,13 @@ def test_despacho_qr_y_ver_stock_solo_lectura(tmp_path: Path) -> None:
     assert resp_ver.json()["code"] == "A01"
     assert resp_ver.json()["stock"] == 10
 
-    # Despachador puede escanear QR de despacho existente
+    # Despachador puede escanear QR de despacho local existente
     order_store.registrar_pedido(
         nota_pedido="REM-DESP-01",
         numero_pedido="99",
         cliente="Cliente Muelle",
         bultos=1,
-        logistica="Transporte",
+        logistica="Comisionista",
         armador="Operario",
         tipo_archivo="pdf",
         nombre_archivo="d.pdf",

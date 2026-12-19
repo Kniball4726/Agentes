@@ -38,7 +38,7 @@ def _crear_pedido_despachado(store: OrderStore, nota: str, items: list[tuple[str
         numero_pedido=f"NUM-{nota}",
         cliente="Cliente RMA SA",
         bultos=1,
-        logistica="Transporte",
+        logistica="Comisionista",
         armador="op1",
         tipo_archivo="pdf",
         nombre_archivo=f"{nota}.pdf",

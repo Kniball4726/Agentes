@@ -145,8 +145,8 @@ class FletGuiTests(unittest.TestCase):
             page.window.icon,
             str(Path(__file__).resolve().parent.parent / "src" / "img" / "ultratech.ico"),
         )
-        # Comandos para administrador en secciones del sidebar rediseñado (incluye desplegable CLIENTES: Gestión + Mapa)
-        self.assertEqual(len(interfaz.controles_tarea), 29)
+        # Comandos para administrador en secciones del sidebar rediseñado (incluye Asignar Reparto y CLIENTES: Gestión + Mapa)
+        self.assertEqual(len(interfaz.controles_tarea), 30)
         bienvenida = cast(ft.Container, interfaz.conversacion.controls[0])
         contenido = cast(ft.Column, bienvenida.content)
         self.assertEqual(cast(ft.Text, contenido.controls[0]).value, "Agente")

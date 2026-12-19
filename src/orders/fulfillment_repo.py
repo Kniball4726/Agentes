@@ -14,6 +14,7 @@ from .fulfillment_helpers import (
     recalcular_estado_pedido_en_tx,
     restituir_stock_cancelacion_parcial,
 )
+from .models import es_logistica_cadete
 from .order_events_repo import registrar_auditoria_en_tx, registrar_evento_pedido_en_tx
 from .protocols import OrderConnectFn
 from .state_machine import derivar_estado_ciclo
@@ -149,11 +150,16 @@ class FulfillmentRepository:
             numero_envio = int(num_row["max_num"] or 0) + 1
             log_final = (logistica or ped["logistica"] or "").strip()
 
-            validados: list[tuple[int, str, int, int, int, int, int]] = []
-            for item_id, cant_raw in items_cantidades:
+            items_consolidados: dict[int, int] = {}
+            for item_id_raw, cant_raw in items_cantidades:
+                item_id = int(item_id_raw)
                 cant = int(cant_raw)
                 if cant < 1:
                     raise OrderValidationError("La cantidad por línea en un envío debe ser mayor a 0.")
+                items_consolidados[item_id] = items_consolidados.get(item_id, 0) + cant
+
+            validados: list[tuple[int, str, int, int, int, int, int]] = []
+            for item_id, cant in items_consolidados.items():
                 ln = connection.execute(
                     """
                     SELECT id, codigo,
@@ -162,7 +168,7 @@ class FulfillmentRepository:
                     FROM pedido_items
                     WHERE id = ? AND pedido_id = ?
                     """,
-                    (int(item_id), int(pedido_id)),
+                    (item_id, int(pedido_id)),
                 ).fetchone()
                 if ln is None:
                     raise OrderStoreError(f"La línea #{item_id} no pertenece al pedido #{pedido_id}.")
@@ -175,7 +181,7 @@ class FulfillmentRepository:
                     raise OrderValidationError(
                         f"Saldo insuficiente para SKU '{ln['codigo']}': solicitado {cant}, disponible para asignar {saldo}."
                     )
-                validados.append((int(item_id), str(ln["codigo"]), cant, sol, asig + cant, desp, canc))
+                validados.append((item_id, str(ln["codigo"]), cant, sol, asig + cant, desp, canc))
 
             cur = connection.execute(
                 """
@@ -237,6 +243,27 @@ class FulfillmentRepository:
             env = connection.execute("SELECT * FROM pedido_envios WHERE id = ?", (int(envio_id),)).fetchone()
             if env is None:
                 raise OrderStoreError(f"No se encontró el envío #{envio_id}.")
+            if (rol or "").strip().lower() == "despachador":
+                row_ped = connection.execute(
+                    "SELECT nota_pedido, logistica FROM pedidos WHERE id = ?",
+                    (int(env["pedido_id"]),),
+                ).fetchone()
+                log_eval = str(env["logistica"] or (row_ped["logistica"] if row_ped else "") or "")
+                if es_logistica_cadete(log_eval):
+                    nota_ped = str(row_ped["nota_pedido"] if row_ped else env["pedido_id"])
+                    registrar_auditoria_en_tx(
+                        connection,
+                        usuario=usuario,
+                        accion="ACCESO_DESPACHO_DENEGADO",
+                        detalle=(
+                            f"Despachador intentó avanzar envío #{env['numero_envio']} del remito {nota_ped} "
+                            f"(logística '{log_eval}', exclusiva de Cadete)."
+                        ),
+                    )
+                    raise PermissionError(
+                        f"El envío #{env['numero_envio']} corresponde a logística '{log_eval}' "
+                        "(exclusiva del rol Cadete). El Despachador solo opera entregas en local."
+                    )
             actual = str(env["estado_envio"])
             if destino not in _TRANSICIONES_ENVIO.get(actual, frozenset()):
                 raise OrderValidationError(f"Transición de envío inválida: '{actual}' -> '{destino}'.")
@@ -369,9 +396,9 @@ class FulfillmentRepository:
         dentro de la misma transacción ``BEGIN IMMEDIATE``.
         """
         rol_norm = (rol or "").strip().lower()
-        if rol_norm not in ("administrador", "despachador"):
+        if rol_norm not in ("administrador", "logistica", "despachador"):
             raise OrderValidationError(
-                "Solo Administrador o Despachador pueden declarar una demora logística."
+                "Solo Administrador, Logística o Despachador pueden declarar una demora logística."
             )
         motivo_limpio = (motivo or "").strip()
         if len(motivo_limpio) < 3:
@@ -502,11 +529,17 @@ class FulfillmentRepository:
             asig = int(ln["cantidad_asignada"] or 0)
             desp = int(ln["cantidad_despachada"] or 0)
             canc = int(ln["cantidad_cancelada"] or 0)
-            cancelable = sol - desp - canc
+            comprometido_envios_abiertos = max(0, asig - desp)
+            cancelable = max(0, sol - canc - max(desp, asig))
             if cant > cancelable:
+                detalle_envios = (
+                    f" y {comprometido_envios_abiertos} asignada(s) en envíos parciales abiertos"
+                    if comprometido_envios_abiertos > 0
+                    else ""
+                )
                 raise OrderValidationError(
-                    f"No se pueden cancelar {cant} un. de '{ln['codigo']}': solo hay {cancelable} unidad(es) sin despachar "
-                    f"({desp} ya despachada(s); para mercadería despachada usa devolución RMA 'devuelto')."
+                    f"No se pueden cancelar {cant} un. de '{ln['codigo']}': solo hay {cancelable} unidad(es) libres sin despachar "
+                    f"({desp} ya despachada(s){detalle_envios}; para mercadería despachada usa devolución RMA 'devuelto')."
                 )
 
             sku = str(ln["codigo"])

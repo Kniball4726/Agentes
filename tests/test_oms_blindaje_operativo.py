@@ -27,7 +27,7 @@ def _crear_pedido_base(orders: OrderStore, nota: str, items: list[tuple[str, str
         numero_pedido=nota,
         cliente="Cliente Demo",
         bultos=bultos,
-        logistica="Domicilio",
+        logistica="Comisionista",
         armador="Armador 1",
         tipo_archivo="pdf",
         nombre_archivo=f"{nota}.pdf",

@@ -52,6 +52,10 @@
 	<key>NSCameraUsageDescription</key>
 	<string>StockAgent utiliza la cámara del dispositivo para escanear códigos de barras de productos e inventario en tiempo real.</string>
 
+	<!-- Permiso de Ubicación GPS para Reparto Activo -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>StockAgent comparte tu ubicación únicamente mientras tienes entregas aceptadas en reparto activo.</string>
+
 	<!-- Permiso de Red Local Wi-Fi -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>StockAgent se comunica con la computadora servidor dentro de la misma red Wi-Fi para consultar y actualizar el inventario.</string>

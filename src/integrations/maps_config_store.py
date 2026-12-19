@@ -20,6 +20,22 @@ DEFAULT_DEPOSITO_NOMBRE = "Depósito Pasteur"
 DEFAULT_DEPOSITO_DIRECCION = "Pasteur 731, Buenos Aires, Argentina"
 DEFAULT_DEPOSITO_LAT = -34.60069
 DEFAULT_DEPOSITO_LNG = -58.40195
+DEFAULT_RADIO_ENTREGA_METROS = 200
+MIN_RADIO_ENTREGA_METROS = 50
+MAX_RADIO_ENTREGA_METROS = 1000
+
+
+def _validar_radio_entrega(valor: object) -> int:
+    """Valida el radio de proximidad GPS (geofence) en metros (`50..1000`)."""
+    try:
+        metros = int(round(float(valor)))  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise ValueError("El radio de entrega GPS debe ser un número entero en metros.") from exc
+    if metros < MIN_RADIO_ENTREGA_METROS or metros > MAX_RADIO_ENTREGA_METROS:
+        raise ValueError(
+            f"El radio de entrega GPS debe estar entre {MIN_RADIO_ENTREGA_METROS} y {MAX_RADIO_ENTREGA_METROS} metros."
+        )
+    return metros
 
 
 def _validar_coord_deposito(lat: float, lng: float) -> tuple[float, float]:
@@ -49,6 +65,7 @@ class MapsConfig:
     deposito_direccion: str = DEFAULT_DEPOSITO_DIRECCION
     deposito_lat: float = DEFAULT_DEPOSITO_LAT
     deposito_lng: float = DEFAULT_DEPOSITO_LNG
+    radio_entrega_metros: int = DEFAULT_RADIO_ENTREGA_METROS
 
 
 @dataclass(frozen=True)
@@ -112,6 +129,10 @@ class MapsConfigStore:
             )
         except ValueError:
             dep_lat, dep_lng = DEFAULT_DEPOSITO_LAT, DEFAULT_DEPOSITO_LNG
+        try:
+            radio_m = _validar_radio_entrega(raw.get("radio_entrega_metros", DEFAULT_RADIO_ENTREGA_METROS))
+        except ValueError:
+            radio_m = DEFAULT_RADIO_ENTREGA_METROS
         return MapsConfig(
             habilitado=habilitado,
             region_defecto=region or DEFAULT_REGION_BIAS,
@@ -120,6 +141,7 @@ class MapsConfigStore:
             deposito_direccion=dep_dir or DEFAULT_DEPOSITO_DIRECCION,
             deposito_lat=dep_lat,
             deposito_lng=dep_lng,
+            radio_entrega_metros=radio_m,
         )
 
     def guardar(
@@ -132,6 +154,7 @@ class MapsConfigStore:
         deposito_direccion: str | None = None,
         deposito_lat: float | None = None,
         deposito_lng: float | None = None,
+        radio_entrega_metros: int | None = None,
     ) -> MapsConfig:
         """Valida y persiste atómicamente `maps_config.json` preservando campos omitidos."""
         actual = self.cargar()
@@ -157,6 +180,11 @@ class MapsConfigStore:
         lat_in = actual.deposito_lat if deposito_lat is None else deposito_lat
         lng_in = actual.deposito_lng if deposito_lng is None else deposito_lng
         dep_lat_val, dep_lng_val = _validar_coord_deposito(lat_in, lng_in)
+        radio_val = (
+            actual.radio_entrega_metros
+            if radio_entrega_metros is None
+            else _validar_radio_entrega(radio_entrega_metros)
+        )
 
         cfg = MapsConfig(
             habilitado=bool(habilitado),
@@ -166,6 +194,7 @@ class MapsConfigStore:
             deposito_direccion=dep_dir_val,
             deposito_lat=dep_lat_val,
             deposito_lng=dep_lng_val,
+            radio_entrega_metros=radio_val,
         )
         ruta = self.path
         ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -178,6 +207,7 @@ class MapsConfigStore:
                 "deposito_direccion": cfg.deposito_direccion,
                 "deposito_lat": cfg.deposito_lat,
                 "deposito_lng": cfg.deposito_lng,
+                "radio_entrega_metros": cfg.radio_entrega_metros,
             },
             ensure_ascii=False,
             indent=2,

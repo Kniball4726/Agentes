@@ -74,8 +74,22 @@ _HTML_MAPA_CLIENTES_TEMPLATE = """<!DOCTYPE html>
       </div>
     </div>
   </div>
+  <div id="exc-modal" class="sa-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exc-title">
+    <div class="sa-modal">
+      <h3 id="exc-title">Entrega con excepción</h3>
+      <p id="exc-desc">Indicá el motivo obligatorio (mín. 5 caracteres).</p>
+      <textarea id="exc-input" class="sa-modal-input" rows="3" maxlength="240" placeholder="Ej: GPS impreciso dentro de galería comercial..."></textarea>
+      <div id="exc-error" class="sa-modal-error"></div>
+      <div class="sa-modal-actions">
+        <button id="exc-cancel" type="button" class="btn-refresh">Cancelar</button>
+        <button id="exc-save" type="button" class="btn-primary">Confirmar entrega con excepción</button>
+      </div>
+    </div>
+  </div>
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/js/clientes_mapa_geo.js"></script>
+  <script src="/js/clientes_mapa_cadetes.js"></script>
+  <script src="/js/clientes_mapa_geofence.js"></script>
   <script src="/js/clientes_mapa.js"></script>
 </body>
 </html>

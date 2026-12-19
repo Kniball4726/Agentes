@@ -27,6 +27,56 @@ from .sidebar_sections import (
 
 def _construir_accesos_horizontales_por_rol(interfaz: Any, rol: str) -> list[ft.Control]:
     """Construye los botones rápidos horizontales (Primary + ButtonGroup) con paridad vertical."""
+    if rol == "logistica":
+        return [
+            pildora_horizontal_sync(
+                texto="Asignar Reparto",
+                icono=ft.Icons.DELIVERY_DINING,
+                color_icono=ft.Colors.WHITE,
+                color_texto=ft.Colors.WHITE,
+                bgcolor=ROJO,
+                tooltip="⚡ Asignar, reasignar y supervisar pedidos Domicilio / Transporte",
+                on_click=lambda _: getattr(interfaz, "mostrar_asignacion_reparto", lambda *_a: None)(),
+                interfaz=interfaz,
+            ),
+            pildora_horizontal_sync(
+                texto="Mapa GPS",
+                icono=ft.Icons.MAP,
+                color_icono=ft.Colors.WHITE,
+                color_texto=ft.Colors.WHITE,
+                bgcolor=ROJO,
+                tooltip="⚡ Mapa de Clientes con GPS en vivo de cadetes y edición de direcciones",
+                on_click=lambda _: getattr(interfaz, "mostrar_mapa_clientes", lambda *_a: None)(),
+                interfaz=interfaz,
+            ),
+            ft.VerticalDivider(width=8, color=interfaz.borde),
+        ]
+
+    if rol == "cadete":
+        return [
+            pildora_horizontal_sync(
+                texto="Mis Entregas",
+                icono=ft.Icons.DELIVERY_DINING,
+                color_icono=ft.Colors.WHITE,
+                color_texto=ft.Colors.WHITE,
+                bgcolor=ROJO,
+                tooltip="⚡ Ver tus entregas asignadas y aceptar pedidos por QR",
+                on_click=lambda _: getattr(interfaz, "mostrar_mis_entregas_cadete", lambda *_a: None)(),
+                interfaz=interfaz,
+            ),
+            pildora_horizontal_sync(
+                texto="Mapa GPS",
+                icono=ft.Icons.MAP,
+                color_icono=ft.Colors.WHITE,
+                color_texto=ft.Colors.WHITE,
+                bgcolor=ROJO,
+                tooltip="⚡ Abrir Mapa de Reparto con GPS y confirmación por cercanía",
+                on_click=lambda _: getattr(interfaz, "mostrar_mapa_clientes", lambda *_a: None)(),
+                interfaz=interfaz,
+            ),
+            ft.VerticalDivider(width=8, color=interfaz.borde),
+        ]
+
     if rol == "despachador":
         return [
             pildora_horizontal_sync(

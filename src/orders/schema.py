@@ -7,7 +7,7 @@ import sqlite3
 
 from ..core.sqlite_migrations import MigrationStep, aplicar_migraciones_sqlite
 
-ORDERS_SCHEMA_VERSION = 12
+ORDERS_SCHEMA_VERSION = 14
 
 _COLUMNAS_PEDIDO_COMPLETO = (
     "id, nota_pedido, numero_pedido, cliente, bultos, logistica, armador, "
@@ -614,6 +614,70 @@ def _crear_esquema_geolocalizacion_clientes_v12(connection: sqlite3.Connection) 
     )
 
 
+def _crear_esquema_reparto_cadete_v13(connection: sqlite3.Connection) -> None:
+    """Crea tablas idempotentes para asignación de reparto a cadete y última ubicación GPS."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pedido_asignaciones_reparto (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pedido_id INTEGER NOT NULL UNIQUE REFERENCES pedidos(id) ON DELETE CASCADE,
+            cadete_username TEXT NOT NULL COLLATE NOCASE,
+            asignado_por TEXT NOT NULL DEFAULT '',
+            nota TEXT NOT NULL DEFAULT '',
+            estado_asignacion TEXT NOT NULL DEFAULT 'pendiente_aceptacion' CHECK (
+                estado_asignacion IN ('pendiente_aceptacion', 'aceptado', 'entregado')
+            ),
+            asignado_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%S', 'now', 'localtime')),
+            aceptado_at TEXT NOT NULL DEFAULT '',
+            entregado_at TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%S', 'now', 'localtime'))
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reparto_cadete_estado "
+        "ON pedido_asignaciones_reparto(cadete_username, estado_asignacion, id DESC)"
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS cadete_ubicaciones (
+            username TEXT PRIMARY KEY COLLATE NOCASE,
+            lat REAL NOT NULL CHECK (lat BETWEEN -90.0 AND 90.0),
+            lng REAL NOT NULL CHECK (lng BETWEEN -180.0 AND 180.0),
+            accuracy_m REAL DEFAULT NULL,
+            reported_at TEXT NOT NULL DEFAULT '',
+            pedidos_en_reparto INTEGER NOT NULL DEFAULT 0,
+            activo INTEGER NOT NULL DEFAULT 0 CHECK (activo IN (0, 1)),
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%S', 'now', 'localtime'))
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cadete_ubicaciones_activo "
+        "ON cadete_ubicaciones(activo, updated_at DESC)"
+    )
+
+
+def _crear_esquema_geofence_reparto_v14(connection: sqlite3.Connection) -> None:
+    """Agrega columnas de validación GPS (geofencing) y excepción auditada a `pedido_asignaciones_reparto`."""
+    cols = {
+        r["name"]
+        for r in connection.execute("PRAGMA table_info(pedido_asignaciones_reparto)").fetchall()
+    }
+    for columna, definicion in (
+        ("entrega_lat", "REAL DEFAULT NULL"),
+        ("entrega_lng", "REAL DEFAULT NULL"),
+        ("entrega_accuracy_m", "REAL DEFAULT NULL"),
+        ("entrega_distancia_m", "REAL DEFAULT NULL"),
+        ("entrega_geofence_estado", "TEXT NOT NULL DEFAULT ''"),
+        ("entrega_excepcion_motivo", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if columna not in cols:
+            connection.execute(
+                f"ALTER TABLE pedido_asignaciones_reparto ADD COLUMN {columna} {definicion}"
+            )
+
+
 _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "Tablas e índices base de pedidos, clientes, cierres y planes", _crear_tablas_base_pedidos),
     MigrationStep(2, "Columnas incrementales y CHECK docx de pedidos", _migrar_esquemas_y_columnas_pedidos),
@@ -627,6 +691,8 @@ _ORDERS_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(10, "Demora logística informada e índice de envíos despachados sin entrega", _crear_esquema_envios_sin_entrega_v10),
     MigrationStep(11, "Origen, actualización y cobertura de ETA en backorders de reposición", _crear_esquema_eta_backorders_v11),
     MigrationStep(12, "Geolocalización persistente y caché de coordenadas en clientes", _crear_esquema_geolocalizacion_clientes_v12),
+    MigrationStep(13, "Asignaciones de reparto a cadete y última ubicación GPS en vivo", _crear_esquema_reparto_cadete_v13),
+    MigrationStep(14, "Columnas de geofencing GPS y excepción auditada en entregas de reparto", _crear_esquema_geofence_reparto_v14),
 )
 
 

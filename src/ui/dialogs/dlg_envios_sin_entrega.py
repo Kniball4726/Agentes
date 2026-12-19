@@ -12,7 +12,7 @@ from ..theme import ROJO
 from .envios_sin_entrega_views import construir_dialogo_demora, construir_tarjeta
 
 VARIABLE_KILL_SWITCH = "STOCKAGENT_UI_ENVIOS_SIN_ENTREGA"
-_ROLES_VER_PEDIDO = ("administrador", "operador", "consulta")
+_ROLES_VER_PEDIDO = ("administrador", "logistica", "operador", "consulta")
 
 
 def envios_sin_entrega_habilitado() -> bool:
@@ -145,7 +145,7 @@ def mostrar_envios_sin_entrega(interfaz: Any, _evento: ft.Event | None = None) -
         else "Sistema"
     )
     puede_accionar = rol in ("administrador", "operador", "despachador")
-    puede_demora = rol in ("administrador", "despachador")
+    puede_demora = rol in ("administrador", "logistica", "despachador")
 
     filtro = ft.Dropdown(
         label="Nivel",

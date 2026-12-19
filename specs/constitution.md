@@ -17,9 +17,11 @@ Todo `plan.md`, ADR e implementación debe validarse explícitamente contra esta
 
 ## Principio II · Segregación de Funciones (IAM / SoD) y Seguridad por Defecto
 
-1. **Separación estricta de roles (`UserRole`):** Respetar la matriz IAM/SoD entre los 6 roles oficiales: `master`, `administrador`, `operador`, `picker`, `despachador` y `consulta`.
+1. **Separación estricta de roles (`UserRole`):** Respetar la matriz IAM/SoD entre los 8 roles oficiales: `master`, `administrador`, `logistica`, `operador`, `picker`, `despachador`, `cadete` y `consulta` (ampliaciones formalizadas en [`ADR-0001`](adrs/ADR-0001-rol-cadete-separado-y-geofence.md) y [`ADR-0002`](adrs/ADR-0002-rol-logistica-delegacion-reparto.md)).
    - `master` (`Auditoria`) administra IAM, auditoría forense, backups/rollback e infraestructura; **nunca** opera pedidos ni altera inventario contable en jornada.
-   - `administrador` supervisa operación y usuarios operativos, pero **no** modifica cuentas `master` ni accede a la auditoría forense exclusiva de `master`.
+   - `administrador` supervisa operación y usuarios operativos, pero **no** modifica cuentas `master`, **no** accede a la auditoría forense exclusiva de `master` y supervisa asignaciones de reparto en solo lectura.
+   - `logistica` es el único rol habilitado para asignar/reasignar/desasignar pedidos `Domicilio`/`Transporte` a cadetes activos, coordinar el mapa con GPS en vivo/edición de direcciones y registrar demoras logísticas, sin acceso a stock, usuarios ni backups.
+   - `despachador` opera exclusivamente entregas en local (`Centro de distribución`, `Comisionista`, `Mabel`, `Canje`); `cadete` opera exclusivamente reparto externo (`Domicilio`, `Transporte`) sobre pedidos asignados a su propia cuenta por `logistica`.
    - Ningún rol operativo puede escalar privilegios ni saltar validaciones del lado servidor.
 2. **Autenticación y secretos:**
    - Contraseñas con `PBKDF2-HMAC-SHA256` (`600_000` iteraciones) y comparación en tiempo constante (`hmac.compare_digest`), bloqueo preventivo (5 intentos / 15 min) y longitud mínima de 10 caracteres (`src/auth/`).

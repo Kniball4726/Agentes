@@ -19,7 +19,7 @@ class AuditRecorderProtocol(Protocol):
     def registrar_auditoria(self, usuario: str, accion: str, detalle: str) -> None: ...
 
 ROLES_OFICIALES = frozenset(
-    {"master", "administrador", "operador", "picker", "despachador", "consulta"}
+    {"master", "administrador", "logistica", "operador", "picker", "despachador", "cadete", "consulta"}
 )
 
 PARTES_SIEMPRE_PROHIBIDAS = frozenset(
@@ -43,9 +43,11 @@ PARTES_SIEMPRE_PROHIBIDAS = frozenset(
 MANUALES_POR_ROL: dict[str, str] = {
     "manual_master.pdf": "master",
     "manual_administrador.pdf": "administrador",
+    "manual_logistica.pdf": "logistica",
     "manual_operador.pdf": "operador",
     "manual_picker.pdf": "picker",
     "manual_despachador.pdf": "despachador",
+    "manual_cadete.pdf": "cadete",
     "manual_consulta.pdf": "consulta",
 }
 
@@ -55,9 +57,9 @@ POLITICA_ROLES_DOCUMENTOS: dict[str, frozenset[str]] = {
     "manual_master": frozenset({"master"}),
     "manual_general": ROLES_OFICIALES,
     "documentacion_comercial": frozenset({"master", "administrador"}),
-    "pedidos_archivos": frozenset({"administrador", "operador", "despachador", "consulta"}),
+    "pedidos_archivos": frozenset({"administrador", "logistica", "operador", "despachador", "consulta"}),
     "informes_operativos": frozenset({"administrador", "operador", "picker", "despachador", "consulta"}),
-    "rotulos_despacho": frozenset({"administrador", "operador", "picker", "despachador"}),
+    "rotulos_despacho": frozenset({"administrador", "logistica", "operador", "picker", "despachador"}),
     "catalogo_maestro_excel": frozenset({"administrador"}),
     "fabrica": frozenset({"administrador", "operador", "picker", "consulta"}),
     "stock_fisico": frozenset({"administrador", "operador", "picker"}),

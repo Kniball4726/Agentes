@@ -14,6 +14,7 @@ from .escaner_planes import router as escaner_planes_router
 from .sistema import router as sistema_router
 from .documentos import router as documentos_router
 from .clientes_mapa import router as clientes_mapa_router
+from .reparto import router as reparto_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 
@@ -27,3 +28,4 @@ api_v1_router.include_router(escaner_router)
 api_v1_router.include_router(escaner_planes_router)
 api_v1_router.include_router(documentos_router)
 api_v1_router.include_router(clientes_mapa_router)
+api_v1_router.include_router(reparto_router)

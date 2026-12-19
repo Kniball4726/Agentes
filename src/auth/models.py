@@ -5,8 +5,8 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-UserRole = Literal["master", "administrador", "operador", "consulta", "picker", "despachador"]
-USER_ROLES: tuple[UserRole, ...] = ("master", "administrador", "operador", "consulta", "picker", "despachador")
+UserRole = Literal["master", "administrador", "logistica", "operador", "consulta", "picker", "despachador", "cadete"]
+USER_ROLES: tuple[UserRole, ...] = ("master", "administrador", "logistica", "operador", "consulta", "picker", "despachador", "cadete")
 DEFAULT_MASTER_USERNAME = "Auditoria"
 # Clave histórica y pública de instalaciones antiguas. YA NO se usa para crear cuentas nuevas:
 # solo sirve para detectar bases heredadas que la conserven y para prohibir su reutilización.

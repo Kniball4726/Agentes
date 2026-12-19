@@ -652,6 +652,9 @@ class ClientesMapaResponse(BaseModel):
     habilitado: bool = True
     region_defecto: str = "Buenos Aires, Argentina"
     puede_editar: bool = False
+    puede_ver_cadetes: bool = False
+    es_cadete: bool = False
+    radio_entrega_metros: int = 200
     deposito: DepositoMapaResponse = Field(default_factory=DepositoMapaResponse)
     resumen: ClientesMapaResumenResponse
     clientes: List[ClienteMapaItemResponse] = Field(default_factory=list)
@@ -723,6 +726,7 @@ class MapsConfigResponse(BaseModel):
     deposito_direccion: str = "Pasteur 731, Buenos Aires, Argentina"
     deposito_lat: float = -34.60069
     deposito_lng: float = -58.40195
+    radio_entrega_metros: int = 200
     proveedor: str = "openstreetmap-nominatim"
 
 
@@ -734,4 +738,5 @@ class MapsConfigUpdateRequest(BaseModel):
     deposito_direccion: Optional[str] = Field(default=None, max_length=240)
     deposito_lat: Optional[float] = None
     deposito_lng: Optional[float] = None
+    radio_entrega_metros: Optional[int] = Field(default=None, ge=50, le=1000)
     geocodificar_deposito: bool = False

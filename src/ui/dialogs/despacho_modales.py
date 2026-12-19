@@ -48,6 +48,7 @@ def abrir_modal_confirmar_despacho_manual(
             pedido_id=pedido.id,
             cantidad_bultos=cant,
             usuario=usuario_nom,
+            rol="despachador",
         )
         if not ok:
             txt_error.value = msg

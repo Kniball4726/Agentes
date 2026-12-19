@@ -56,7 +56,20 @@ def construir_navigation_bar_movil(interfaz: Any) -> ft.NavigationBar:
     chat_dest = _destino_chat_movil(dest_cls, interfaz)
 
     rol = str(getattr(getattr(interfaz, "usuario_actual", None), "role", "")).strip().lower()
-    if rol == "despachador":
+    if rol == "logistica":
+        destinos = [
+            dest_cls(icon=ft.Icons.DELIVERY_DINING, selected_icon=ft.Icons.DELIVERY_DINING, label="Reparto"),
+            dest_cls(icon=ft.Icons.MAP_OUTLINED, selected_icon=ft.Icons.MAP, label="Mapa GPS"),
+            dest_cls(icon=ft.Icons.PENDING_ACTIONS_OUTLINED, selected_icon=ft.Icons.PENDING_ACTIONS, label="Sin entrega"),
+            chat_dest,
+        ]
+    elif rol == "cadete":
+        destinos = [
+            dest_cls(icon=ft.Icons.DELIVERY_DINING, selected_icon=ft.Icons.DELIVERY_DINING, label="Entregas"),
+            dest_cls(icon=ft.Icons.MAP_OUTLINED, selected_icon=ft.Icons.MAP, label="Mapa GPS"),
+            chat_dest,
+        ]
+    elif rol == "despachador":
         destinos = [
             dest_cls(icon=ft.Icons.LOCAL_SHIPPING_OUTLINED, selected_icon=ft.Icons.LOCAL_SHIPPING, label="Despacho"),
             chat_dest,
@@ -114,6 +127,24 @@ def manejar_cambio_navegacion_movil(interfaz: Any, e: Any) -> None:
     ctrl = getattr(e, "control", None)
     idx = getattr(ctrl, "selected_index", None)
     rol = str(getattr(getattr(interfaz, "usuario_actual", None), "role", "")).strip().lower()
+    if rol == "logistica":
+        if idx == 0:
+            getattr(interfaz, "mostrar_asignacion_reparto", lambda *_a: None)()
+        elif idx == 1:
+            getattr(interfaz, "mostrar_mapa_clientes", lambda *_a: None)()
+        elif idx == 2:
+            getattr(interfaz, "mostrar_envios_sin_entrega", lambda *_a: None)()
+        elif idx == 3:
+            interfaz.alternar_chat_flotante()
+        return
+    if rol == "cadete":
+        if idx == 0:
+            getattr(interfaz, "mostrar_mis_entregas_cadete", lambda *_a: None)()
+        elif idx == 1:
+            getattr(interfaz, "mostrar_mapa_clientes", lambda *_a: None)()
+        elif idx == 2:
+            interfaz.alternar_chat_flotante()
+        return
     if rol == "despachador":
         if idx == 0:
             interfaz.mostrar_modulo_despacho()

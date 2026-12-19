@@ -39,3 +39,13 @@ def sanitizar_celda_excel(valor: Any) -> Any:
 def sanitizar_fila_excel(fila: Iterable[Any]) -> list[Any]:
     """Sanitiza todos los valores de texto en una fila antes de escribirla en Excel."""
     return [sanitizar_celda_excel(v) for v in fila]
+
+
+def limpiar_texto_seguro(valor: Any, max_len: int = 300) -> str:
+    """Normaliza texto plano removiendo caracteres de control y acotando longitud."""
+    if valor is None:
+        return ""
+    texto = "".join(ch for ch in str(valor) if ch >= " " or ch == " ")
+    texto = " ".join(texto.split())
+    limite = max(1, int(max_len))
+    return texto[:limite]

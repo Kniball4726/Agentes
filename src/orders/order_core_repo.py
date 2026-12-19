@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
-from typing import Callable
+from typing import Any, Callable
 
 from ..core.exceptions import OrderStoreError, OrderValidationError
 from .dispatch_repo import _COLUMNAS_SELECT_PEDIDO
@@ -542,12 +542,23 @@ class OrderCoreRepository:
         usuario: str = "Sistema",
         registrar_auditoria: bool = True,
     ) -> Pedido:
-        """Elimina físicamente un pedido y sus registros asociados, permitiendo recargar su remito."""
+        """Elimina físicamente un pedido no despachado y sus registros asociados, permitiendo recargar su remito."""
         with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
             row = self.obtener_fila_pedido(connection, pedido_id)
             if row is None:
                 raise OrderStoreError(f"No se encontró el pedido con ID {pedido_id}.")
             pedido_eliminado = self.map_pedido(row)
+            ciclo_actual = derivar_estado_ciclo(
+                pedido_eliminado.estado,
+                pedido_eliminado.estado_despacho,
+                pedido_eliminado.estado_ciclo,
+            )
+            if ciclo_actual in ("despachado", "parcialmente_despachado", "entregado"):
+                raise OrderValidationError(
+                    f"No se puede eliminar físicamente el pedido #{pedido_eliminado.nota_pedido} en estado '{ciclo_actual}'. "
+                    "Usa el flujo de devolución RMA ('devuelto')."
+                )
             connection.execute("DELETE FROM pedidos_bloqueos WHERE pedido_id = ?", (pedido_id,))
             connection.execute(
                 "DELETE FROM despacho_bultos_escaneados WHERE pedido_id = ?",
@@ -560,15 +571,16 @@ class OrderCoreRepository:
                 (pedido_eliminado.nota_pedido, tx_prefijo),
             )
             connection.execute("DELETE FROM pedidos WHERE id = ?", (pedido_id,))
-        if registrar_auditoria:
-            self._audit(
-                usuario=usuario,
-                accion="ELIMINAR_PEDIDO",
-                detalle=(
-                    f"Pedido #{pedido_eliminado.nota_pedido} ({pedido_eliminado.cliente}) eliminado definitivamente. "
-                    f"Motivo: {motivo.strip() or 'Sin especificar'}"
-                ),
-            )
+            if registrar_auditoria:
+                registrar_auditoria_en_tx(
+                    connection,
+                    usuario=usuario,
+                    accion="ELIMINAR_PEDIDO",
+                    detalle=(
+                        f"Pedido #{pedido_eliminado.nota_pedido} ({pedido_eliminado.cliente}) eliminado definitivamente. "
+                        f"Motivo: {motivo.strip() or 'Sin especificar'}"
+                    ),
+                )
         return pedido_eliminado
 
     def obtener_items_sin_coincidencia(self, pedido_id: int) -> list[tuple[str, str]]:
@@ -690,6 +702,76 @@ class OrderCoreRepository:
             resultado[r["pedido_id"]].append((r["codigo"], r["descripcion"], int(r["cantidad"])))
         return resultado
 
+    @staticmethod
+    def _calcular_cambios_metadatos_pedido(
+        pedido_actual: Pedido,
+        *,
+        cliente: str | None = None,
+        numero_pedido: str | None = None,
+        bultos: int | None = None,
+        logistica: str | None = None,
+        fecha_retiro: str | None = None,
+        numero_guia: str | None = None,
+    ) -> tuple[list[str], list[str], list[Any], str]:
+        """Valida y calcula únicamente las columnas efectivamente modificadas de un pedido."""
+        cambios: list[str] = []
+        set_clauses: list[str] = []
+        set_params: list[Any] = []
+        cliente_registrable = ""
+
+        if cliente is not None:
+            nuevo_cliente = cliente.strip()
+            if nuevo_cliente != pedido_actual.cliente:
+                if not nuevo_cliente:
+                    raise OrderStoreError("El nombre del cliente no puede estar vacío.")
+                cambios.append(f"Cliente: '{pedido_actual.cliente}' → '{nuevo_cliente}'")
+                set_clauses.append("cliente = ?")
+                set_params.append(nuevo_cliente)
+                cliente_registrable = nuevo_cliente
+
+        if numero_pedido is not None:
+            nuevo_num_pedido = numero_pedido.strip()
+            if nuevo_num_pedido != pedido_actual.numero_pedido:
+                cambios.append(f"N° Pedido: '{pedido_actual.numero_pedido}' → '{nuevo_num_pedido}'")
+                set_clauses.append("numero_pedido = ?")
+                set_params.append(nuevo_num_pedido)
+
+        if bultos is not None:
+            nuevo_bultos = int(bultos)
+            if nuevo_bultos < 1:
+                raise OrderStoreError("La cantidad de bultos debe ser al menos 1.")
+            if nuevo_bultos != pedido_actual.bultos:
+                cambios.append(f"Bultos: {pedido_actual.bultos} → {nuevo_bultos}")
+                set_clauses.append("bultos = ?")
+                set_params.append(nuevo_bultos)
+
+        if logistica is not None:
+            nueva_logistica = logistica.strip()
+            if nueva_logistica not in LOGISTICA_OPCIONES:
+                raise OrderStoreError(
+                    f"Logística inválida: '{nueva_logistica}'. Debe ser una de: {', '.join(LOGISTICA_OPCIONES)}"
+                )
+            if nueva_logistica != pedido_actual.logistica:
+                cambios.append(f"Logística: '{pedido_actual.logistica}' → '{nueva_logistica}'")
+                set_clauses.append("logistica = ?")
+                set_params.append(nueva_logistica)
+
+        if fecha_retiro is not None:
+            nueva_fecha_retiro = fecha_retiro.strip()
+            if nueva_fecha_retiro != pedido_actual.fecha_retiro:
+                cambios.append(f"Fecha Retiro: '{pedido_actual.fecha_retiro}' → '{nueva_fecha_retiro}'")
+                set_clauses.append("fecha_retiro = ?")
+                set_params.append(nueva_fecha_retiro)
+
+        if numero_guia is not None:
+            nuevo_numero_guia = numero_guia.strip()
+            if nuevo_numero_guia != pedido_actual.numero_guia:
+                cambios.append(f"N° Guía: '{pedido_actual.numero_guia}' → '{nuevo_numero_guia}'")
+                set_clauses.append("numero_guia = ?")
+                set_params.append(nuevo_numero_guia)
+
+        return cambios, set_clauses, set_params, cliente_registrable
+
     def actualizar_datos_pedido(
         self,
         pedido_id: int,
@@ -701,58 +783,31 @@ class OrderCoreRepository:
         usuario: str = "Sistema",
         numero_guia: str | None = None,
     ) -> Pedido:
-        """Actualiza metadatos editables de un pedido con validación y trazabilidad."""
-        with self._connect() as connection:
+        """Actualiza metadatos editables de un pedido en una única transacción `BEGIN IMMEDIATE`."""
+        cliente_registrable = ""
+        with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
             row = self.obtener_fila_pedido(connection, pedido_id)
             if row is None:
                 raise OrderStoreError(f"No se encontró el pedido con ID {pedido_id}.")
             pedido_actual = self.map_pedido(row)
 
-        cambios: list[str] = []
-        nuevo_cliente = pedido_actual.cliente if cliente is None else cliente.strip()
-        if nuevo_cliente != pedido_actual.cliente:
-            if not nuevo_cliente:
-                raise OrderStoreError("El nombre del cliente no puede estar vacío.")
-            cambios.append(f"Cliente: '{pedido_actual.cliente}' → '{nuevo_cliente}'")
-
-        nuevo_num_pedido = pedido_actual.numero_pedido if numero_pedido is None else numero_pedido.strip()
-        if nuevo_num_pedido != pedido_actual.numero_pedido:
-            cambios.append(f"N° Pedido: '{pedido_actual.numero_pedido}' → '{nuevo_num_pedido}'")
-
-        nuevo_bultos = pedido_actual.bultos if bultos is None else int(bultos)
-        if nuevo_bultos < 1:
-            raise OrderStoreError("La cantidad de bultos debe ser al menos 1.")
-        if nuevo_bultos != pedido_actual.bultos:
-            cambios.append(f"Bultos: {pedido_actual.bultos} → {nuevo_bultos}")
-
-        nueva_logistica = pedido_actual.logistica if logistica is None else logistica.strip()
-        if nueva_logistica not in LOGISTICA_OPCIONES:
-            raise OrderStoreError(
-                f"Logística inválida: '{nueva_logistica}'. Debe ser una de: {', '.join(LOGISTICA_OPCIONES)}"
+            cambios, set_clauses, set_params, cliente_registrable = self._calcular_cambios_metadatos_pedido(
+                pedido_actual,
+                cliente=cliente,
+                numero_pedido=numero_pedido,
+                bultos=bultos,
+                logistica=logistica,
+                fecha_retiro=fecha_retiro,
+                numero_guia=numero_guia,
             )
-        if nueva_logistica != pedido_actual.logistica:
-            cambios.append(f"Logística: '{pedido_actual.logistica}' → '{nueva_logistica}'")
+            if not cambios:
+                return pedido_actual
 
-        nueva_fecha_retiro = pedido_actual.fecha_retiro if fecha_retiro is None else fecha_retiro.strip()
-        if nueva_fecha_retiro != pedido_actual.fecha_retiro:
-            cambios.append(f"Fecha Retiro: '{pedido_actual.fecha_retiro}' → '{nueva_fecha_retiro}'")
-
-        nuevo_numero_guia = pedido_actual.numero_guia if numero_guia is None else numero_guia.strip()
-        if nuevo_numero_guia != pedido_actual.numero_guia:
-            cambios.append(f"N° Guía: '{pedido_actual.numero_guia}' → '{nuevo_numero_guia}'")
-
-        if not cambios:
-            return pedido_actual
-
-        with self._connect() as connection, connection:
-            connection.execute("BEGIN IMMEDIATE")
+            set_params.append(pedido_id)
             connection.execute(
-                """
-                UPDATE pedidos
-                SET cliente = ?, numero_pedido = ?, bultos = ?, logistica = ?, fecha_retiro = ?, numero_guia = ?
-                WHERE id = ?
-                """,
-                (nuevo_cliente, nuevo_num_pedido, nuevo_bultos, nueva_logistica, nueva_fecha_retiro, nuevo_numero_guia, pedido_id),
+                f"UPDATE pedidos SET {', '.join(set_clauses)} WHERE id = ?",
+                tuple(set_params),
             )
             detalle_cambios = "; ".join(cambios)
             registrar_evento_pedido_en_tx(
@@ -771,13 +826,13 @@ class OrderCoreRepository:
                 accion="MODIFICAR_PEDIDO",
                 detalle=f"Pedido #{pedido_actual.nota_pedido} modificado: {detalle_cambios}",
             )
-
-        if nuevo_cliente and self._register_client is not None:
-            try:
-                self._register_client(nuevo_cliente)
-            except Exception as exc:
-                logger.warning("No se pudo registrar automáticamente cliente '%s': %s", nuevo_cliente, exc)
-
-        with self._connect() as connection:
             row_act = self.obtener_fila_pedido(connection, pedido_id)
-        return self.map_pedido(row_act)
+            pedido_actualizado = self.map_pedido(row_act)
+
+        if cliente_registrable and self._register_client is not None:
+            try:
+                self._register_client(cliente_registrable)
+            except Exception as exc:
+                logger.warning("No se pudo registrar automáticamente cliente '%s': %s", cliente_registrable, exc)
+
+        return pedido_actualizado

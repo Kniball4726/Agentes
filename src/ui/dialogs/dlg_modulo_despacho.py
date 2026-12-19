@@ -6,7 +6,7 @@ from typing import Any, Callable
 
 import flet as ft
 
-from ...orders import Pedido
+from ...orders import Pedido, es_logistica_local_despachador
 from ..design import grilla_tarjetas_responsiva, par_accion_tarjeta
 from ..theme import ROJO
 from .despacho_acciones import (
@@ -132,6 +132,8 @@ def construir_vista_modulo_despacho(
         despachados = order_store.listar_pedidos_por_estado_despacho(
             estados=("despachado", "entregado"), limit=300
         )
+        if not solo_lectura:
+            despachados = [p for p in despachados if es_logistica_local_despachador(p.logistica)]
         despachados_hoy = [
             p for p in despachados if es_fecha_hoy(p.despachado_at or p.created_at)
         ]
@@ -145,9 +147,11 @@ def construir_vista_modulo_despacho(
             kpi_val_4.value = str(sum(max(1, int(p.bultos or 1)) for p in despachados))
             origen = despachados_hoy if chk_solo_hoy.value else despachados
         else:
-            pendientes = order_store.listar_pedidos_por_estado_despacho(
-                estados=("armado",), limit=300
-            )
+            pendientes = [
+                p
+                for p in order_store.listar_pedidos_por_estado_despacho(estados=("armado",), limit=300)
+                if es_logistica_local_despachador(p.logistica)
+            ]
             mapa_bultos = order_store.obtener_mapa_bultos_escaneados([p.id for p in pendientes])
             kpi_val_1.value = str(len(pendientes))
             kpi_val_2.value = str(
@@ -195,7 +199,7 @@ def construir_vista_modulo_despacho(
             else "Despachador"
         )
         res = interfaz.order_store.registrar_escaneo_bulto_despacho(
-            codigo_qr_o_remito=raw, usuario=usuario_nom
+            codigo_qr_o_remito=raw, usuario=usuario_nom, rol="despachador"
         )
         campo_qr.value = ""
         aplicar_resultado_escaneo_qr(interfaz, res, estado_ui, _fijar_feedback)

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../models/auth_user.dart';
 import '../models/scanner_models.dart';
 import '../services/api_service.dart';
+import '../services/reparto_location_service.dart';
 import '../services/storage_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
@@ -17,6 +18,7 @@ import 'config_screen.dart';
 import 'dispatch_qr_screen.dart';
 import 'guided_plan_screen.dart';
 import 'login_screen.dart';
+import 'reparto_home_screen.dart';
 import 'scanner_session_screen.dart';
 import 'stock_lookup_screen.dart';
 
@@ -165,6 +167,7 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
   void _manejarSesionExpirada() {
     if (!mounted || _redirigiendoPor401) return;
     _redirigiendoPor401 = true;
+    unawaited(RepartoLocationService.stopActiveTracking());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -297,6 +300,7 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
       ),
     );
     if (confirmar != true) return;
+    await RepartoLocationService.stopActiveTracking();
     await _apiService.logout();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
@@ -444,15 +448,54 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
       ),
       body: SafeArea(
         child: _currentUser.isBlockedFromMobileTerminal
-            ? MasterBlockedCard(onLogout: _cerrarSesion)
-            : ListView.separated(
+            ? MasterBlockedCard(onLogout: _cerrarSesion, role: _currentUser.normalizedRole)
+            : ListView(
                 padding: const EdgeInsets.all(14),
-                itemCount: modos.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 10),
-                itemBuilder: (ctx, i) => ScannerModeCard(
-                  mode: modos[i],
-                  onTap: () => _abrirModo(modos[i]),
-                ),
+                children: [
+                  if (_currentUser.canUseCourierDelivery) ...[
+                    Card(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: ListTile(
+                        minVerticalPadding: 14,
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFF1565C0),
+                          child: Icon(Icons.delivery_dining, color: Colors.white),
+                        ),
+                        title: const Text(
+                          'Reparto y Entregas',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: const Text(
+                          'Aceptar pedidos con QR, ver mapa y confirmar entregas',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => RepartoHomeScreen(
+                              apiService: _apiService,
+                              storageService: widget.storageService,
+                              currentUser: _currentUser,
+                              laserMode: _laserMode,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  ...List.generate(
+                    modos.length,
+                    (i) => Padding(
+                      padding: EdgeInsets.only(bottom: i == modos.length - 1 ? 0 : 10),
+                      child: ScannerModeCard(
+                        mode: modos[i],
+                        onTap: () => _abrirModo(modos[i]),
+                      ),
+                    ),
+                  ),
+                ],
               ),
       ),
     );

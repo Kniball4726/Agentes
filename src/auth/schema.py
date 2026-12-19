@@ -14,7 +14,7 @@ from .password import hash_clave, verificar_clave
 
 logger = logging.getLogger(__name__)
 
-AUTH_SCHEMA_VERSION = 3
+AUTH_SCHEMA_VERSION = 5
 ARCHIVO_CLAVE_INICIAL = "PRIMER_INICIO_MASTER.txt"
 
 
@@ -48,7 +48,7 @@ def _publicar_clave_inicial(connection: sqlite3.Connection, usuario: str, clave:
 
 
 def migrar_esquema(connection: sqlite3.Connection) -> None:
-    """Migra la restricción CHECK histórica de roles si faltan 'master', 'picker' o 'despachador'."""
+    """Migra la restricción CHECK histórica de roles si faltan 'master', 'picker', 'despachador', 'cadete' o 'logistica'."""
     row = connection.execute(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"
     ).fetchone()
@@ -56,6 +56,8 @@ def migrar_esquema(connection: sqlite3.Connection) -> None:
         "'master'" not in row[0]
         or "'picker'" not in row[0]
         or "'despachador'" not in row[0]
+        or "'cadete'" not in row[0]
+        or "'logistica'" not in row[0]
     ):
         connection.execute("PRAGMA foreign_keys = OFF")
         connection.execute(
@@ -65,7 +67,7 @@ def migrar_esquema(connection: sqlite3.Connection) -> None:
                 username TEXT NOT NULL COLLATE NOCASE UNIQUE,
                 password_hash TEXT NOT NULL,
                 role TEXT NOT NULL CHECK (
-                    role IN ('master', 'administrador', 'operador', 'consulta', 'picker', 'despachador')
+                    role IN ('master', 'administrador', 'logistica', 'operador', 'consulta', 'picker', 'despachador', 'cadete')
                 ),
                 active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
                 must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1)),
@@ -225,7 +227,7 @@ def _crear_tablas_base(connection: sqlite3.Connection) -> None:
             username TEXT NOT NULL COLLATE NOCASE UNIQUE,
             password_hash TEXT NOT NULL,
             role TEXT NOT NULL CHECK (
-                role IN ('master', 'administrador', 'operador', 'consulta', 'picker', 'despachador')
+                role IN ('master', 'administrador', 'logistica', 'operador', 'consulta', 'picker', 'despachador', 'cadete')
             ),
             active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
             must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1)),
@@ -285,10 +287,24 @@ def _aplicar_migracion_roles_y_columnas(connection: sqlite3.Connection) -> None:
     migrar_columnas(connection)
 
 
+def _migrar_rol_cadete_v4(connection: sqlite3.Connection) -> None:
+    """Actualiza el CHECK de roles para habilitar 'cadete' y restablece índices y triggers."""
+    migrar_esquema(connection)
+    asegurar_indices_y_triggers(connection)
+
+
+def _migrar_rol_logistica_v5(connection: sqlite3.Connection) -> None:
+    """Actualiza el CHECK de roles para habilitar el 8° rol oficial 'logistica' y restablece índices/triggers."""
+    migrar_esquema(connection)
+    asegurar_indices_y_triggers(connection)
+
+
 _AUTH_MIGRATION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "Tablas base de usuarios, intentos y sesiones API", _crear_tablas_base),
     MigrationStep(2, "Migración de CHECK roles y columnas incrementales", _aplicar_migracion_roles_y_columnas),
     MigrationStep(3, "Índices únicos y trigger updated_at de usuarios", asegurar_indices_y_triggers),
+    MigrationStep(4, "Incorporación del 7° rol oficial 'cadete' en CHECK de usuarios", _migrar_rol_cadete_v4),
+    MigrationStep(5, "Incorporación del 8° rol oficial 'logistica' en CHECK de usuarios", _migrar_rol_logistica_v5),
 )
 
 

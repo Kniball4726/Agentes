@@ -50,6 +50,17 @@ La aplicación móvil es **100% nativa en Flutter** e implementa controles de se
 * **Alertas FEFO y Reservas Activas (`WarehouseAlertsSheet`):** Acceso directo desde Catálogo a la lista de lotes `VENCIDO` / `CRITICO <=7d` / `PROXIMO <=30d` y al gestor para consolidar o liberar reservas activas (`pedido` / `ola_picking`).
 * **Gestión de ubicación y códigos (`canEditCatalog`):** Chips de `>= 48dp` en layout adaptable (`Wrap`) para actualizar estantería/posición (ej. `A-02-3`) o vincular códigos de barras numéricos y alfanuméricos.
 
+### 4. Reparto y Entregas con Cadete (`despachador`, Feature 028)
+* **Asignación y aceptación QR en lote:** El rol `administrador` asigna 1..N pedidos desde **Asignar Reparto**. El cadete (`despachador`) escanea los QR por cámara (`mobile_scanner`) o lector láser/manual, selecciona múltiples pedidos y confirma en lote. Los pedidos no escaneados permanecen pendientes asignados a su cuenta.
+* **Mapa de paradas y navegación externa:** Muestra el depósito configurado, pines de paradas aceptadas (`flutter_map` / OSM gratuito), distancia estimada y botón para abrir Google Maps, Waze u OpenStreetMap. Las paradas sin coordenadas se muestran en una lista aparte sin bloquear el cierre.
+* **Seguimiento GPS con consentimiento y corte automático:** Durante el reparto activo solicita permiso explícito, reporta posición periódicamente (throttle `20 s`, `distanceFilter: 30 m`) visible solo para `administrador` en `/mapa-clientes`, y se detiene automáticamente al entregar el último pedido, pausar o cerrar sesión / `401`. Denegar GPS **no** bloquea las entregas.
+* **Cierre simple offline-safe y notificación inmediata:** Registra fecha/hora real (cola FIFO aislada por usuario) y al sincronizar notifica de inmediato por **campanita admin** y **Chat Equipo** dirigido a los administradores activos.
+
+### 5. Acceso remoto seguro con Tailscale (opcional para reparto en calle)
+1. Instala **Tailscale** en la PC Servidor y en el celular del cadete; restringe por **ACLs** para que el rol/tag `tag:cadete` alcance únicamente el puerto `8550`.
+2. Asegura coincidencia TLS/TOFU generando certificado con `tailscale cert <equipo>.<tailnet>.ts.net` (`--ssl-cert` / `--ssl-key`) o regenerando `stockagent.crt` con la IP `100.x.y.z` en SAN.
+3. En el celular, desactiva la optimización de batería para Tailscale y StockAgent Móvil, conecta usando la IP/nombre `.ts.net:8550` sobre HTTPS y valida con **"Probar Conexión"**.
+
 ---
 
 ## 🚀 1. En la PC del Servidor

@@ -82,6 +82,20 @@ def obtener_comandos_rol(rol: str, interfaz: Any) -> list[TipoComando]:
             ("Mercado Libre API (Credenciales)", "Configuración OAuth y sincronización API", ft.Icons.CLOUD_SYNC, ft.Colors.AMBER_600, interfaz.mostrar_sincronizacion_mercadolibre),
             ("Manual de Uso", "Documentación oficial del usuario master en PDF", ft.Icons.MENU_BOOK, ft.Colors.CYAN_400, interfaz.mostrar_manual_usuario),
         ])
+    elif rol == "logistica":
+        comandos.extend([
+            ("Asignar Reparto", "Asignar, reasignar y desasignar pedidos Domicilio / Transporte a cadetes", ft.Icons.DELIVERY_DINING, ROJO, getattr(interfaz, "mostrar_asignacion_reparto", lambda *_a: None)),
+            ("Mapa de Clientes", "Ver mapa con GPS en vivo de cadetes, editar direcciones y geocodificar", ft.Icons.MAP, ft.Colors.BLUE_400, getattr(interfaz, "mostrar_mapa_clientes", lambda *_a: None)),
+            ("Envíos sin entrega", "Supervisar envíos demorados e informar demoras logísticas", ft.Icons.PENDING_ACTIONS, ft.Colors.AMBER_500, getattr(interfaz, "mostrar_envios_sin_entrega", lambda *_a: None)),
+            ("Historial de Pedidos", "Consulta de solo lectura de remitos y estados de despacho", ft.Icons.RECEIPT_LONG, ft.Colors.TEAL_400, interfaz.mostrar_historial_pedidos),
+            ("Manual de Uso", "Documentación oficial del rol logística en PDF", ft.Icons.MENU_BOOK, ft.Colors.CYAN_400, interfaz.mostrar_manual_usuario),
+        ])
+    elif rol == "cadete":
+        comandos.extend([
+            ("Mis Entregas", "Ver pedidos asignados (Domicilio/Transporte) y aceptar por QR", ft.Icons.DELIVERY_DINING, ROJO, getattr(interfaz, "mostrar_mis_entregas_cadete", lambda *_a: None)),
+            ("Mapa de Reparto", "Abrir mapa con tus paradas asignadas y entrega por GPS", ft.Icons.MAP, ft.Colors.BLUE_400, getattr(interfaz, "mostrar_mapa_clientes", lambda *_a: None)),
+            ("Manual de Uso", "Documentación oficial del cadete en PDF", ft.Icons.MENU_BOOK, ft.Colors.CYAN_400, interfaz.mostrar_manual_usuario),
+        ])
     elif rol == "despachador":
         comandos.extend([
             ("Despacho", "Control de despacho QR por bultos y confirmación manual", ft.Icons.LOCAL_SHIPPING, ROJO, interfaz.mostrar_modulo_despacho),

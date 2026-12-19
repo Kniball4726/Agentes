@@ -188,6 +188,11 @@ def construir_dialogo_config_mapa(
         value=str(cfg.deposito_lng),
         width=195,
     )
+    campo_radio_m = ft.TextField(
+        label="Radio geofence entrega (metros, 50–1000)",
+        value=str(cfg.radio_entrega_metros),
+        width=260,
+    )
     sw_geo_dep = ft.Switch(
         label="Ubicar automáticamente la dirección del depósito al guardar",
         value=False,
@@ -213,6 +218,7 @@ def construir_dialogo_config_mapa(
                     raise ValueError(f"No se pudo ubicar el depósito: {geo.mensaje or geo.estado}")
                 dep_lat, dep_lng = geo.lat, geo.lng
 
+            radio_m = int((campo_radio_m.value or "").strip())
             nuevo = store_cfg.guardar(
                 habilitado=bool(sw_habilitado.value),
                 region_defecto=campo_region.value or "",
@@ -221,6 +227,7 @@ def construir_dialogo_config_mapa(
                 deposito_direccion=campo_dep_dir.value or "",
                 deposito_lat=dep_lat,
                 deposito_lng=dep_lng,
+                radio_entrega_metros=radio_m,
             )
             limpiar_cache_rutas()
             order_store = getattr(interfaz, "order_store", None)
@@ -266,6 +273,7 @@ def construir_dialogo_config_mapa(
                 campo_dep_nombre,
                 campo_dep_dir,
                 ft.Row(spacing=8, controls=[campo_dep_lat, campo_dep_lng]),
+                campo_radio_m,
                 sw_geo_dep,
                 msg_err,
             ],

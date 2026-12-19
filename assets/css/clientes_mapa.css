@@ -609,6 +609,22 @@ html[data-theme="dark"] .leaflet-tooltip {
   background: var(--brand-hover);
 }
 
+.sa-cadete-badge {
+  display: inline-block;
+  margin: 4px 0 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+}
+.sa-cadete-badge.ok {
+  background: #059669;
+}
+.sa-cadete-badge.stale {
+  background: #d97706;
+}
+
 @media (max-width: 780px) {
   main {
     flex-direction: column-reverse;
@@ -620,4 +636,49 @@ html[data-theme="dark"] .leaflet-tooltip {
     border-right: none;
     border-top: 1px solid var(--border-subtle);
   }
+}
+
+/* Modo Cadete + Geofencing GPS (Feature 029) */
+.sa-cadete-header {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.sa-cadete-header-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.sa-cadete-header-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.sa-geo-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sa-geo-badge.ok {
+  background: rgba(22, 163, 74, 0.16);
+  color: #16a34a;
+}
+
+.sa-geo-badge.warn {
+  background: rgba(217, 119, 6, 0.16);
+  color: #d97706;
+}
+
+.sa-mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

@@ -24,8 +24,8 @@ from .mapa_clientes_views import (
 )
 
 VARIABLE_KILL_SWITCH = "STOCKAGENT_UI_MAPA_CLIENTES"
-_ROLES_LECTURA = ("administrador", "operador", "despachador", "consulta")
-_ROLES_ESCRITURA = ("administrador", "operador")
+_ROLES_LECTURA = ("administrador", "logistica", "operador", "despachador", "cadete", "consulta")
+_ROLES_ESCRITURA = ("administrador", "logistica", "operador")
 _ROLES_CONFIG = ("administrador", "master")
 
 

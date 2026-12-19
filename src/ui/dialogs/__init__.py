@@ -92,6 +92,14 @@ from .dlg_envios_sin_entrega import (
     envios_sin_entrega_habilitado,
     mostrar_envios_sin_entrega,
 )
+from .dlg_asignacion_reparto import (
+    mostrar_asignacion_reparto,
+    reparto_cadete_habilitado,
+)
+from .dlg_mis_entregas_cadete import (
+    construir_vista_mis_entregas_cadete,
+    mostrar_mis_entregas_cadete,
+)
 from .dlg_mapa_clientes import (
     mapa_clientes_habilitado,
     mostrar_configuracion_mapa,
@@ -125,6 +133,10 @@ __all__ = [
     "mostrar_mapa_clientes",
     "mostrar_configuracion_mapa",
     "mapa_clientes_habilitado",
+    "mostrar_asignacion_reparto",
+    "reparto_cadete_habilitado",
+    "construir_vista_mis_entregas_cadete",
+    "mostrar_mis_entregas_cadete",
     "mostrar_dialogo_gestion_usuarios",
     "mostrar_dialogo_api_keys",
     # Config & Backup & Restauración & Ambientes

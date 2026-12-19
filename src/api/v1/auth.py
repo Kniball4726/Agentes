@@ -3,37 +3,37 @@
 from __future__ import annotations
 
 import time
-from collections import defaultdict
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 
-from ..deps import crear_sesion, get_current_user, get_user_store, require_roles, revocar_sesion
+from ..deps import crear_sesion, get_current_user, get_user_store, require_exact_roles, revocar_sesion
+from ..rate_limit import SlidingWindowRateLimiter
 from ..schemas import ApiKeyCreateRequest, LoginRequest, LoginResponse, UsuarioResponse
 from ...auth import USER_ROLES, UserStore
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
 
-# Rate limiting en memoria por IP
+# Rate limiting en memoria por IP (thread-safe y con poda automática acotada)
 _RATE_LIMIT_WINDOW = 60.0  # 1 minuto
 _MAX_LOGIN_ATTEMPTS_PER_IP = 10
-_ip_attempts: Dict[str, List[float]] = defaultdict(list)
+_login_rate_limiter = SlidingWindowRateLimiter(
+    max_requests=_MAX_LOGIN_ATTEMPTS_PER_IP,
+    window_seconds=_RATE_LIMIT_WINDOW,
+    max_keys=1024,
+    detail="Demasiados intentos de inicio de sesión desde esta dirección IP. Por favor espere 1 minuto.",
+    clock=time.time,
+)
+# Alias retrocompatible para pruebas que reinician `_ip_attempts.clear()`
+_ip_attempts: Dict[str, List[float]] = _login_rate_limiter.buckets
 
 
 def _verificar_rate_limit_ip(ip: str) -> None:
     """Valida que una IP no supere el umbral máximo de intentos por minuto."""
-    ahora = time.time()
-    intentos = _ip_attempts[ip]
-    _ip_attempts[ip] = [t for t in intentos if ahora - t < _RATE_LIMIT_WINDOW]
-    if len(_ip_attempts[ip]) >= _MAX_LOGIN_ATTEMPTS_PER_IP:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Demasiados intentos de inicio de sesión desde esta dirección IP. Por favor espere 1 minuto.",
-        )
-    _ip_attempts[ip].append(ahora)
+    _login_rate_limiter.verificar(ip)
 
 
 @router.post("/login", response_model=LoginResponse, summary="Iniciar sesión")
-async def login(
+def login(
     req: LoginRequest,
     request: Request,
     user_store: UserStore = Depends(get_user_store),
@@ -87,7 +87,7 @@ async def login(
 
 
 @router.get("/me", response_model=UsuarioResponse, summary="Obtener perfil del usuario actual")
-async def me(user_sesion: Dict[str, Any] = Depends(get_current_user)):
+def me(user_sesion: Dict[str, Any] = Depends(get_current_user)):
     """Retorna los datos de la sesión del usuario actualmente autenticado."""
     return UsuarioResponse(
         id=int(user_sesion.get("user_id", 0)),
@@ -99,7 +99,7 @@ async def me(user_sesion: Dict[str, Any] = Depends(get_current_user)):
 
 
 @router.post("/logout", summary="Cerrar sesión")
-async def logout(
+def logout(
     request: Request,
     user_sesion: Dict[str, Any] = Depends(get_current_user),
 ):
@@ -120,11 +120,11 @@ async def logout(
 # --- Endpoints de Gestión de API Keys (B2B / ERP) ---
 
 @router.post("/api-keys", summary="Crear API Key para integración externa (Exclusivo Master)")
-async def crear_api_key(
+def crear_api_key(
     payload: Optional[ApiKeyCreateRequest] = Body(None),
     client_name: Optional[str] = Query(None),
     role: Optional[str] = Query(None),
-    user: Dict[str, Any] = Depends(require_roles("master")),
+    user: Dict[str, Any] = Depends(require_exact_roles("master")),
     user_store: UserStore = Depends(get_user_store),
 ):
     """Genera una nueva API Key para conectar ERPs o scripts externos (acepta JSON body preferentemente)."""
@@ -151,8 +151,8 @@ async def crear_api_key(
 
 
 @router.get("/api-keys", summary="Listar API Keys registradas (Exclusivo Master)")
-async def listar_api_keys(
-    user: Dict[str, Any] = Depends(require_roles("master")),
+def listar_api_keys(
+    user: Dict[str, Any] = Depends(require_exact_roles("master")),
     user_store: UserStore = Depends(get_user_store),
 ):
     """Lista las claves de integración registradas con su estado y fecha de último uso."""
@@ -161,9 +161,9 @@ async def listar_api_keys(
 
 
 @router.delete("/api-keys/{key_hash}", summary="Revocar API Key (Exclusivo Master)")
-async def revocar_api_key(
+def revocar_api_key(
     key_hash: str,
-    user: Dict[str, Any] = Depends(require_roles("master")),
+    user: Dict[str, Any] = Depends(require_exact_roles("master")),
     user_store: UserStore = Depends(get_user_store),
 ):
     """Revoca el acceso a una clave de integración externa."""

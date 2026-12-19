@@ -16,6 +16,28 @@ LOGISTICA_OPCIONES: tuple[str, ...] = (
     "Canje",
 )
 
+# Separación operativa estricta (Feature 029 / ADR-0001):
+# - Cadete (reparto externo vía Tailscale): exclusivamente Domicilio y Transporte.
+# - Despachador (entregas en local/muelle): el resto de las logísticas.
+LOGISTICAS_CADETE: tuple[str, ...] = ("Domicilio", "Transporte")
+LOGISTICAS_LOCAL_DESPACHADOR: tuple[str, ...] = (
+    "Centro de distribución",
+    "Comisionista",
+    "Mabel",
+    "Canje",
+)
+
+
+def es_logistica_cadete(logistica: str | None) -> bool:
+    """Retorna True si la logística pertenece al circuito externo del rol `cadete`."""
+    norm = (logistica or "").strip().casefold()
+    return any(norm == opt.casefold() for opt in LOGISTICAS_CADETE)
+
+
+def es_logistica_local_despachador(logistica: str | None) -> bool:
+    """Retorna True si la logística corresponde a entregas en local del rol `despachador`."""
+    return not es_logistica_cadete(logistica)
+
 ESTADOS_DESPACHO: tuple[str, ...] = ("armado", "despachado", "entregado")
 CANAL_PEDIDO_OPCIONES: tuple[str, ...] = ("mayorista", "mercado_libre", "full", "canje", "otro")
 _COLUMNAS_DESPACHO = "numero_guia, estado_despacho, despachado_at, despachado_por, entregado_at, entregado_por"

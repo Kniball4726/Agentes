@@ -23,7 +23,7 @@ def _crear_pedido(orders: OrderStore, nota: str, items: list[tuple[str, str, int
         numero_pedido=nota,
         cliente="Cliente SLA",
         bultos=1,
-        logistica="Domicilio",
+        logistica="Comisionista",
         armador="Armador 1",
         tipo_archivo="pdf",
         nombre_archivo=f"{nota}.pdf",

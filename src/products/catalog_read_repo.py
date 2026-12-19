@@ -102,9 +102,22 @@ class CatalogReadRepository:
                 """
             ).fetchall()
 
-    def list_products(self, solo_activos: bool = False) -> list[sqlite3.Row]:
-        """Lista todos los productos del catálogo junto con sus métricas de stock."""
+    def list_products(
+        self,
+        solo_activos: bool = False,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[sqlite3.Row]:
+        """Lista productos del catálogo junto con sus métricas de stock (con paginación SQL opcional)."""
         where_clause = "WHERE product.active = 1" if solo_activos else ""
+        paginacion_sql = ""
+        params: list[int] = []
+        if limit is not None:
+            lim = max(1, int(limit))
+            off = max(0, int(offset))
+            paginacion_sql = "LIMIT ? OFFSET ?"
+            params.extend([lim, off])
         with closing(self._connect()) as connection:
             return connection.execute(
                 f"""
@@ -125,7 +138,9 @@ class CatalogReadRepository:
                 {where_clause}
                 GROUP BY product.code, product.name, product.stock, product.active, product.stock_minimo, product.stock_maximo, product.stock_fisico, product.cod_barras, product.ubicacion
                 ORDER BY display_order, product.code
-                """
+                {paginacion_sql}
+                """,
+                tuple(params),
             ).fetchall()
 
     def buscar_productos(self, termino: str, limite: int = 50) -> list[sqlite3.Row]:

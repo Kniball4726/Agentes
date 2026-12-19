@@ -117,8 +117,18 @@ class ProductStore:
     def list_catalog_rows(self, include_inactive: bool = False) -> list[sqlite3.Row]:
         return self.catalog_read.list_catalog_rows(include_inactive=include_inactive)
 
-    def list_products(self, solo_activos: bool = False) -> list[sqlite3.Row]:
-        return self.catalog_read.list_products(solo_activos=solo_activos)
+    def list_products(
+        self,
+        solo_activos: bool = False,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[sqlite3.Row]:
+        return self.catalog_read.list_products(
+            solo_activos=solo_activos,
+            limit=limit,
+            offset=offset,
+        )
 
     def buscar_productos(self, termino: str, limite: int = 50) -> list[sqlite3.Row]:
         return self.catalog_read.buscar_productos(termino, limite=limite)

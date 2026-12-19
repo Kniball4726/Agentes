@@ -7,6 +7,7 @@ import '../models/inventory_result.dart';
 import '../models/oms_models.dart';
 import '../models/order_dispatch.dart';
 import '../models/product_item.dart';
+import '../models/reparto_models.dart';
 import '../models/scanner_models.dart';
 import '../models/server_config.dart';
 import '../models/warehouse_fefo.dart';
@@ -14,6 +15,7 @@ import 'storage_service.dart';
 import 'tls_pinning_service.dart';
 
 part 'api_oms_extension.dart';
+part 'api_reparto_extension.dart';
 part 'api_scanner_extension.dart';
 part 'api_warehouse_extension.dart';
 

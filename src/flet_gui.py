@@ -207,6 +207,8 @@ class InterfazFlet:
     mostrar_gestion_clientes = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_mapa_clientes = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_configuracion_mapa = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
+    mostrar_asignacion_reparto = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
+    mostrar_mis_entregas_cadete = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_crear_pedido = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_historial_pedidos = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())
     mostrar_centro_reportes = _Delegado("dialog_coord", lambda h: h._crear_dialog_coord())

@@ -395,6 +395,21 @@ def construir_manual_administrador(ruta_destino: Path) -> Path:
                 "resultado_obtenido": "Cobertura geográfica centralizada de la cartera sin API Keys ni cargos de facturación.",
                 "validaciones_advertencias": "Respeta SoD: Despachador y Consulta operan en solo lectura; Picker no tiene acceso; Master solo puede editar la configuración global. Kill switch: <code>STOCKAGENT_UI_MAPA_CLIENTES=0</code>.",
             },
+            {
+                "nombre_boton": "🛵 Supervisión de Reparto (Solo Lectura), Geofencing y GPS en Vivo",
+                "icono_str": "[🛵 Reparto]",
+                "modulo": "SUPERVISIÓN Y REPARTO EN CALLE",
+                "proposito_funcional": "Permite al Administrador supervisar en <b>solo lectura</b> las asignaciones de reparto gestionadas exclusivamente por el rol <b>Logística</b> (ADR-0002 · Opción B), configurar el radio de proximidad GPS (<b>200 m</b> por defecto, rango 50–1000 m), seguir la <b>última posición GPS en vivo</b> en el Mapa de Clientes y recibir notificaciones inmediatas por <b>campanita</b> y <b>Chat Equipo</b> (con alerta destacada si el cadete registró una entrega por excepción fuera de radio).",
+                "datos_modificados": "Solo lectura en asignaciones; configuración de `radio_entrega_metros` en `maps_config.json` y gestión de cuentas `Logística`/`Cadete` en `usuarios.sqlite3`.",
+                "pasos_procedimiento": [
+                    "En <b>'Gestionar usuarios'</b>, crear y mantener cuentas activas con rol <b>Logística</b> (quien asigna repartos) y <b>Cadete</b> (quien entrega en calle).",
+                    "Abrir <b>'Asignar Reparto'</b> en modo supervisión solo lectura para auditar qué pedidos tiene cada cadete y su estado (pendiente QR, en reparto, entregado).",
+                    "Ajustar opcionalmente el radio de geofencing desde <b>'Mapa de Clientes (Config)'</b> (50 a 1000 metros).",
+                    "Abrir <b>'Mapa de Clientes'</b> para seguir en vivo a los cadetes con reparto activo y revisar en campanita/Chat Equipo cualquier entrega confirmada o alerta de excepción fuera de radio.",
+                ],
+                "resultado_obtenido": "Supervisión gerencial limpia con Segregación de Funciones estricta frente a la asignación operativa delegada a Logística.",
+                "validaciones_advertencias": "Por SoD estricto (Opción B), el Administrador no asigna ni desasigna pedidos a cadetes (operación exclusiva de <b>Logística</b>). Kill switch: <code>STOCKAGENT_UI_REPARTO_CADETE=0</code>.",
+            },
         ],
         page_break=True,
     )

@@ -2,9 +2,13 @@
 
 from .models import (
     LOGISTICA_OPCIONES,
+    LOGISTICAS_CADETE,
+    LOGISTICAS_LOCAL_DESPACHADOR,
     ESTADOS_DESPACHO,
     _COLUMNAS_DESPACHO,
     calcular_hash_archivo,
+    es_logistica_cadete,
+    es_logistica_local_despachador,
     Cliente,
     CierreJornada,
     CierreMercado,
@@ -52,6 +56,20 @@ from .customer_notifications import (
     detectar_tipo_aviso_sugerido,
     registrar_notificacion_cliente_oms,
 )
+from .delivery_assignment_repo import (
+    ESTADOS_ASIGNACION_REPARTO,
+    UMBRAL_GPS_DESACTUALIZADO_SEG,
+    DeliveryAssignmentRepository,
+)
+from .delivery_geofence import (
+    GEOFENCE_DENTRO_RADIO,
+    GEOFENCE_FUERA_DE_RADIO,
+    GEOFENCE_SIN_COORDENADAS,
+    GEOFENCE_SIN_GPS,
+    ResultadoGeofence,
+    evaluar_geofence_entrega,
+)
+from .delivery_notifications import notificar_entrega_reparto_admin
 from .dispatch_repo import DispatchRepository
 from .envio_alertas import (
     MAX_UMBRAL_HORAS,
@@ -105,9 +123,13 @@ from .store import OrderStore
 
 __all__ = [
     "LOGISTICA_OPCIONES",
+    "LOGISTICAS_CADETE",
+    "LOGISTICAS_LOCAL_DESPACHADOR",
     "ESTADOS_DESPACHO",
     "_COLUMNAS_DESPACHO",
     "calcular_hash_archivo",
+    "es_logistica_cadete",
+    "es_logistica_local_despachador",
     "inicializar_esquema_pedidos",
     "consolidar_ola_picking",
     "crear_y_reservar_ola_picking",
@@ -164,6 +186,16 @@ __all__ = [
     "registrar_notificacion_cliente_oms",
     "DEFAULT_SLA_ALERTA_TEMPRANA_HORAS",
     "DEFAULT_SLA_ESTANCADOS_HORAS",
+    "ESTADOS_ASIGNACION_REPARTO",
+    "UMBRAL_GPS_DESACTUALIZADO_SEG",
+    "DeliveryAssignmentRepository",
+    "GEOFENCE_DENTRO_RADIO",
+    "GEOFENCE_FUERA_DE_RADIO",
+    "GEOFENCE_SIN_COORDENADAS",
+    "GEOFENCE_SIN_GPS",
+    "ResultadoGeofence",
+    "evaluar_geofence_entrega",
+    "notificar_entrega_reparto_admin",
     "DispatchRepository",
     "ESTADOS_CICLO_OMS",
     "ESTADOS_ESTANCABLES_SLA",

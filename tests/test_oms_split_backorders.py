@@ -45,7 +45,7 @@ def _crear_pedido(
         numero_pedido=f"NUM-{nota}",
         cliente="Cliente Mayorista SA",
         bultos=1,
-        logistica="Transporte",
+        logistica="Comisionista",
         armador="op1",
         tipo_archivo="pdf",
         nombre_archivo=f"{nota}.pdf",

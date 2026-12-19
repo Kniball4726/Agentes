@@ -71,7 +71,7 @@ def _traducir_error_dominio(exc: Exception) -> HTTPException:
     response_model=EscanerMotivosResponse,
     summary="Listar motivos canónicos de Entrada/Salida Rápida y lotes de carga",
 )
-async def obtener_motivos_escaner(
+def obtener_motivos_escaner(
     _user: Dict[str, Any] = Depends(require_exact_roles(*_ROLES_STOCK_MOVIL)),
 ) -> EscanerMotivosResponse:
     return EscanerMotivosResponse(
@@ -86,7 +86,7 @@ async def obtener_motivos_escaner(
     response_model=EscanerLoteResponse,
     summary="Registrar carga de productos / ingreso de fábrica por escáner móvil",
 )
-async def registrar_carga_productos_movil(
+def registrar_carga_productos_movil(
     req: EscanerLoteRequest,
     request: Request,
     product_store: ProductStore = Depends(get_product_store),
@@ -115,7 +115,7 @@ async def registrar_carga_productos_movil(
     response_model=EscanerLoteResponse,
     summary="Descontar lote de Mercado Libre escaneado desde terminal móvil",
 )
-async def registrar_mercado_libre_movil(
+def registrar_mercado_libre_movil(
     req: EscanerLoteRequest,
     request: Request,
     product_store: ProductStore = Depends(get_product_store),
@@ -145,7 +145,7 @@ async def registrar_mercado_libre_movil(
     response_model=EscanerLoteResponse,
     summary="Descontar lote de Mercado Full escaneado desde terminal móvil",
 )
-async def registrar_mercado_full_movil(
+def registrar_mercado_full_movil(
     req: EscanerLoteRequest,
     request: Request,
     product_store: ProductStore = Depends(get_product_store),
@@ -175,7 +175,7 @@ async def registrar_mercado_full_movil(
     response_model=EscanerMovimientoRapidoResponse,
     summary="Registrar Entrada Rápida (+ Stock) con motivo obligatorio desde móvil",
 )
-async def registrar_entrada_rapida_movil(
+def registrar_entrada_rapida_movil(
     req: EscanerMovimientoRapidoRequest,
     request: Request,
     product_store: ProductStore = Depends(get_product_store),
@@ -207,7 +207,7 @@ async def registrar_entrada_rapida_movil(
     response_model=EscanerMovimientoRapidoResponse,
     summary="Registrar Salida Rápida (- Stock) con motivo obligatorio desde móvil",
 )
-async def registrar_salida_rapida_movil(
+def registrar_salida_rapida_movil(
     req: EscanerMovimientoRapidoRequest,
     request: Request,
     product_store: ProductStore = Depends(get_product_store),

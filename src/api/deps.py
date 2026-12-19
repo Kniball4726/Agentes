@@ -48,7 +48,7 @@ logger = logging.getLogger("stockagent.api.deps")
 security_bearer = HTTPBearer(auto_error=False)
 
 
-async def get_current_user(
+def get_current_user(
     auth_header: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
     x_token: Optional[str] = Header(None, alias="X-Auth-Token"),
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
@@ -89,7 +89,7 @@ async def get_current_user(
     return resolver_sesion_activa(token, user_store)
 
 
-async def get_optional_current_user(
+def get_optional_current_user(
     auth_header: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
     x_token: Optional[str] = Header(None, alias="X-Auth-Token"),
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
@@ -99,7 +99,7 @@ async def get_optional_current_user(
     if not (auth_header and auth_header.credentials) and not x_token and not (x_api_key and x_api_key.strip()):
         return None
     try:
-        return await get_current_user(
+        return get_current_user(
             auth_header=auth_header,
             x_token=x_token,
             x_api_key=x_api_key,
@@ -109,7 +109,7 @@ async def get_optional_current_user(
         return None
 
 
-async def require_document_access(
+def require_document_access(
     request: Request,
     auth_header: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
     x_token: Optional[str] = Header(None, alias="X-Auth-Token"),
@@ -119,7 +119,7 @@ async def require_document_access(
 ) -> Dict[str, Any]:
     """Exige sesión API válida o token efímero `dt` emitido para el recurso solicitado."""
     if (auth_header and auth_header.credentials) or x_token or (x_api_key and x_api_key.strip()):
-        return await get_current_user(
+        return get_current_user(
             auth_header=auth_header,
             x_token=x_token,
             x_api_key=x_api_key,
@@ -148,7 +148,7 @@ async def require_document_access(
 
 def require_roles(*roles_permitidos: str):
     """Filtro de autorización por rol de usuario."""
-    async def _role_checker(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
+    def _role_checker(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
         rol = user.get("role", "")
         if rol == "master":
             return user
@@ -163,7 +163,7 @@ def require_roles(*roles_permitidos: str):
 
 def require_exact_roles(*roles_permitidos: str):
     """Filtro SoD estricto (allow-list exacta, sin bypass implícito para `master`)."""
-    async def _exact_role_checker(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
+    def _exact_role_checker(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
         rol = str(user.get("role", "")).strip().lower()
         if rol not in roles_permitidos:
             raise HTTPException(

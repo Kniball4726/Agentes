@@ -96,17 +96,23 @@ class ScannerModeCard extends StatelessWidget {
   }
 }
 
-/// Pantalla informativa de restricción SoD para el rol MASTER en el Terminal Lector.
+/// Pantalla informativa de restricción SoD para roles exclusivamente Web/Escritorio (`master`, `logistica`).
 class MasterBlockedCard extends StatelessWidget {
   final VoidCallback onLogout;
+  final String role;
 
   const MasterBlockedCard({
     super.key,
     required this.onLogout,
+    this.role = 'master',
   });
 
   @override
   Widget build(BuildContext context) {
+    final isLogistica = role.trim().toLowerCase() == 'logistica';
+    final detalle = isLogistica
+        ? 'El rol LOGÍSTICA coordina asignaciones de reparto, direcciones y seguimiento GPS desde la versión Web/Escritorio y no opera la app móvil.'
+        : 'El rol MASTER administra seguridad, auditoría e infraestructura desde la versión Web/Escritorio y no opera el terminal lector de depósito.';
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -128,8 +134,8 @@ class MasterBlockedCard extends StatelessWidget {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'El rol MASTER administra seguridad, auditoría e infraestructura desde la versión Web/Escritorio y no opera el terminal lector de depósito.',
+                Text(
+                  detalle,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),

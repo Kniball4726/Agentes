@@ -89,10 +89,26 @@ class _RegistroConexionesMiddleware:
     """Middleware ASGI de trazabilidad estructurada (request_id, latencia y status HTTP)."""
 
     _INTERVALO_AVISO_S = 30.0
+    _TTL_AVISO_S = 600.0
+    _MAX_CLIENTES_AVISO = 1024
     _ultimo_aviso: dict[str, float] = {}
 
     def __init__(self, app):
         self.app = app
+
+    @classmethod
+    def _podar_avisos_si_corresponde(cls, ahora: float) -> None:
+        if len(cls._ultimo_aviso) < cls._MAX_CLIENTES_AVISO:
+            return
+        corte = ahora - cls._TTL_AVISO_S
+        expirados = [ip for ip, ts in cls._ultimo_aviso.items() if ts <= corte]
+        for ip in expirados:
+            cls._ultimo_aviso.pop(ip, None)
+        if len(cls._ultimo_aviso) >= cls._MAX_CLIENTES_AVISO:
+            ordenados = sorted(cls._ultimo_aviso.items(), key=lambda par: par[1])
+            excedente = len(cls._ultimo_aviso) - cls._MAX_CLIENTES_AVISO + 1
+            for ip, _ in ordenados[:excedente]:
+                cls._ultimo_aviso.pop(ip, None)
 
     def _registrar_actividad_y_tray(self, scope) -> tuple[str, str, str | None]:
         cliente = "desconocido"
@@ -110,6 +126,7 @@ class _RegistroConexionesMiddleware:
                     cliente_ws_abierto(cliente)
                     cliente_ws = cliente
                 ahora = time.monotonic()
+                self._podar_avisos_si_corresponde(ahora)
                 ultimo = self._ultimo_aviso.get(cliente, 0.0)
                 if es_ws or ahora - ultimo >= self._INTERVALO_AVISO_S:
                     self._ultimo_aviso[cliente] = ahora

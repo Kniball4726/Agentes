@@ -6,7 +6,7 @@ import sqlite3
 from typing import Any, Callable, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from ..deps import get_product_store, require_roles
+from ..deps import get_product_store, require_exact_roles
 from ..schemas import (
     ActualizarUbicacionRequest,
     AsignarUbicacionRequest,
@@ -58,18 +58,20 @@ def _row_to_producto(row: sqlite3.Row, stock_reservado: int = 0) -> ProductoItem
 
 
 @router.get("/buscar", response_model=BuscarProductosResponse, summary="Buscar productos por texto o código")
-async def buscar_productos(
+def buscar_productos(
     q: str = Query("", description="Término de búsqueda (nombre, código interno o código de barras)"),
     limit: int = Query(50, ge=1, le=200, description="Cantidad máxima de resultados"),
+    offset: int = Query(0, ge=0, le=10000, description="Desplazamiento inicial para paginación"),
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker", "consulta")),
 ):
     """Busca productos en el catálogo por coincidencia de texto, SKU o código de barras."""
     termino = q.strip()
     if termino:
-        rows = product_store.buscar_productos(termino, limite=limit)
+        rows = product_store.buscar_productos(termino, limite=limit + offset)
+        rows = rows[offset : offset + limit] if offset > 0 else rows[:limit]
     else:
-        rows = product_store.list_products()[:limit]
+        rows = product_store.list_products(limit=limit, offset=offset)
 
     cods = [str(r["code"]).strip() for r in rows]
     mapa_reservas = product_store.obtener_mapa_reservas_activas(cods) if cods else {}
@@ -78,16 +80,18 @@ async def buscar_productos(
 
 
 @router.get("/reservas", summary="Listar reservas de stock activas o históricas")
-async def listar_reservas(
+def listar_reservas(
     estado: Optional[str] = Query("activa", description="activa | consolidada | liberada"),
     referencia_tipo: Optional[str] = Query(None, description="Tipo de referencia (ej: ola_picking)"),
     referencia_id: Optional[str] = Query(None, description="Identificador de referencia"),
     codigo: Optional[str] = Query(None, description="Filtrar por código SKU"),
+    limit: int = Query(200, ge=1, le=500, description="Cantidad máxima de reservas a devolver"),
+    offset: int = Query(0, ge=0, le=10000, description="Desplazamiento inicial para paginación"),
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker", "consulta")),
 ):
     """Lista las reservas de inventario separando stock comprometido en picking de stock libre."""
-    reservas = _ejecutar_operacion_deposito(
+    reservas_todas = _ejecutar_operacion_deposito(
         lambda: product_store.listar_reservas(
             estado=estado,
             referencia_tipo=referencia_tipo,
@@ -95,14 +99,15 @@ async def listar_reservas(
             product_code=codigo,
         )
     )
+    reservas = reservas_todas[offset : offset + limit]
     return {"ok": True, "total": len(reservas), "reservas": reservas}
 
 
 @router.post("/reservas", summary="Reservar stock contra disponibilidad neta")
-async def crear_reserva_stock(
+def crear_reserva_stock(
     req: CrearReservaRequest,
     product_store: ProductStore = Depends(get_product_store),
-    user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker")),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker")),
 ):
     """Bloquea stock disponible para evitar sobre-asignación concurrente durante picking."""
     usuario = str(user.get("username", "api") or "api")
@@ -123,10 +128,10 @@ async def crear_reserva_stock(
 
 
 @router.post("/reservas/consolidar", summary="Consolidar reserva de stock")
-async def consolidar_reserva_stock(
+def consolidar_reserva_stock(
     req: ConsolidarReservaRequest,
     product_store: ProductStore = Depends(get_product_store),
-    user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker")),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker")),
 ):
     """Consolida reservas activas descontando opcionalmente el stock físico y lotes FEFO."""
     usuario = str(user.get("username", "api") or "api")
@@ -144,10 +149,10 @@ async def consolidar_reserva_stock(
 
 
 @router.post("/reservas/liberar", summary="Liberar reservas activas")
-async def liberar_reserva_stock(
+def liberar_reserva_stock(
     req: LiberarReservaRequest,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker")),
 ):
     """Libera reservas activas devolviendo inmediatamente unidades al saldo disponible."""
     resultado = _ejecutar_operacion_deposito(
@@ -162,26 +167,29 @@ async def liberar_reserva_stock(
 
 
 @router.get("/lotes/proximos-vencer", summary="Alertas de lotes próximos a vencer o vencidos (FEFO)")
-async def listar_lotes_proximos_vencer(
+def listar_lotes_proximos_vencer(
     dias: int = Query(30, ge=0, le=3650, description="Ventana de días hacia adelante"),
     incluir_vencidos: bool = Query(True, description="Incluir lotes ya vencidos con saldo"),
+    limit: int = Query(200, ge=1, le=500, description="Cantidad máxima de lotes a devolver"),
+    offset: int = Query(0, ge=0, le=10000, description="Desplazamiento inicial para paginación"),
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker", "consulta")),
 ):
     """Lista lotes ordenados por fecha de vencimiento próxima para control FEFO."""
-    alertas = product_store.listar_lotes_proximos_vencer(
+    alertas_todas = product_store.listar_lotes_proximos_vencer(
         dias=dias,
         incluir_vencidos=incluir_vencidos,
         solo_con_stock=True,
     )
+    alertas = alertas_todas[offset : offset + limit]
     return {"ok": True, "total": len(alertas), "lotes": alertas}
 
 
 @router.get("/{codigo_o_barcode}", response_model=ProductoItemResponse, summary="Obtener producto por SKU o Código de Barras")
-async def obtener_producto(
+def obtener_producto(
     codigo_o_barcode: str,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker", "consulta")),
 ):
     """Localiza un producto de forma inmediata por su código de barras escaneado o su SKU."""
     prod = product_store.find_product_by_code_or_barcode(codigo_o_barcode)
@@ -196,11 +204,11 @@ async def obtener_producto(
 
 
 @router.put("/{codigo}/ubicacion", summary="Actualizar ubicación física de estantería")
-async def actualizar_ubicacion(
+def actualizar_ubicacion(
     codigo: str,
     req: ActualizarUbicacionRequest,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador")),
 ):
     """Asigna o modifica la ubicación física de un producto en el depósito (ej: A-01-2)."""
     ok = product_store.actualizar_ubicacion(codigo, req.ubicacion)
@@ -218,11 +226,11 @@ async def actualizar_ubicacion(
 
 
 @router.put("/{codigo}/codigo-barras", summary="Asociar código de barras a un producto")
-async def asociar_codigo_barras(
+def asociar_codigo_barras(
     codigo: str,
     req: AsociarBarcodeRequest,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador")),
 ):
     """Asocia un código de barras (EAN-13, QR) escaneado con la cámara a un SKU existente."""
     prod = product_store.get_product(codigo)
@@ -242,10 +250,10 @@ async def asociar_codigo_barras(
 
 
 @router.get("/{codigo}/stock", summary="Consulta rápida de saldo de inventario (B2B / ERP / API Key)")
-async def obtener_stock_producto(
+def obtener_stock_producto(
     codigo: str,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker", "consulta")),
 ):
     """Retorna el saldo de inventario disponible y reservado para un SKU específico."""
     prod = product_store.find_product_by_code_or_barcode(codigo)
@@ -271,10 +279,10 @@ async def obtener_stock_producto(
 
 
 @router.get("/{codigo}/ubicaciones", summary="Listar ubicaciones multi-zona de un SKU")
-async def listar_ubicaciones_producto(
+def listar_ubicaciones_producto(
     codigo: str,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker", "consulta")),
 ):
     """Retorna resumen de stock y todas las zonas (`picking`, `pulmon`, `pallet`) del SKU."""
     resumen = _ejecutar_operacion_deposito(
@@ -285,11 +293,11 @@ async def listar_ubicaciones_producto(
 
 
 @router.post("/{codigo}/ubicaciones", summary="Asignar o actualizar ubicación multi-zona")
-async def asignar_ubicacion_producto(
+def asignar_ubicacion_producto(
     codigo: str,
     req: AsignarUbicacionRequest,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador")),
 ):
     """Registra o actualiza una ubicación (`picking`, `pulmon`, `pallet`, etc.) para el SKU."""
     ubic = _ejecutar_operacion_deposito(
@@ -306,11 +314,11 @@ async def asignar_ubicacion_producto(
 
 
 @router.post("/{codigo}/ubicaciones/transferir", summary="Transferir stock entre ubicaciones internas")
-async def transferir_ubicacion_producto(
+def transferir_ubicacion_producto(
     codigo: str,
     req: TransferirUbicacionRequest,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker")),
 ):
     """Traslada existencias entre bins del mismo SKU (ej. reposición `pulmon` -> `picking`)."""
     resultado = _ejecutar_operacion_deposito(
@@ -327,12 +335,12 @@ async def transferir_ubicacion_producto(
 
 
 @router.get("/{codigo}/lotes", summary="Listar lotes de un SKU en orden FEFO")
-async def listar_lotes_producto(
+def listar_lotes_producto(
     codigo: str,
     solo_disponibles: bool = Query(False, description="Solo lotes activos con stock > 0"),
     ubicacion: Optional[str] = Query(None, description="Filtrar por ubicación específica"),
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker", "consulta")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker", "consulta")),
 ):
     """Lista lotes ordenados FEFO (próximos a vencer primero)."""
     resumen = _ejecutar_operacion_deposito(
@@ -347,11 +355,11 @@ async def listar_lotes_producto(
 
 
 @router.post("/{codigo}/lotes", summary="Registrar o actualizar lote con vencimiento FEFO")
-async def registrar_lote_producto(
+def registrar_lote_producto(
     codigo: str,
     req: RegistrarLoteRequest,
     product_store: ProductStore = Depends(get_product_store),
-    _user: Dict[str, Any] = Depends(require_roles("operador", "administrador")),
+    _user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador")),
 ):
     """Crea o actualiza un lote con fecha de vencimiento (`YYYY-MM-DD`) y ubicación."""
     lote = _ejecutar_operacion_deposito(
@@ -370,11 +378,11 @@ async def registrar_lote_producto(
 
 
 @router.post("/{codigo}/lotes/consumir-fefo", summary="Consumir unidades por regla FEFO")
-async def consumir_lotes_fefo_producto(
+def consumir_lotes_fefo_producto(
     codigo: str,
     req: ConsumirLotesFefoRequest,
     product_store: ProductStore = Depends(get_product_store),
-    user: Dict[str, Any] = Depends(require_roles("operador", "administrador", "picker")),
+    user: Dict[str, Any] = Depends(require_exact_roles("operador", "administrador", "picker")),
 ):
     """Consume stock siguiendo estricto orden FEFO (primer vencimiento, primera salida)."""
     usuario = str(user.get("username", "api") or "api")

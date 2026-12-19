@@ -88,7 +88,7 @@ class TestEtapaCDespachoYContratosMoviles(unittest.TestCase):
             num_ped=remito,
             cli="Cliente Móvil",
             bultos_val=bultos,
-            log="Domicilio",
+            log="Comisionista",
             f_retiro="Sin fecha",
             armador_nom="Operario Web",
             es_agregado=False,

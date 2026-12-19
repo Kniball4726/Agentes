@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 TODOS_LOS_ROLES = frozenset(
-    {"master", "administrador", "operador", "picker", "despachador", "consulta"}
+    {"master", "administrador", "logistica", "operador", "picker", "despachador", "cadete", "consulta"}
 )
 
 
@@ -48,6 +48,8 @@ ALIAS_BOTONES: dict[str, str] = {
     "crear etiqueta qr": "crear etiqueta",
     "buscar pedidos": "buscador de pedidos del panel",
     "buscador de pedidos": "buscador de pedidos del panel",
+    "mapa de reparto": "mapa de clientes",
+    "mapa gps": "mapa de clientes",
     "mercado libre api (credenciales)": "sincronizar mercado libre (api)",
 }
 
@@ -415,8 +417,8 @@ FICHAS_AYUDA_BOTONES: tuple[FichaAyudaBoton, ...] = (
             "Si corresponde a tu rol, editá datos operativos o desarmá el pedido devolviendo stock.",
         ),
         resultado="Trazabilidad completa de pedidos sin inconsistencias de inventario.",
-        advertencias="Desarmar restituye stock; Eliminar es baja administrativa sin doble restitución. Consulta es solo lectura.",
-        roles_permitidos=frozenset({"administrador", "operador", "consulta"}),
+        advertencias="Desarmar restituye stock; Eliminar es baja administrativa sin doble restitución. Consulta y Logística operan en solo lectura.",
+        roles_permitidos=frozenset({"administrador", "logistica", "operador", "consulta"}),
     ),
     FichaAyudaBoton(
         id_boton="cierres_operarios",
@@ -506,10 +508,10 @@ FICHAS_AYUDA_BOTONES: tuple[FichaAyudaBoton, ...] = (
         ),
         resultado="Envíos sin confirmación de recepción bajo control, con trazabilidad de cada acción.",
         advertencias=(
-            "La demora solo la declaran Administrador y Despachador; el estado del envío no cambia. "
+            "La demora la declaran Administrador, Logística y Despachador; el estado del envío no cambia. "
             "Se deshabilita con STOCKAGENT_UI_ENVIOS_SIN_ENTREGA=0."
         ),
-        roles_permitidos=frozenset({"administrador", "operador", "despachador", "consulta"}),
+        roles_permitidos=frozenset({"administrador", "logistica", "operador", "despachador", "consulta"}),
     ),
     FichaAyudaBoton(
         id_boton="umbrales_entrega",
@@ -818,19 +820,49 @@ FICHAS_AYUDA_BOTONES: tuple[FichaAyudaBoton, ...] = (
         atajo="F2 / Ctrl+K",
     ),
     FichaAyudaBoton(
+        id_boton="asignar_reparto",
+        nombre="Asignar Reparto",
+        seccion="LOGÍSTICA Y REPARTO",
+        resumen="Asigna pedidos Domicilio/Transporte a usuarios con rol cadete (exclusivo Logística; Admin supervisa solo lectura).",
+        proposito="Permite al rol Logística asignar, reasignar y desasignar lotes de pedidos Domicilio o Transporte a usuarios activos con rol cadete; el Administrador accede en modo supervisión de solo lectura.",
+        pasos=(
+            "Como Logística, abrí 'Asignar Reparto' y elegí un usuario activo con rol cadete.",
+            "Marcá uno o varios pedidos precargados de logística Domicilio o Transporte y pulsá 'Asignar seleccionados'.",
+            "Seguí las entregas en la lista inferior (o en el Mapa de Clientes con GPS en vivo) y recibí avisos inmediatos en Chat Equipo (con alerta destacada ante excepciones fuera de radio).",
+        ),
+        resultado="Hoja de reparto asignada al cadete con trazabilidad completa, validación de proximidad GPS y corte automático al finalizar.",
+        advertencias="SoD estricto (ADR-0002): solo Logística puede asignar/reasignar/desasignar; Administrador supervisa en solo lectura. Kill switch: STOCKAGENT_UI_REPARTO_CADETE=0.",
+        roles_permitidos=frozenset({"logistica", "administrador"}),
+    ),
+    FichaAyudaBoton(
+        id_boton="mis_entregas_cadete",
+        nombre="Mis Entregas",
+        seccion="REPARTO",
+        resumen="Listado privado de pedidos asignados al cadete (Domicilio/Transporte), aceptación QR y mapa GPS.",
+        proposito="Muestra exclusivamente los pedidos asignados a tu cuenta de cadete, permite aceptarlos por QR/remito y abrir el Mapa de Reparto para confirmar cada entrega al llegar al domicilio del cliente.",
+        pasos=(
+            "Revisá tus pedidos en 'Pendientes de aceptación' y escaneá/ingresá el QR o remito para pasarlos a 'En reparto'.",
+            "Pulsá 'Abrir Mapa GPS' para ver únicamente tus paradas asignadas y navegar hasta cada cliente.",
+            "Al acercarte dentro del radio configurado (por defecto 200 m), se habilitará 'Registrar Entrega'; si hay deriva de GPS o falta dirección, usá 'Registrar con excepción' indicando el motivo.",
+        ),
+        resultado="Entrega registrada con distancia GPS real o excepción auditada y aviso inmediato al Administrador.",
+        advertencias="Exclusivo del rol Cadete. Solo ves tus propios pedidos asignados; el resto del sistema está bloqueado por SoD.",
+        roles_permitidos=frozenset({"cadete"}),
+    ),
+    FichaAyudaBoton(
         id_boton="mapa_clientes",
         nombre="Mapa de Clientes",
         seccion="CLIENTES",
-        resumen="Mapa interactivo (OpenStreetMap) con pin del Depósito Pasteur 731, distancias y rutas por calles.",
-        proposito="Ubica geográficamente a los clientes respecto al Depósito Pasteur (Pasteur 731) usando OpenStreetMap/Leaflet sin costo, mostrando distancias directas, orden por cercanía y trazado de ruta real por calles.",
+        resumen="Mapa interactivo (OpenStreetMap) con Depósito Pasteur 731, distancias, rutas y entrega GPS para cadete.",
+        proposito="Ubica geográficamente a los clientes respecto al Depósito Pasteur (Pasteur 731) usando OpenStreetMap/Leaflet sin costo; para el rol Cadete muestra únicamente sus paradas asignadas con geofencing de entrega en vivo.",
         pasos=(
-            "Abrí 'Mapa de Clientes' para ver el pin fijo del Depósito Pasteur 731 y los clientes filtrados por Todos, Turno o Despacho.",
-            "Ordená por 'Más cercanos al depósito', pulsá 'Centrar en Depósito' o usá 'Ver ruta por calles' sobre cualquier cliente ubicado para trazar el recorrido con km y minutos estimados.",
-            "Usá 'Cómo llegar (OSM)' para abrir la ruta desde Pasteur 731; si sos Administrador u Operador, también podés editar direcciones o ubicar pendientes.",
+            "Abrí 'Mapa de Clientes' (o 'Mapa de Reparto' si sos Cadete) para ver el pin fijo del Depósito Pasteur 731 y las paradas correspondientes.",
+            "Ordená por 'Más cercanos al depósito', pulsá 'Centrar en Depósito' o usá 'Ver ruta por calles' / 'Cómo llegar (OSM)'.",
+            "Si sos Cadete, al acercarte al domicilio del cliente dentro del radio configurado se activa automáticamente 'Registrar Entrega' (o 'Registrar con excepción' con motivo obligatorio).",
         ),
-        resultado="Visibilidad geográfica con distancias inmediatas desde el depósito y planificación logística por calles sin API Keys.",
-        advertencias="Respeta SoD: Despachador y Consulta operan en solo lectura; Picker no tiene acceso.",
-        roles_permitidos=frozenset({"administrador", "operador", "despachador", "consulta"}),
+        resultado="Visibilidad geográfica con distancias inmediatas desde el depósito, rutas por calles y confirmación GPS de entregas.",
+        advertencias="Respeta SoD: Logística, Operador y Administrador editan direcciones/geocodifican; Logística y Administrador ven GPS en vivo de cadetes; Cadete ve únicamente sus propias paradas; Despachador y Consulta operan en solo lectura.",
+        roles_permitidos=frozenset({"administrador", "logistica", "operador", "despachador", "cadete", "consulta"}),
     ),
     FichaAyudaBoton(
         id_boton="mapa_clientes_config",

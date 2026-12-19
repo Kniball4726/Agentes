@@ -191,9 +191,9 @@ def mostrar_dialogo_gestion_usuarios(interfaz: Any) -> None:
             else set()
         )
         roles_asignables = (
-            ["administrador", "operador", "picker", "despachador", "consulta"]
+            ["administrador", "logistica", "operador", "picker", "despachador", "cadete", "consulta"]
             if actual_es_master
-            else ["operador", "picker", "despachador", "consulta"]
+            else ["logistica", "operador", "picker", "despachador", "cadete", "consulta"]
         )
         lista_usuarios = _obtener_usuarios_visibles(
             interfaz, actual_es_master, actual_es_admin, actual

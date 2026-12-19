@@ -78,7 +78,7 @@ def registrar_rutas_documentos_e_informes(app) -> None:
 
     @app.get("/documentacion/{nombre_archivo}")
     @app.get("/docs/{nombre_archivo}")
-    async def _serve_doc_pdf(
+    def _serve_doc_pdf(
         nombre_archivo: str,
         request: Request,
         _user=Depends(require_document_access),
@@ -132,7 +132,7 @@ def registrar_rutas_documentos_e_informes(app) -> None:
     @app.get("/descargas/informes/{nombre_archivo}")
     @app.get("/descargas/informe/{nombre_archivo}")
     @app.get("/api/v1/informes/descargar/{nombre_archivo}")
-    async def _serve_informe_descarga(
+    def _serve_informe_descarga(
         nombre_archivo: str,
         request: Request,
         _user=Depends(require_document_access),

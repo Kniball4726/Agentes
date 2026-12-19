@@ -18,6 +18,7 @@ from .client_repo import ClientRepository
 from .closure_repo import ClosureRepository
 from .compensation_repo import CompensationRepository
 from .concurrency_repo import ConcurrencyRepository
+from .delivery_assignment_repo import DeliveryAssignmentRepository
 from .dispatch_repo import DispatchRepository
 from .factory_plan_repo import FactoryPlanRepository
 from .fulfillment_repo import FulfillmentRepository
@@ -79,6 +80,7 @@ class OrderStore:
         self.fulfillment_repo = FulfillmentRepository(self._connect)
         self.backorder_repo = BackorderRepository(self._connect)
         self.rma_repo = RmaRepository(self._connect)
+        self.delivery_assignment_repo = DeliveryAssignmentRepository(self._connect)
         self.order_core_repo = OrderCoreRepository(
             self._connect,
             audit_fn=_audit_cb,
@@ -285,6 +287,38 @@ class OrderStore:
 
     # --- Flujo Diario de Stock (StockFlowRepository) ---
     obtener_flujo_stock_diario = DelegadoAtributo("stock_flow_repo", StockFlowRepository)
+
+    # --- Asignación de Reparto a Cadete y GPS (DeliveryAssignmentRepository) ---
+    asignar_pedidos_a_cadete = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    desasignar_pedido_reparto = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    listar_asignaciones_reparto = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    aceptar_lote_reparto = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    cerrar_entrega_reparto = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    actualizar_ubicacion_cadete = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    detener_ubicacion_cadete = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    obtener_estado_gps_cadete = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    listar_ubicaciones_cadetes_activos = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
+    obtener_resumen_carga_cadetes = DelegadoAtributo(
+        "delivery_assignment_repo", DeliveryAssignmentRepository
+    )
 
     # --- Operaciones Core de Pedidos (OrderCoreRepository) ---
     _map_pedido = staticmethod(OrderCoreRepository.map_pedido)

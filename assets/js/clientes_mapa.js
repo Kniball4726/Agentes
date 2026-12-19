@@ -61,6 +61,12 @@
 
   const paramsUrl = new URLSearchParams(window.location.search);
   const docToken = paramsUrl.get("dt") || "";
+  if (docToken && window.history && typeof window.history.replaceState === "function") {
+    paramsUrl.delete("dt");
+    const qsLimpia = paramsUrl.toString();
+    const urlLimpia = `${window.location.pathname}${qsLimpia ? `?${qsLimpia}` : ""}${window.location.hash || ""}`;
+    window.history.replaceState(null, "", urlLimpia);
+  }
 
   /**
    * Obtiene un elemento del DOM por ID o devuelve null.
@@ -103,18 +109,29 @@
   }
 
   /**
-   * Construye URL de API agregando token `?dt=` si existe en la página.
+   * Construye URL limpia de API sin exponer el token efímero en la query string.
    * @param {string} path
    * @param {URLSearchParams} [params]
    * @returns {string}
    */
   function buildApiUrl(path, params) {
     const query = params ? new URLSearchParams(params.toString()) : new URLSearchParams();
-    if (docToken) {
-      query.set("dt", docToken);
-    }
     const qs = query.toString();
     return qs ? `${path}?${qs}` : path;
+  }
+
+  /**
+   * Construye cabeceras HTTP adjuntando el token efímero en `X-Doc-Token`.
+   * @param {Record<string, string>} [extra]
+   * @returns {Record<string, string>}
+   */
+  function buildApiHeaders(extra) {
+    /** @type {Record<string, string>} */
+    const headers = { Accept: "application/json", ...(extra || {}) };
+    if (docToken) {
+      headers["X-Doc-Token"] = docToken;
+    }
+    return headers;
   }
 
   /**
@@ -574,10 +591,7 @@
   async function apiGeocodificarCliente(clienteId, forzar) {
     const resp = await fetch(buildApiUrl(`/api/v1/clientes/${clienteId}/geocodificar`), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
+      headers: buildApiHeaders({ "Content-Type": "application/json" }),
       credentials: "same-origin",
       body: JSON.stringify({ forzar }),
     });
@@ -595,7 +609,7 @@
   async function apiObtenerRutaCliente(clienteId) {
     const resp = await fetch(buildApiUrl(`/api/v1/clientes/${clienteId}/ruta`), {
       method: "GET",
-      headers: { Accept: "application/json" },
+      headers: buildApiHeaders(),
       credentials: "same-origin",
     });
     if (!resp.ok) {
@@ -613,10 +627,7 @@
   async function apiGuardarDireccion(clienteId, direccion) {
     const resp = await fetch(buildApiUrl(`/api/v1/clientes/${clienteId}/direccion`), {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
+      headers: buildApiHeaders({ "Content-Type": "application/json" }),
       credentials: "same-origin",
       body: JSON.stringify({ direccion, geocodificar: true }),
     });
@@ -624,23 +635,6 @@
       throw new Error(`HTTP ${resp.status}`);
     }
     return /** @type {Promise<GeocodificarClienteApiResponse>} */ (resp.json());
-  }
-
-  /**
-   * Consulta al backend la ruta vehicular desde el depósito hasta un cliente.
-   * @param {number} clienteId
-   * @returns {Promise<RutaClienteMapaApiResponse>}
-   */
-  async function apiObtenerRutaCliente(clienteId) {
-    const resp = await fetch(buildApiUrl(`/api/v1/clientes/${clienteId}/ruta`), {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      credentials: "same-origin",
-    });
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status}`);
-    }
-    return /** @type {Promise<RutaClienteMapaApiResponse>} */ (resp.json());
   }
 
   function inicializar() {
@@ -989,7 +983,7 @@
       try {
         const resp = await fetch(buildApiUrl("/api/v1/clientes/mapa", query), {
           method: "GET",
-          headers: { Accept: "application/json" },
+          headers: buildApiHeaders(),
           credentials: "same-origin",
         });
         if (!resp.ok) {
@@ -1014,6 +1008,26 @@
         limpiarRutaActiva(false);
         renderResumen(resumenActual);
         renderMapaYLista(true);
+
+        if (window.StockAgentMapaCadetes && typeof window.StockAgentMapaCadetes.configurar === "function") {
+          window.StockAgentMapaCadetes.configurar({
+            map,
+            puedeVer: Boolean(data.puede_ver_cadetes),
+            getHeaders: () => buildApiHeaders(),
+            onStatus: (msg, isErr) => setEstado(msg, Boolean(isErr)),
+          });
+        }
+
+        if (window.StockAgentMapaGeofence && typeof window.StockAgentMapaGeofence.configurar === "function") {
+          window.StockAgentMapaGeofence.configurar({
+            map,
+            esCadete: Boolean(data.es_cadete),
+            radioMetros: typeof data.radio_entrega_metros === "number" ? data.radio_entrega_metros : 200,
+            getHeaders: () => buildApiHeaders(),
+            onStatus: (msg, isErr) => setEstado(msg, Boolean(isErr)),
+            onReload: () => cargarClientes(),
+          });
+        }
 
         const ubicadosCount = clientesActuales.filter(estaUbicado).length;
         const estadoTexto = habilitadoGeo

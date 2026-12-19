@@ -12,7 +12,13 @@ from .dispatch_qr import (
     extraer_datos_qr_despacho as _extraer_datos_qr_despacho,
     extraer_remito_de_codigo as _extraer_remito_de_codigo,
 )
-from .models import ESTADOS_DESPACHO, _COLUMNAS_DESPACHO, Pedido
+from .models import (
+    ESTADOS_DESPACHO,
+    LOGISTICAS_CADETE,
+    _COLUMNAS_DESPACHO,
+    Pedido,
+    es_logistica_cadete,
+)
 from .order_events_repo import registrar_auditoria_en_tx, registrar_evento_pedido_en_tx
 from .protocols import AuditLogFn, MapPedidoFn, OrderConnectFn
 from .state_machine import derivar_estado_ciclo, validar_transicion_oms
@@ -156,11 +162,26 @@ class DispatchRepository:
         with self._connect() as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT nota_pedido, estado, estado_despacho, estado_ciclo FROM pedidos WHERE id = ?",
+                "SELECT nota_pedido, logistica, estado, estado_despacho, estado_ciclo FROM pedidos WHERE id = ?",
                 (pedido_id,),
             ).fetchone()
             if row is None:
                 raise OrderStoreError("No se encontró el pedido.")
+            if (rol or "").strip().lower() == "despachador" and es_logistica_cadete(row["logistica"]):
+                registrar_auditoria_en_tx(
+                    connection,
+                    usuario=usuario,
+                    accion="ACCESO_DESPACHO_DENEGADO",
+                    detalle=(
+                        f"Despachador intentó cambiar estado del remito {row['nota_pedido']} "
+                        f"(logística '{row['logistica']}', exclusiva de Cadete)."
+                    ),
+                )
+                permitidas = " / ".join(LOGISTICAS_CADETE)
+                raise PermissionError(
+                    f"Los pedidos con logística {permitidas} son exclusivos del rol Cadete; "
+                    "el Despachador solo puede operar entregas en local."
+                )
             if row["estado"] == "anulado":
                 raise OrderStoreError("El pedido está anulado y no admite cambios de estado.")
 
@@ -402,6 +423,7 @@ class DispatchRepository:
         self,
         codigo_qr_o_remito: str,
         usuario: str = "Despachador",
+        rol: str = "",
     ) -> dict[str, Any]:
         """Procesa el escaneo QR/pistola de un bulto y pasa el pedido de `armado` → `despachado` al completar los bultos."""
         datos = self.extraer_datos_qr_despacho(codigo_qr_o_remito)
@@ -411,6 +433,32 @@ class DispatchRepository:
                 ok=False,
                 mensaje="Código vacío. Escanee el QR del rótulo o ingrese un número de remito.",
             )
+
+        rol_norm = (rol or "").strip().lower()
+        if rol_norm == "despachador":
+            pedido_pre = self.buscar_pedido_por_nota(remito)
+            if pedido_pre is not None and es_logistica_cadete(pedido_pre.logistica):
+                with self._connect() as conn_aud, conn_aud:
+                    registrar_auditoria_en_tx(
+                        conn_aud,
+                        usuario=usuario,
+                        accion="ACCESO_DESPACHO_DENEGADO",
+                        detalle=(
+                            f"Despachador intentó escanear remito {pedido_pre.nota_pedido} "
+                            f"(logística '{pedido_pre.logistica}', exclusiva de Cadete)."
+                        ),
+                    )
+                resp_den = construir_respuesta_escaneo(
+                    ok=False,
+                    pedido=pedido_pre,
+                    bultos_esperados=pedido_pre.bultos,
+                    mensaje=(
+                        f"Acceso denegado (SoD): el remito #{pedido_pre.nota_pedido} tiene logística "
+                        f"'{pedido_pre.logistica}' (exclusiva del rol Cadete). El Despachador solo entrega en local."
+                    ),
+                )
+                resp_den["denegado_sod"] = True
+                return resp_den
 
         envio_num = datos.get("envio_num")
         if envio_num is not None:
@@ -512,6 +560,7 @@ class DispatchRepository:
         pedido_id: int,
         cantidad_bultos: int,
         usuario: str = "Despachador",
+        rol: str = "",
     ) -> tuple[bool, str, Pedido | None]:
         """Marca manualmente un pedido `armado` como `despachado` validando la cantidad exacta de bultos."""
         try:
@@ -531,6 +580,24 @@ class DispatchRepository:
                 return False, "No se encontró el pedido seleccionado.", None
 
             pedido = self._map_pedido(row)
+            if (rol or "").strip().lower() == "despachador" and es_logistica_cadete(pedido.logistica):
+                registrar_auditoria_en_tx(
+                    connection,
+                    usuario=usuario,
+                    accion="ACCESO_DESPACHO_DENEGADO",
+                    detalle=(
+                        f"Despachador intentó despachar manualmente remito {pedido.nota_pedido} "
+                        f"(logística '{pedido.logistica}', exclusiva de Cadete)."
+                    ),
+                )
+                return (
+                    False,
+                    (
+                        f"Acceso denegado (SoD): el remito #{pedido.nota_pedido} tiene logística "
+                        f"'{pedido.logistica}' (exclusiva del rol Cadete). El Despachador solo entrega en local."
+                    ),
+                    pedido,
+                )
             if pedido.estado == "anulado":
                 return False, f"El pedido #{pedido.nota_pedido} está ANULADO y no puede despacharse.", pedido
             if pedido.estado_despacho != "armado":

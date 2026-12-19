@@ -22,8 +22,8 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
         ruta_destino,
         codigo_doc,
         titulo_doc,
-        "Rol Despachador (Control de Muelle, Escaneo QR de Bultos, Despacho y Entregas)",
-        "Guía técnica y operativa botón por botón: módulo exclusivo de Despacho de Pedidos, verificación bulto a bulto "
+        "Rol Despachador (Control de Muelle y Entregas en Local · Centro de distribución, Comisionista, Mabel, Canje)",
+        "Guía técnica y operativa botón por botón: módulo exclusivo de Despacho y Entregas en Local, verificación bulto a bulto "
         "por código QR, avance de estados logísticos (Armado -> Despachado -> Entregado) y operación móvil con cola FIFO offline.",
     )
 
@@ -33,8 +33,10 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
         "1. Principios de Segregación SoD y Responsabilidades del Rol Despachador",
         [],
         intro_texto=(
-            "El perfil <b>Despachador</b> está diseñado exclusivamente para el control físico de salida en muelle de carga y expedición. "
-            "Bajo el principio de Segregación de Funciones (ISO/IEC 27001 §5.3), el Despachador verifica y libera bultos de pedidos ya "
+            "El perfil <b>Despachador</b> está diseñado exclusivamente para el control físico de salida y entregas <b>en local / muelle</b> "
+            "(logísticas <b>Centro de distribución</b>, <b>Comisionista</b>, <b>Mabel</b> y <b>Canje</b>). "
+            "Los pedidos con logística <b>Domicilio</b> o <b>Transporte</b> corresponden exclusivamente al rol <b>Cadete</b> y están bloqueados por SoD (HTTP 403) para el Despachador. "
+            "Bajo el principio de Segregación de Funciones (ISO/IEC 27001 §5.3), el Despachador verifica y libera bultos de pedidos locales ya "
             "preparados por Operadores o Pickers, sin permisos para alterar existencias del catálogo maestro, crear remitos, "
             "modificar usuarios IAM ni revertir pedidos despachados hacia el estado Armado (facultad reservada a Administrador/Master)."
         ),
@@ -173,6 +175,19 @@ def construir_manual_despachador(ruta_destino: Path) -> Path:
                 ],
                 "resultado_obtenido": "Expedición continua en muelle exterior o interior con 0 pérdida de lecturas.",
                 "validaciones_advertencias": "Los errores de negocio o permisos (400/403/404) se informan al instante y no contaminan la cola offline.",
+            },
+            {
+                "nombre_boton": "🚫 Separación SoD: Entregas en Local vs. Reparto Externo (Cadete)",
+                "icono_str": "[🚫 SoD Local]",
+                "modulo": "SEGREGACIÓN DE FUNCIONES",
+                "proposito_funcional": "A partir de la Feature 029, el reparto externo en calle (logísticas <b>Domicilio</b> y <b>Transporte</b>) se gestiona exclusivamente bajo el rol dedicado <b>Cadete</b>. El Despachador opera únicamente pedidos locales y recibe bloqueo auditado (HTTP 403) si intenta escanear o cambiar condición de pedidos Domicilio o Transporte.",
+                "datos_modificados": "Cualquier intento no autorizado registra `ACCESO_DESPACHO_DENEGADO` en `logs_auditoria`.",
+                "pasos_procedimiento": [
+                    "Operar exclusivamente pedidos de retiro/muelle local en la consola de Despacho o en 'Despacho QR' de la app móvil.",
+                    "Derivar al Administrador cualquier pedido con logística Domicilio o Transporte para su asignación a un Cadete.",
+                ],
+                "resultado_obtenido": "Separación limpia entre entregas en local y reparto externo por Tailscale.",
+                "validaciones_advertencias": "El Despachador no recibe asignaciones de reparto externo ni visualiza el módulo 'Reparto y Entregas' en la app móvil.",
             },
             {
                 "nombre_boton": "🔍 Historial de Pedidos, Chat Interno y Paleta F2",

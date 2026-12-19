@@ -140,7 +140,8 @@ def test_migracion_v11_a_v12_idempotente_y_preserva_clientes(tmp_path: Path) -> 
         # Re-ejecutar inicialización para garantizar idempotencia
         inicializar_esquema_pedidos(conn, db_path)
 
-    assert version == ORDERS_SCHEMA_VERSION == 12
+    assert version == ORDERS_SCHEMA_VERSION
+    assert version >= 12
     assert idx is not None
 
     clientes = store.listar_clientes()

@@ -32,7 +32,7 @@ def construir_panel_metricas(interfaz: Any) -> ft.Control:
             ("Espacio en Disco", "telemetria_disco", ft.Icons.STORAGE, ft.Colors.AMBER_500, "Almacenamiento"),
             ("Salud Servidor", "telemetria_salud", ft.Icons.HEALTH_AND_SAFETY, ft.Colors.TEAL_500, "Estado en vivo"),
         ]
-    elif interfaz.usuario_actual and interfaz.usuario_actual.role in ("picker", "administrador", "despachador", "consulta"):
+    elif interfaz.usuario_actual and interfaz.usuario_actual.role in ("picker", "administrador", "logistica", "despachador", "cadete", "consulta"):
         # Administrador, Picker, Despachador y Consulta usan sus propios paneles/KPIs dedicados
         # en lugar de la hilera clásica del operador ("PDF de la jornada", "Canjes", etc.).
         if hasattr(interfaz, "contadores") and isinstance(interfaz.contadores, dict):
@@ -89,7 +89,7 @@ def altura_tarjetas_actividad_desktop(interfaz: Any) -> int:
         pos_sidebar = getattr(interfaz, "posicion_sidebar", "izquierda")
         descuento_barra = 56 if pos_sidebar in ("arriba", "abajo") else 0
         rol = str(getattr(getattr(interfaz, "usuario_actual", None), "role", "")).lower()
-        descuento_rapido = 0 if rol in ("consulta", "despachador", "") else 104
+        descuento_rapido = 0 if rol in ("consulta", "despachador", "cadete", "logistica", "") else 104
         descuento_buscador = (
             ALTURA_BARRA_BUSCADOR_OPERADOR_PX
             if rol == "operador" and buscador_operador_habilitado()
@@ -109,9 +109,32 @@ def construir_panel_informes_actividad(interfaz: Any) -> ft.Control:
     es_picker = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "picker")
     es_operador = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "operador")
     es_despachador = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "despachador")
+    es_cadete = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "cadete")
+    es_logistica = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "logistica")
     es_consulta = bool(interfaz.usuario_actual and interfaz.usuario_actual.role == "consulta")
     es_movil = bool(interfaz.es_pantalla_movil)
     apilar_vertical = es_movil or es_viewport_estrecho(interfaz, umbral=900.0)
+    if es_logistica:
+        from ..dialogs.dlg_asignacion_reparto import construir_vista_asignacion_reparto
+        vista_log, refrescar_log = construir_vista_asignacion_reparto(
+            interfaz, modo_dialogo=False
+        )
+        interfaz._refrescar_modulo_logistica = refrescar_log
+        interfaz._refrescar_modulo_cadete = None
+        interfaz._refrescar_modulo_despacho = None
+        interfaz._refrescar_panel_consulta = None
+        return vista_log
+    interfaz._refrescar_modulo_logistica = None
+    if es_cadete:
+        from ..dialogs.dlg_mis_entregas_cadete import construir_vista_mis_entregas_cadete
+        vista_cadete, refrescar_cadete = construir_vista_mis_entregas_cadete(
+            interfaz, modo_dialogo=False
+        )
+        interfaz._refrescar_modulo_cadete = refrescar_cadete
+        interfaz._refrescar_modulo_despacho = None
+        interfaz._refrescar_panel_consulta = None
+        return vista_cadete
+    interfaz._refrescar_modulo_cadete = None
     if es_despachador:
         from ..dialogs.dlg_modulo_despacho import construir_vista_modulo_despacho
         vista_despacho, refrescar_despacho = construir_vista_modulo_despacho(
@@ -275,7 +298,7 @@ def construir_panel_acceso_rapido(interfaz: Any) -> ft.Control:
     - Consulta / Otros: Oculto.
     """
     rol = str(getattr(getattr(interfaz, "usuario_actual", None), "role", "")).lower()
-    if rol in ("consulta", "despachador", ""):
+    if rol in ("consulta", "despachador", "cadete", "logistica", ""):
         return ft.Container(height=0, visible=False)
 
     es_movil = bool(getattr(interfaz, "es_pantalla_movil", False))

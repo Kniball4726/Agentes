@@ -158,6 +158,44 @@ def _construir_accesos_admin(interfaz: Any) -> list[ft.Control]:
 
 def construir_acceso_rapido_sidebar(interfaz: Any, rol: str) -> ft.Control | None:
     """Devuelve la botonera de acceso rápido acorde al rol activo o None si no aplica."""
+    if rol == "logistica":
+        btn_reparto = boton_primario_sidebar_sync(
+            texto="Asignar Reparto",
+            icono=ft.Icons.DELIVERY_DINING,
+            tamano="lg",
+            destacado=True,
+            tooltip="⚡ Asignar y reasignar pedidos Domicilio / Transporte a cadetes",
+            on_click=lambda _: getattr(interfaz, "mostrar_asignacion_reparto", lambda *_a: None)(),
+            interfaz=interfaz,
+        )
+        btn_mapa = boton_secundario_sidebar_sync(
+            texto="Mapa de Clientes",
+            icono=ft.Icons.MAP,
+            color_acento=ft.Colors.BLUE_500,
+            tooltip="⚡ Abrir Mapa con GPS en vivo de cadetes y edición de direcciones",
+            on_click=lambda _: getattr(interfaz, "mostrar_mapa_clientes", lambda *_a: None)(),
+            interfaz=interfaz,
+        )
+        return ft.Column([ft.Row([btn_reparto]), ft.Row([btn_mapa])], spacing=6, tight=True)
+    if rol == "cadete":
+        btn_entregas = boton_primario_sidebar_sync(
+            texto="Mis Entregas",
+            icono=ft.Icons.DELIVERY_DINING,
+            tamano="lg",
+            destacado=True,
+            tooltip="⚡ Ver tus entregas asignadas y aceptar pedidos por QR",
+            on_click=lambda _: getattr(interfaz, "mostrar_mis_entregas_cadete", lambda *_a: None)(),
+            interfaz=interfaz,
+        )
+        btn_mapa = boton_secundario_sidebar_sync(
+            texto="Mapa de Reparto",
+            icono=ft.Icons.MAP,
+            color_acento=ft.Colors.BLUE_500,
+            tooltip="⚡ Abrir Mapa de Reparto con GPS y geofencing de entrega",
+            on_click=lambda _: getattr(interfaz, "mostrar_mapa_clientes", lambda *_a: None)(),
+            interfaz=interfaz,
+        )
+        return ft.Column([ft.Row([btn_entregas]), ft.Row([btn_mapa])], spacing=6, tight=True)
     if rol == "despachador":
         btn_despacho = boton_primario_sidebar_sync(
             texto="Despacho",

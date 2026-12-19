@@ -22,6 +22,8 @@ class AuthUser {
   bool get isAdmin => role.toLowerCase() == 'administrador' || isMaster;
   bool get isOperator => role.toLowerCase() == 'operador' || isAdmin;
   bool get isDespachador => role.toLowerCase() == 'despachador' || isAdmin;
+  bool get isCadete => normalizedRole == 'cadete';
+  bool get isLogistica => normalizedRole == 'logistica';
   bool get isPicker => role.toLowerCase() == 'picker' || isOperator;
   bool get isConsulta => role.toLowerCase() == 'consulta' || role.toLowerCase() == 'solo_lectura';
 
@@ -62,8 +64,12 @@ class AuthUser {
 
   bool get canOpenOmsAlerts => canViewStaleOrders || canViewBackorders;
 
-  /// Matriz SoD estricta del Terminal Lector Móvil (Feature 024).
-  bool get isBlockedFromMobileTerminal => normalizedRole == 'master';
+  /// Matriz SoD estricta del Terminal Lector Móvil (Features 024 y 030).
+  /// `master` y `logistica` operan exclusivamente desde Web / Escritorio.
+  bool get isBlockedFromMobileTerminal => const {
+        'master',
+        'logistica',
+      }.contains(normalizedRole);
 
   bool get canUseStockScanner => const {
         'administrador',
@@ -76,6 +82,8 @@ class AuthUser {
         'operador',
         'despachador',
       }.contains(normalizedRole);
+
+  bool get canUseCourierDelivery => normalizedRole == 'cadete';
 
   bool get canAssociateBarcode => const {
         'administrador',

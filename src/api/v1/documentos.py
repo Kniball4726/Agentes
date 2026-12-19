@@ -128,7 +128,7 @@ def resolver_ruta_documento(ruta_param: str) -> Path:
 
 @router.get("/ver", summary="Visualizar documento inline (sin descarga forzada)")
 @router.get("/visor", summary="Visualizar documento inline")
-async def ver_documento(
+def ver_documento(
     request: Request,
     p: str = Query(..., description="Ruta relativa o nombre del documento"),
     descargar: bool = Query(False, description="Forzar descarga en vez de visualización inline"),
@@ -187,11 +187,11 @@ async def ver_documento(
 
 
 @router.get("/ver/{nombre_archivo:path}", summary="Visualizar documento por nombre directo o subruta")
-async def ver_documento_path(
+def ver_documento_path(
     nombre_archivo: str,
     request: Request,
     descargar: bool = Query(False),
     _user: Dict[str, Any] = Depends(require_document_access),
 ):
     """Alias para visualización directa mediante ruta en path."""
-    return await ver_documento(request=request, p=nombre_archivo, descargar=descargar, _user=_user)
+    return ver_documento(request=request, p=nombre_archivo, descargar=descargar, _user=_user)

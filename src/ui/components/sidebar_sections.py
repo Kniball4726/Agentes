@@ -8,6 +8,7 @@ import flet as ft
 from ..design import altura_boton
 from ..dialogs.dlg_ayuda_interactiva import mostrar_centro_ayuda_interactiva
 from ..dialogs.dlg_envios_sin_entrega import envios_sin_entrega_habilitado
+from ..dialogs.dlg_asignacion_reparto import reparto_cadete_habilitado
 from ..dialogs.dlg_mapa_clientes import mapa_clientes_habilitado
 from ..dialogs.dlg_preferencias import mostrar_dialogo_preferencias
 from ..help import envolver_accion_con_ayuda
@@ -50,6 +51,19 @@ def _items_mapa_clientes(interfaz: Any) -> list[tuple[str, ft.IconData, Callable
             "Mapa de Clientes",
             ft.Icons.MAP,
             _callback_opcional(interfaz, "mostrar_mapa_clientes"),
+        )
+    ]
+
+
+def _items_asignar_reparto(interfaz: Any) -> list[tuple[str, ft.IconData, Callable[..., Any]]]:
+    """Devuelve la entrada Asignar Reparto salvo que el kill switch esté desactivado."""
+    if not reparto_cadete_habilitado():
+        return []
+    return [
+        (
+            "Asignar Reparto",
+            ft.Icons.DELIVERY_DINING,
+            _callback_opcional(interfaz, "mostrar_asignacion_reparto"),
         )
     ]
 
@@ -130,6 +144,42 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
         ("Manual de Uso", ft.Icons.MENU_BOOK, interfaz.mostrar_manual_usuario),
         ("Búsqueda Rápida (F2)", ft.Icons.SEARCH, interfaz.mostrar_command_palette),
     ]
+
+    if rol == "logistica":
+        return [
+            SeccionMenu(
+                titulo="LOGÍSTICA Y REPARTO",
+                icono=ft.Icons.DELIVERY_DINING,
+                items=[
+                    *_items_asignar_reparto(interfaz),
+                    *_items_mapa_clientes(interfaz),
+                    *_items_envios_sin_entrega(interfaz),
+                    ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, _callback_opcional(interfaz, "mostrar_historial_pedidos")),
+                ],
+            ),
+            SeccionMenu(
+                titulo="HERRAMIENTAS",
+                icono=ft.Icons.BUILD,
+                items=herramientas_comunes,
+            ),
+        ]
+
+    if rol == "cadete":
+        return [
+            SeccionMenu(
+                titulo="REPARTO",
+                icono=ft.Icons.DELIVERY_DINING,
+                items=[
+                    ("Mis Entregas", ft.Icons.DELIVERY_DINING, _callback_opcional(interfaz, "mostrar_mis_entregas_cadete")),
+                    ("Mapa de Reparto", ft.Icons.MAP, _callback_opcional(interfaz, "mostrar_mapa_clientes")),
+                ],
+            ),
+            SeccionMenu(
+                titulo="HERRAMIENTAS",
+                icono=ft.Icons.BUILD,
+                items=herramientas_comunes,
+            ),
+        ]
 
     if rol == "despachador":
         herramientas_despachador = [
@@ -258,6 +308,7 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
                 icono=ft.Icons.FACT_CHECK,
                 items=[
                     ("Despacho (Pedidos Despachados)", ft.Icons.LOCAL_SHIPPING, interfaz.mostrar_modulo_despacho),
+                    *_items_asignar_reparto(interfaz),
                     ("Cierres de Operarios", ft.Icons.FACT_CHECK, interfaz.mostrar_historial_cierres_admin),
                     ("Historial de Pedidos", ft.Icons.RECEIPT_LONG, interfaz.mostrar_historial_pedidos),
                     ("Radar de anomalías", ft.Icons.AUTO_GRAPH, interfaz.mostrar_dialogo_anomalias),
@@ -380,6 +431,8 @@ def obtener_secciones_rol(interfaz: Any) -> list[SeccionMenu]:
 def _obtener_seccion_predeterminada(rol: str) -> str:
     """Devuelve la sección que debe abrirse por defecto según el rol del usuario."""
     mapa = {
+        "logistica": "LOGÍSTICA Y REPARTO",
+        "cadete": "REPARTO",
         "despachador": "DESPACHO",
         "picker": "PICKING Y E-COMMERCE",
         "operador": "PEDIDOS Y DEPÓSITO",

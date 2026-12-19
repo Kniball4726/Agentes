@@ -37,7 +37,7 @@ _ROLES_CONTROL_GUIADO = ("administrador", "operador", "picker")
     response_model=EscanerPlanesListaResponse,
     summary="Listar planes activos/pendientes de Control Mercado Full o Ingreso de Fábrica",
 )
-async def listar_planes_escaner(
+def listar_planes_escaner(
     tipo: str,
     order_store: OrderStore = Depends(get_order_store),
     user: Dict[str, Any] = Depends(require_exact_roles(*_ROLES_CONTROL_GUIADO)),
@@ -54,7 +54,7 @@ async def listar_planes_escaner(
     response_model=EscanerPlanDetalleResponse,
     summary="Obtener detalle e ítems de un plan de Control Full o Fábrica",
 )
-async def detalle_plan_escaner(
+def detalle_plan_escaner(
     tipo: str,
     plan_id: int,
     order_store: OrderStore = Depends(get_order_store),
@@ -74,7 +74,7 @@ async def detalle_plan_escaner(
     response_model=EscanerPlanEscaneoResponse,
     summary="Registrar escaneo de un producto contra un plan Full o Fábrica",
 )
-async def escanear_item_plan_escaner(
+def escanear_item_plan_escaner(
     tipo: str,
     plan_id: int,
     req: EscanerPlanEscaneoRequest,
@@ -103,7 +103,7 @@ async def escanear_item_plan_escaner(
     response_model=EscanerPlanEscaneoResponse,
     summary="Ajustar manualmente la cantidad controlada/pickeada de un SKU en el plan",
 )
-async def ajustar_item_plan_escaner(
+def ajustar_item_plan_escaner(
     tipo: str,
     plan_id: int,
     codigo: str,
@@ -131,7 +131,7 @@ async def ajustar_item_plan_escaner(
     response_model=EscanerPlanCierreResponse,
     summary="Ejecutar cierre parcial o final de un plan Full o Fábrica aplicando el delta de stock",
 )
-async def cerrar_plan_escaner(
+def cerrar_plan_escaner(
     tipo: str,
     plan_id: int,
     req: EscanerPlanCierreRequest,

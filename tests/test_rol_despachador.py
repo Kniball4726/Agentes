@@ -28,7 +28,7 @@ def _crear_pedido_demo(
     nota: str,
     cliente: str = "Cliente Demo",
     bultos: int = 3,
-    logistica: str = "Transporte",
+    logistica: str = "Comisionista",
 ):
     return store.registrar_pedido(
         nota_pedido=nota,

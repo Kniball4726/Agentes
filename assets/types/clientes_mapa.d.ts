@@ -104,9 +104,25 @@ interface ClientesMapaApiResponse {
   habilitado: boolean;
   region_defecto: string;
   puede_editar: boolean;
+  puede_ver_cadetes?: boolean;
+  es_cadete?: boolean;
+  radio_entrega_metros?: number;
   deposito?: DepositoMapaDTO;
   resumen: ClientesMapaResumenDTO;
   clientes: ClienteMapaDTO[];
+}
+
+interface AsignacionCadeteDTO {
+  pedido_id: number;
+  nota_pedido: string;
+  cliente: string;
+  direccion: string;
+  logistica?: string;
+  bultos: number;
+  estado_asignacion: string;
+  lat: number | null;
+  lng: number | null;
+  tiene_coordenadas: boolean;
 }
 
 interface RutaClienteMapaApiResponse {
@@ -147,6 +163,42 @@ interface StockAgentMapaGeoApi {
   dibujarRutaEnCapa(capaRuta: L.LayerGroup, ruta: RutaClienteMapaApiResponse): L.LatLngBounds | null;
 }
 
+interface CadeteUbicacionDTO {
+  username: string;
+  lat: number;
+  lng: number;
+  accuracy_m: number | null;
+  reported_at: string;
+  pedidos_en_reparto: number;
+  frescura: "en_vivo" | "desactualizada" | string;
+}
+
+interface StockAgentMapaCadetesApi {
+  configurar(opts: {
+    map: L.LeafletMap;
+    puedeVer: boolean;
+    getHeaders: () => Record<string, string>;
+    onStatus?: (msg: string, isErr?: boolean) => void;
+  }): void;
+  detener(): void;
+  refrescar(): Promise<void>;
+}
+
+interface StockAgentMapaGeofenceApi {
+  configurar(opts: {
+    map: L.LeafletMap;
+    esCadete: boolean;
+    radioMetros?: number;
+    getHeaders: () => Record<string, string>;
+    onStatus?: (msg: string, isErr?: boolean) => void;
+    onReload?: () => Promise<void>;
+  }): void;
+  detener(): void;
+  refrescar(): Promise<void>;
+}
+
 interface Window {
   StockAgentMapaGeo?: StockAgentMapaGeoApi;
+  StockAgentMapaCadetes?: StockAgentMapaCadetesApi;
+  StockAgentMapaGeofence?: StockAgentMapaGeofenceApi;
 }

@@ -11,8 +11,10 @@ from Documentacion.pdf_engine.manuals_master import (
 from Documentacion.pdf_engine.presentacion_ejecutiva import construir_presentacion_ejecutiva
 
 from .rol_administrador import construir_manual_administrador
+from .rol_cadete import construir_manual_cadete
 from .rol_consulta import construir_manual_consulta
 from .rol_despachador import construir_manual_despachador
+from .rol_logistica import construir_manual_logistica
 from .rol_master import construir_manual_master
 from .rol_operador import construir_manual_operador
 from .rol_picker import construir_manual_picker
@@ -37,6 +39,8 @@ def generar_todos_los_manuales(directorio_destino: Path | str | None = None) -> 
         "operador": base_dir / "Manual_Operador.pdf",
         "picker": base_dir / "Manual_Picker.pdf",
         "despachador": base_dir / "Manual_Despachador.pdf",
+        "cadete": base_dir / "Manual_Cadete.pdf",
+        "logistica": base_dir / "Manual_Logistica.pdf",
         "administrador": base_dir / "Manual_Administrador.pdf",
         "master": base_dir / "Manual_Master.pdf",
         "consulta": base_dir / "Manual_Consulta.pdf",
@@ -48,6 +52,8 @@ def generar_todos_los_manuales(directorio_destino: Path | str | None = None) -> 
     construir_manual_operador(rutas["operador"])
     construir_manual_picker(rutas["picker"])
     construir_manual_despachador(rutas["despachador"])
+    construir_manual_cadete(rutas["cadete"])
+    construir_manual_logistica(rutas["logistica"])
     construir_manual_administrador(rutas["administrador"])
     construir_manual_master(rutas["master"])
     construir_manual_consulta(rutas["consulta"])

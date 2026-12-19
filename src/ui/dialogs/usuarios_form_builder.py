@@ -128,9 +128,9 @@ def construir_inputs_nuevo_usuario(
         expand=True,
     )
     roles_creables = (
-        ["administrador", "operador", "picker", "despachador", "consulta"]
+        ["administrador", "logistica", "operador", "picker", "despachador", "cadete", "consulta"]
         if actual_es_master
-        else ["operador", "picker", "despachador", "consulta"]
+        else ["logistica", "operador", "picker", "despachador", "cadete", "consulta"]
     )
     nuevo_rol = ft.Dropdown(
         label="Rol",
