@@ -1,4 +1,4 @@
-/// Modelos de datos para el flujo de reparto de cadete (`cadete`, Feature 029).
+// Modelos de datos para el flujo de reparto de cadete (`cadete`, Feature 029).
 
 class DepositoReparto {
   final String nombre;

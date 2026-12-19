@@ -438,4 +438,61 @@ class ApiService {
     }
     return null;
   }
+
+  // --- Reparto con Cadete (métodos virtuales delegados a api_reparto_extension.dart) ---
+
+  Future<MisAsignacionesData> obtenerMisAsignacionesReparto() =>
+      _obtenerMisAsignacionesReparto(this);
+
+  Future<AceptarLoteRepartoResult> aceptarLoteReparto({
+    required String clientTxId,
+    List<String> codigosORemitos = const [],
+    List<int> pedidoIds = const [],
+    String? acceptedAt,
+  }) =>
+      _aceptarLoteReparto(
+        this,
+        clientTxId: clientTxId,
+        codigosORemitos: codigosORemitos,
+        pedidoIds: pedidoIds,
+        acceptedAt: acceptedAt,
+      );
+
+  Future<EntregarPedidoRepartoResult> entregarPedidoReparto({
+    required int pedidoId,
+    required String clientTxId,
+    String? deliveredAt,
+    double? lat,
+    double? lng,
+    double? accuracyM,
+    bool forzarExcepcion = false,
+    String motivoExcepcion = '',
+  }) =>
+      _entregarPedidoReparto(
+        this,
+        pedidoId: pedidoId,
+        clientTxId: clientTxId,
+        deliveredAt: deliveredAt,
+        lat: lat,
+        lng: lng,
+        accuracyM: accuracyM,
+        forzarExcepcion: forzarExcepcion,
+        motivoExcepcion: motivoExcepcion,
+      );
+
+  Future<bool> reportarUbicacionReparto({
+    required double lat,
+    required double lng,
+    double? accuracyM,
+    String? reportedAt,
+  }) =>
+      _reportarUbicacionReparto(
+        this,
+        lat: lat,
+        lng: lng,
+        accuracyM: accuracyM,
+        reportedAt: reportedAt,
+      );
+
+  Future<void> detenerUbicacionReparto() => _detenerUbicacionReparto(this);
 }

@@ -148,10 +148,11 @@ class _RepartoHomeScreenState extends State<RepartoHomeScreen> {
                 child: const Icon(Icons.cloud_upload_outlined),
               ),
               onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
                 final n = await _controller.sincronizarColaOffline();
                 await _controller.cargarAsignaciones();
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                     SnackBar(content: Text('Sincronizadas $n operación(es).')),
                   );
                 }
