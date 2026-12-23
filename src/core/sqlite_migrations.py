@@ -8,9 +8,15 @@ from datetime import datetime
 import logging
 from pathlib import Path
 import sqlite3
+import threading
 from typing import Callable, Sequence
 
 logger = logging.getLogger("stockagent.sqlite_migrations")
+
+# Serializa migraciones dentro del proceso: GUI, API REST, alertas y tareas programadas pueden
+# abrir el mismo archivo SQLite al mismo tiempo en el primer arranque tras una actualización.
+_MIGRATION_LOCK = threading.RLock()
+_ERRORES_CARRERA_MIGRACION = ("duplicate column name", "already exists")
 
 
 @dataclass(frozen=True)
@@ -138,7 +144,42 @@ def _asegurar_fuera_de_transaccion(connection: sqlite3.Connection) -> None:
         connection.commit()
 
 
+def _ejecutar_paso_tolerante_a_carrera(step: MigrationStep, connection: sqlite3.Connection) -> None:
+    """Ejecuta un paso idempotente reintentando una vez si otro proceso aplicó el mismo DDL a la vez."""
+    try:
+        step.migrate_fn(connection)
+    except sqlite3.OperationalError as exc:
+        if not any(tok in str(exc).lower() for tok in _ERRORES_CARRERA_MIGRACION):
+            raise
+        logger.warning(
+            "Carrera de migración detectada en v%s (%s); reintentando paso idempotente.",
+            step.version,
+            exc,
+        )
+        _asegurar_fuera_de_transaccion(connection)
+        step.migrate_fn(connection)
+
+
 def aplicar_migraciones_sqlite(
+    connection: sqlite3.Connection,
+    database_path: Path | str | None,
+    steps: Sequence[MigrationStep],
+    *,
+    domain: str | None = None,
+    crear_backup_si_existe: bool = True,
+) -> int:
+    """Aplica migraciones pendientes serializadas por proceso (ver `_aplicar_migraciones_sin_lock`)."""
+    with _MIGRATION_LOCK:
+        return _aplicar_migraciones_sin_lock(
+            connection,
+            database_path,
+            steps,
+            domain=domain,
+            crear_backup_si_existe=crear_backup_si_existe,
+        )
+
+
+def _aplicar_migraciones_sin_lock(
     connection: sqlite3.Connection,
     database_path: Path | str | None,
     steps: Sequence[MigrationStep],
@@ -177,7 +218,7 @@ def aplicar_migraciones_sqlite(
 
     for step in pendientes:
         _asegurar_fuera_de_transaccion(connection)
-        step.migrate_fn(connection)
+        _ejecutar_paso_tolerante_a_carrera(step, connection)
         _asegurar_fuera_de_transaccion(connection)
         _registrar_version_dominio(connection, domain, step.version)
         _asegurar_fuera_de_transaccion(connection)
