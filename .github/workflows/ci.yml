@@ -133,4 +133,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.lock
           pip install pip-audit
-          pip-audit
+          # CVE-2026-137940 (Pillow 13.0.0, ImageMath INT32_MIN / -1): sin Fix Version publicada
+          # aún en PyPI (pendiente Pillow 13.1.0) y PIL.ImageMath no se utiliza en StockAgent.
+          # Retirar --ignore-vuln al actualizar Pillow >= 13.1.0 en requirements.lock.
+          pip-audit --ignore-vuln CVE-2026-137940
