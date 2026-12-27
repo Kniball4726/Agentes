@@ -407,3 +407,251 @@ def test_cargador_etiquetas_no_cambia_estado_si_se_cancela_adjuntar(
     assert cargador.estado.value == "Adjunta un remito o comprobante para cargar sus productos."
     parser.assert_not_called()
     on_cargado.assert_not_called()
+
+
+def test_respuesta_tardia_file_picker_retirado_no_rompe_sesion_flet() -> None:
+    import pytest
+
+    with _sesion_flet_real() as (session, page):
+        host = SimpleNamespace(page=page, file_picker=None)
+        svc = FileTransferService(host)
+
+        svc.asegurar_file_picker()
+        fp1 = host.file_picker
+        id_retirado = fp1._i
+
+        svc.asegurar_file_picker(forzar_recrear=True)
+        fp2 = host.file_picker
+        assert fp2 is not fp1
+        assert id_retirado not in session.index
+
+        evt = asyncio.Event()
+        session._Session__method_calls["call_vieja"] = evt
+        # No debe lanzar RuntimeError ni cerrar el receive_loop del WebSocket.
+        res = session.handle_invoke_method_results(id_retirado, "call_vieja", [], None)
+        assert res is None
+        assert evt.is_set()
+        assert session._Session__method_call_results.pop(evt) == (None, None)
+
+        # Un control desconocido que nunca fue retirado debe seguir reportando error.
+        with pytest.raises(RuntimeError, match="not registered"):
+            session.handle_invoke_method_results(999999, "call_x", [], None)
+
+
+def test_subir_archivos_notifica_si_archivo_web_llega_sin_bytes_ni_ruta(tmp_path: Path) -> None:
+    page = MagicMock()
+    page.overlay = []
+    page.services = []
+    notificaciones: list[str] = []
+    host = SimpleNamespace(page=page, file_picker=ft.FilePicker())
+    host.file_picker.pick_files = AsyncMock(
+        return_value=[SimpleNamespace(name="remito_vacio.pdf", bytes=None, path=None)]
+    )
+    svc = FileTransferService(host, notify_fn=notificaciones.append)
+
+    guardados = asyncio.run(
+        svc.subir_archivos_desde_pc(
+            carpeta_destino=tmp_path / "pedidos_archivos",
+            extensiones=["pdf"],
+            notificar_cambio_estado=False,
+        )
+    )
+
+    assert guardados == []
+    assert len(notificaciones) == 1
+    assert "remito_vacio.pdf" in notificaciones[0]
+    assert "No se pudieron leer" in notificaciones[0]
+
+
+def test_selector_comprobante_parseo_fallido_informa_y_restaura_boton(
+    tmp_path: Path, monkeypatch
+) -> None:
+    archivo = tmp_path / "remito_danado.pdf"
+    archivo.write_bytes(b"%PDF-1.4 contenido danado")
+    monkeypatch.setattr("src.ui.dialogs.pedidos_crear_componentes.get_data_dir", lambda: tmp_path)
+
+    def _fallar_parseo(*_args, **_kwargs):
+        raise ValueError("PDF dañado")
+
+    monkeypatch.setattr(
+        "src.ui.dialogs.pedidos_crear_componentes.parsear_comprobante_pedido",
+        _fallar_parseo,
+    )
+
+    limpiados: list[bool] = []
+    interfaz = MagicMock()
+    interfaz.modo_oscuro = True
+    interfaz.texto = "#ffffff"
+    interfaz.secundario = "#aaaaaa"
+    interfaz.borde = "#333333"
+    interfaz.es_pantalla_movil = False
+    interfaz.menu.ruta_excel_base = tmp_path / "Productos.xlsx"
+    interfaz.subir_archivos_desde_pc = AsyncMock(return_value=[archivo])
+    interfaz.order_store.buscar_pedido_por_hash.return_value = None
+
+    selector = SelectorComprobantePedido(
+        interfaz,
+        on_datos_extraidos=lambda *_a: None,
+        on_error=lambda _msg: None,
+        on_comprobante_limpiado=lambda: limpiados.append(True),
+    )
+
+    asyncio.run(selector.seleccionar_comprobante(None))
+
+    assert selector.ruta_comprobante == [archivo]
+    assert selector.boton_archivo.disabled is False
+    assert selector._procesando_archivo is False
+    assert limpiados == [True]
+    assert "sin lectura automática" in selector.texto_archivo.value
+
+
+def test_selector_comprobante_cancelado_restaura_texto_previo(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr("src.ui.dialogs.pedidos_crear_componentes.get_data_dir", lambda: tmp_path)
+    interfaz = MagicMock()
+    interfaz.modo_oscuro = True
+    interfaz.texto = "#ffffff"
+    interfaz.secundario = "#aaaaaa"
+    interfaz.borde = "#333333"
+    interfaz.es_pantalla_movil = False
+    interfaz.subir_archivos_desde_pc = AsyncMock(return_value=[])
+
+    selector = SelectorComprobantePedido(
+        interfaz,
+        on_datos_extraidos=lambda *_a: None,
+        on_error=lambda _msg: None,
+    )
+    texto_inicial = selector.texto_archivo.value
+    color_inicial = selector.texto_archivo.color
+
+    asyncio.run(selector.seleccionar_comprobante(None))
+
+    assert selector.texto_archivo.value == texto_inicial
+    assert selector.texto_archivo.color == color_inicial
+
+
+def test_confirmar_pedido_no_cierra_dialogo_si_sistema_ocupado(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from src.auth import User
+    from src.ui.dialogs.pedidos_crear import mostrar_dialogo_crear_pedido
+
+    archivo = tmp_path / "remito_ok.pdf"
+    archivo.write_bytes(b"%PDF-1.4 contenido")
+    monkeypatch.setattr("src.ui.dialogs.pedidos_crear_componentes.get_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(
+        "src.ui.dialogs.pedidos_crear.simular_comprobante_preventivo",
+        lambda *_args: (MagicMock(), MagicMock(), []),
+    )
+
+    class _FakePage:
+        def __init__(self) -> None:
+            self.dialogos: list[object] = []
+
+        def update(self) -> None:
+            return None
+
+        def show_dialog(self, dlg: object) -> None:
+            self.dialogos.append(dlg)
+
+        def pop_dialog(self) -> None:
+            if self.dialogos:
+                self.dialogos.pop()
+
+    page = _FakePage()
+    interfaz = MagicMock()
+    interfaz.page = page
+    interfaz.usuario_actual = User(1, "operador1", "operador", True)
+    interfaz.ocupado = True
+    interfaz._get_global_lock_fn = lambda: False
+    interfaz.modo_oscuro = True
+    interfaz.borde = "#333333"
+    interfaz.texto = "#ffffff"
+    interfaz.secundario = "#aaaaaa"
+    interfaz.es_pantalla_movil = False
+    interfaz.order_store.listar_clientes.return_value = []
+    interfaz.order_store.existe_nota_pedido.return_value = False
+    interfaz.order_store.buscar_pedido_por_hash.return_value = None
+    interfaz.subir_archivos_desde_pc = AsyncMock(return_value=[archivo])
+    interfaz.ejecutar_tarea = AsyncMock()
+    interfaz.boton_dialogo = lambda txt, fn: ft.TextButton(txt, on_click=fn)
+
+    mostrar_dialogo_crear_pedido(interfaz)
+    dialogo = page.dialogos[0]
+    col = dialogo.content.content
+    btn_confirmar = dialogo.actions[0]
+
+    remito_input = next(
+        c for c in col.controls if isinstance(c, ft.TextField) and "Remito" in (c.label or "")
+    )
+    cliente_input = next(
+        c for c in col.controls if isinstance(c, ft.TextField) and "Cliente" in (c.label or "")
+    )
+    logistica_dd = next(
+        c for c in col.controls if isinstance(c, ft.Dropdown) and "Logística" in (c.label or "")
+    )
+    mensaje_err = col.controls[-1]
+    btn_adjuntar = next(
+        elem
+        for c in col.controls
+        if isinstance(c, ft.Container) and isinstance(c.content, ft.Column)
+        for row in c.content.controls
+        if isinstance(row, ft.Row)
+        for elem in row.controls
+        if isinstance(elem, ft.Button) and "Adjuntar Comprobante" in str(elem.content)
+    )
+
+    asyncio.run(btn_adjuntar.on_click(None))
+    remito_input.value = "REM-500"
+    cliente_input.value = "Cliente Test"
+    logistica_dd.value = logistica_dd.options[0].key
+
+    asyncio.run(btn_confirmar.on_click(None))
+    assert len(page.dialogos) == 1
+    assert "otra operación" in mensaje_err.value
+    interfaz.ejecutar_tarea.assert_not_awaited()
+
+    interfaz.ocupado = False
+    asyncio.run(btn_confirmar.on_click(None))
+    assert len(page.dialogos) == 0
+    interfaz.ejecutar_tarea.assert_awaited_once()
+
+
+def test_uvicorn_ws_config_soporta_archivos_25mb_y_ping_tolerante(monkeypatch) -> None:
+    from src.server_app import flet_patch
+
+    capturado: dict[str, object] = {}
+
+    def _fake_config(_app, **kwargs):
+        capturado.update(kwargs)
+        return SimpleNamespace(**kwargs)
+
+    class _FakeServer:
+        def __init__(self, _cfg) -> None:
+            self.should_exit = False
+            self.started = True
+
+    async def _fake_servir(*_args, **_kwargs) -> None:
+        return None
+
+    monkeypatch.setattr(flet_patch, "asegurar_flujos_estandar", lambda: None)
+    monkeypatch.setattr(flet_patch, "configurar_logging", lambda: None)
+    monkeypatch.setattr(flet_patch, "iniciar_planificador", lambda: None)
+    monkeypatch.setattr(flet_patch, "resolver_instancia_unica", lambda *_a: False)
+    monkeypatch.setattr(flet_patch, "crear_aplicacion_asgi", lambda *_a, **_kw: object())
+    monkeypatch.setattr(flet_patch, "_imprimir_banner_red", lambda *_a: None)
+    monkeypatch.setattr(flet_patch, "_servir_uvicorn_con_apertura", _fake_servir)
+    monkeypatch.setattr(flet_patch.uvicorn, "Config", _fake_config)
+    monkeypatch.setattr(flet_patch.uvicorn, "Server", _FakeServer)
+
+    flet_patch.iniciar_servidor_web(
+        lambda _p: None,
+        modo_web=True,
+        https=False,
+        abrir_navegador=False,
+        con_tray=False,
+    )
+
+    assert int(capturado["ws_max_size"]) >= 32 * 1024 * 1024
+    assert float(capturado["ws_ping_timeout"]) >= 60.0

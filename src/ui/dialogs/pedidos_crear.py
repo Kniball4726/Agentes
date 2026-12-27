@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from pathlib import Path
 from typing import Any
 
 import flet as ft
 
-from ...agent import AgenteRemitosStock
 from ...core.exceptions import OrderValidationError
-from ...core.remito_descuento_seleccion import filtrar_reporte_descuento_por_seleccion
-from ...core.stock_order_tx import detectar_conflictos_stock_y_reservas
 from ...orders import LOGISTICA_OPCIONES, calcular_hash_archivo
 from ..theme import ROJO
 from .pedidos_crear_componentes import (
@@ -21,14 +20,16 @@ from .pedidos_crear_componentes import (
 from .pedidos_crear_modales import (
     _mostrar_alerta_preventiva_quiebre,
     _resolver_sm_cls,
-    construir_kwargs_agente_comprobante,
     ejecutar_armado_parcial_y_backorder_pedido,
     ejecutar_descuento_y_registro_pedido,
     ejecutar_reserva_y_registro_pedido,
     resolver_tipo_archivo_comprobante,
+    simular_comprobante_preventivo,
 )
 from .pedidos_crear_productos import SelectorProductosRemito
 from .pedidos_crear_productos_fila import construir_selector_bultos_pedido
+
+logger = logging.getLogger(__name__)
 
 
 def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
@@ -40,7 +41,10 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
     if hasattr(interfaz, "cerrar_drawer_si_movil"):
         interfaz.cerrar_drawer_si_movil()
     if hasattr(interfaz, "_asegurar_file_picker"):
-        interfaz._asegurar_file_picker()
+        try:
+            interfaz._asegurar_file_picker()
+        except Exception as err_fp:
+            logger.warning("No se pudo pre-inicializar FilePicker al abrir Cargar Pedido: %s", err_fp)
 
     remito_factura_input = ft.TextField(
         label="Remito / Factura *",
@@ -63,7 +67,8 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
             selector_productos.cargar_desde_documento(datos_doc, sm_prev)
             if refrescar_ui and getattr(interfaz, "page", None):
                 interfaz.page.update()
-        except Exception:
+        except Exception as err_sel_prod:
+            logger.warning("Error cargando productos del comprobante en selector: %s", err_sel_prod)
             selector_productos.limpiar(actualizar_ui=refrescar_ui)
 
     def on_datos_extraidos(datos_doc: Any, _arch_candidato: Path, _hash_candidato: str) -> None:
@@ -185,6 +190,15 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
         seleccion_cantidades = seleccion_validada[0] if seleccion_validada else None
         resumen_seleccion = seleccion_validada[1] if seleccion_validada else None
 
+        get_lock_fn = getattr(interfaz, "_get_global_lock_fn", None)
+        lock_global = (get_lock_fn() is True) if callable(get_lock_fn) else False
+        if (getattr(interfaz, "ocupado", False) is True) or lock_global:
+            mensaje_error.value = (
+                "Hay otra operación de stock en curso. Esperá a que finalice antes de confirmar este pedido."
+            )
+            interfaz.page.update()
+            return
+
         if getattr(confirmar_pedido, "_en_curso", False):
             return
         confirmar_pedido._en_curso = True
@@ -208,22 +222,15 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
             )
 
         try:
-            sm_sim = _resolver_sm_cls(interfaz)(ruta_excel_base=interfaz.menu.ruta_excel_base)
-            ag_sim = AgenteRemitosStock(stock_manager=sm_sim)
-            kw_sim = construir_kwargs_agente_comprobante(tipo_archivo, archivo_path)
-            rep_sim = ag_sim.ejecutar(**kw_sim, carpeta_descuentos=interfaz.menu.carpeta_descuentos, simulacion=True, guardar_archivo=False)
+            sm_sim, rep_sim, conflictos = await asyncio.to_thread(
+                simular_comprobante_preventivo,
+                interfaz,
+                tipo_archivo,
+                archivo_path,
+                seleccion_cantidades,
+            )
             cache_simulacion["stock_mgr"] = sm_sim
             cache_simulacion["reporte"] = rep_sim
-            rep_eval = (
-                filtrar_reporte_descuento_por_seleccion(rep_sim, seleccion_cantidades)
-                if seleccion_cantidades is not None
-                else rep_sim
-            )
-            p_store_sim = getattr(sm_sim, "product_store", None) or getattr(interfaz, "product_store", None)
-            conflictos = detectar_conflictos_stock_y_reservas(
-                rep_eval.reporte_stock.descuentos_aplicados,
-                p_store_sim,
-            )
             if conflictos and interfaz.page:
                 _mostrar_alerta_preventiva_quiebre(
                     interfaz, remito, cli, conflictos, ejecutar_operacion_pedido,
@@ -232,7 +239,7 @@ def mostrar_dialogo_crear_pedido(interfaz: Any) -> None:
                 )
                 return
         except Exception as e_sim:
-            print(f"[SIMULACION PREVENTIVA] Omitida: {e_sim}")
+            logger.warning("[SIMULACION PREVENTIVA] Omitida: %s", e_sim)
 
         await interfaz.ejecutar_tarea(f"Remito #{remito} ({cli})", ejecutar_operacion_pedido)
 

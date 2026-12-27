@@ -8,7 +8,11 @@ from typing import Any, Callable
 import flet as ft
 
 from ...agent import AgenteRemitosStock
-from ...core.remito_descuento_seleccion import construir_resumen_items_pedido
+from ...core.remito_descuento_seleccion import (
+    construir_resumen_items_pedido,
+    filtrar_reporte_descuento_por_seleccion,
+)
+from ...core.stock_order_tx import detectar_conflictos_stock_y_reservas
 from ..theme import ROJO
 from ..thread_safe_ui import ejecutar_en_loop_ui
 from ._shared import resolve_stock_manager
@@ -74,6 +78,35 @@ def parsear_comprobante_pedido(
         return parsear_pedido_mercado_libre(arch_candidato, [(cod, val[1]) for cod, val in sm.catalogo.items()])
     from ...parsers.canjes_parser import parsear_canje_excel
     return parsear_canje_excel(arch_candidato)
+
+
+def simular_comprobante_preventivo(
+    interfaz: Any,
+    tipo_archivo: str,
+    archivo_path: Path,
+    seleccion_cantidades: dict[str, int] | None,
+) -> tuple[Any, Any, list[Any]]:
+    """Ejecuta la simulación preventiva de stock y reservas (apto para `asyncio.to_thread`)."""
+    sm_sim = _resolver_sm_cls(interfaz)(ruta_excel_base=interfaz.menu.ruta_excel_base)
+    ag_sim = AgenteRemitosStock(stock_manager=sm_sim)
+    kw_sim = construir_kwargs_agente_comprobante(tipo_archivo, archivo_path)
+    rep_sim = ag_sim.ejecutar(
+        **kw_sim,
+        carpeta_descuentos=interfaz.menu.carpeta_descuentos,
+        simulacion=True,
+        guardar_archivo=False,
+    )
+    rep_eval = (
+        filtrar_reporte_descuento_por_seleccion(rep_sim, seleccion_cantidades)
+        if seleccion_cantidades is not None
+        else rep_sim
+    )
+    p_store_sim = getattr(sm_sim, "product_store", None) or getattr(interfaz, "product_store", None)
+    conflictos = detectar_conflictos_stock_y_reservas(
+        rep_eval.reporte_stock.descuentos_aplicados,
+        p_store_sim,
+    )
+    return sm_sim, rep_sim, conflictos
 
 
 def _mostrar_dialogo_exito_pedido(

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from pathlib import Path
 import sys
 from typing import Any, Callable
@@ -14,6 +16,8 @@ from ..components.debounce import Debouncer
 from ..design import colores_de
 from .dlg_remito_alta_productos import verificar_y_ofrecer_alta_productos_remito
 from .pedidos_crear_modales import parsear_comprobante_pedido
+
+logger = logging.getLogger(__name__)
 
 
 class SelectorClientePedido:
@@ -142,6 +146,7 @@ class SelectorComprobantePedido:
 
         self.ruta_comprobante: list[Path] = []
         self.datos_doc_ref: list[Any] = []
+        self._procesando_archivo: bool = False
         self.texto_archivo = ft.Text(
             "Ningún comprobante seleccionado (.pdf, .xlsx/.xls o .docx)",
             size=12,
@@ -183,7 +188,15 @@ class SelectorComprobantePedido:
         )
 
     async def seleccionar_comprobante(self, _e: ft.Event) -> None:
+        if self._procesando_archivo:
+            return
+        texto_previo = self.texto_archivo.value
+        color_previo = self.texto_archivo.color
         try:
+            self.texto_archivo.value = "Abriendo selector de comprobante..."
+            self.texto_archivo.color = self.interfaz.secundario
+            self.interfaz.page.update()
+
             archivos = await self.interfaz.subir_archivos_desde_pc(
                 carpeta_destino=get_data_dir() / "pedidos_archivos",
                 extensiones=["pdf", "xlsx", "xls", "docx"],
@@ -191,6 +204,9 @@ class SelectorComprobantePedido:
                 notificar_cambio_estado=False,
             )
             if not archivos:
+                self.texto_archivo.value = texto_previo
+                self.texto_archivo.color = color_previo
+                self.interfaz.page.update()
                 return
             arch_candidato = archivos[0]
             if len(archivos) > 1:
@@ -199,55 +215,80 @@ class SelectorComprobantePedido:
                     f"una vez confirmado este pedido podrás cargar los restantes."
                 )
 
-            hash_candidato = calcular_hash_archivo(arch_candidato)
-            if hash_candidato:
-                duplicado = self.interfaz.order_store.buscar_pedido_por_hash(hash_candidato)
-                if duplicado:
-                    self.ruta_comprobante.clear()
-                    self.datos_doc_ref.clear()
+            self._procesando_archivo = True
+            self.boton_archivo.disabled = True
+            try:
+                self.texto_archivo.value = f"Procesando comprobante: {arch_candidato.name}..."
+                self.texto_archivo.color = ft.Colors.AMBER_400
+                self.interfaz.page.update()
+
+                hash_candidato = await asyncio.to_thread(calcular_hash_archivo, arch_candidato)
+                if hash_candidato:
+                    duplicado = await asyncio.to_thread(
+                        self.interfaz.order_store.buscar_pedido_por_hash,
+                        hash_candidato,
+                    )
+                    if duplicado:
+                        self.ruta_comprobante.clear()
+                        self.datos_doc_ref.clear()
+                        if callable(self.on_comprobante_limpiado):
+                            self.on_comprobante_limpiado()
+                        self.texto_archivo.value = f"⛔ DUPLICADO: {arch_candidato.name}"
+                        self.texto_archivo.color = ft.Colors.RED_400
+                        self.on_error(
+                            f"⛔ ATENCIÓN: El contenido de este archivo ya fue procesado el {duplicado.created_at[:16]} "
+                            f"(Comprobante: {duplicado.nota_pedido}, Cliente: {duplicado.cliente})."
+                        )
+                        return
+
+                self.ruta_comprobante.clear()
+                self.ruta_comprobante.append(arch_candidato)
+                self.texto_archivo.value = f"Comprobante: {arch_candidato.name}"
+                self.texto_archivo.color = ft.Colors.GREEN_400
+                self.on_error("")
+
+                try:
+                    datos_doc = await asyncio.to_thread(
+                        parsear_comprobante_pedido,
+                        arch_candidato,
+                        self.interfaz.menu.ruta_excel_base,
+                        self.interfaz,
+                    )
+                    if datos_doc:
+                        self.datos_doc_ref.clear()
+                        self.datos_doc_ref.append(datos_doc)
+                        self.on_datos_extraidos(datos_doc, arch_candidato, hash_candidato)
+                        if arch_candidato.suffix.lower() in (".pdf", ".xlsx", ".xls"):
+                            def _al_completar_alta(_res: Any, doc: Any = datos_doc) -> None:
+                                if callable(self.on_catalogo_actualizado):
+                                    self.on_catalogo_actualizado(doc)
+
+                            verificar_y_ofrecer_alta_productos_remito(
+                                self.interfaz,
+                                datos_doc,
+                                arch_candidato,
+                                on_completado=_al_completar_alta,
+                            )
+                except Exception as err_parse:
+                    logger.warning(
+                        "Error parseando comprobante '%s': %s",
+                        arch_candidato.name,
+                        err_parse,
+                        exc_info=True,
+                    )
                     if callable(self.on_comprobante_limpiado):
                         self.on_comprobante_limpiado()
-                    self.texto_archivo.value = f"⛔ DUPLICADO: {arch_candidato.name}"
-                    self.texto_archivo.color = ft.Colors.RED_400
-                    self.on_error(
-                        f"⛔ ATENCIÓN: El contenido de este archivo ya fue procesado el {duplicado.created_at[:16]} "
-                        f"(Comprobante: {duplicado.nota_pedido}, Cliente: {duplicado.cliente})."
+                    self.texto_archivo.value = (
+                        f"Comprobante adjunto: {arch_candidato.name} "
+                        "(sin lectura automática; completá los campos manualmente)"
                     )
-                    self.interfaz.page.update()
-                    return
-
-            self.ruta_comprobante.clear()
-            self.ruta_comprobante.append(arch_candidato)
-            self.texto_archivo.value = f"Comprobante: {arch_candidato.name}"
-            self.texto_archivo.color = ft.Colors.GREEN_400
-            self.on_error("")
-
-            try:
-                datos_doc = parsear_comprobante_pedido(
-                    arch_candidato,
-                    self.interfaz.menu.ruta_excel_base,
-                    interfaz=self.interfaz,
-                )
-                if datos_doc:
-                    self.datos_doc_ref.clear()
-                    self.datos_doc_ref.append(datos_doc)
-                    self.on_datos_extraidos(datos_doc, arch_candidato, hash_candidato)
-                    if arch_candidato.suffix.lower() in (".pdf", ".xlsx", ".xls"):
-                        def _al_completar_alta(_res: Any, doc: Any = datos_doc) -> None:
-                            if callable(self.on_catalogo_actualizado):
-                                self.on_catalogo_actualizado(doc)
-
-                        verificar_y_ofrecer_alta_productos_remito(
-                            self.interfaz,
-                            datos_doc,
-                            arch_candidato,
-                            on_completado=_al_completar_alta,
-                        )
-            except Exception:
-                if callable(self.on_comprobante_limpiado):
-                    self.on_comprobante_limpiado()
-            self.interfaz.page.update()
+                    self.texto_archivo.color = ft.Colors.AMBER_400
+            finally:
+                self._procesando_archivo = False
+                self.boton_archivo.disabled = False
+                self.interfaz.page.update()
         except Exception as err:
+            logger.warning("Error al seleccionar comprobante: %s", err, exc_info=True)
             self.on_error(f"Error al seleccionar comprobante: {err}")
             self.interfaz.page.update()
 
@@ -297,7 +338,12 @@ class SelectorFechaRetiroPedido:
         self.input_fecha.value = val
 
     def abrir_calendario(self, _e: ft.Event) -> None:
-        self.interfaz.page.show_dialog(self.date_picker)
+        try:
+            self.interfaz.page.show_dialog(self.date_picker)
+        except RuntimeError as err_dlg:
+            if "already opened" not in str(err_dlg).lower():
+                raise
+            logger.debug("DatePicker ya estaba abierto; ignorando doble clic.")
 
     def limpiar_fecha(self, _e: ft.Event) -> None:
         self.input_fecha.value = ""

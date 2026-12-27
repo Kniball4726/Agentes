@@ -295,7 +295,7 @@ def construir_dashboard_shell(interfaz: Any) -> None:
         page.overlay = []
     else:
         page.overlay.clear()
-    interfaz._asegurar_file_picker(forzar_recrear=True)
+    interfaz._asegurar_file_picker()
     page.overlay.append(ventana_chat)
 
     interfaz.punto_nuevo_chat = _crear_punto_notificacion(size=10, right=-3, top=-3)

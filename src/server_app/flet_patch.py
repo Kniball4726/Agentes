@@ -228,6 +228,9 @@ def iniciar_servidor_web(
         "port": port,
         "log_level": "warning",
         "ws": "websockets-sansio",
+        "ws_max_size": 36 * 1024 * 1024,
+        "ws_ping_interval": 25.0,
+        "ws_ping_timeout": 60.0,
         "timeout_graceful_shutdown": 5,
     }
     if https and cert_path_final and key_path_final:

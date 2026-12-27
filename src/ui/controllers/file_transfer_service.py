@@ -22,7 +22,59 @@ _ERRORES_PICKER_RECUPERABLES = (
     "multiple_request",
     "already active",
     "control with id",
+    "session closed",
+    "timeout waiting for invokemethod",
+    "not found",
+    "disposed",
 )
+
+
+def _instalar_guardia_resultados_invoke_sesion(page: Any, retired_ids: set[int]) -> None:
+    """Ignora respuestas tardías de FilePicker retirados para no matar el WebSocket de la sesión."""
+    if not isinstance(page, ft.Page):
+        return
+    session = getattr(page, "session", None)
+    if session is None or not callable(getattr(session, "handle_invoke_method_results", None)):
+        return
+
+    ids_sesion = getattr(session, "_stockagent_retired_picker_ids", None)
+    if not isinstance(ids_sesion, set):
+        ids_sesion = set()
+        session._stockagent_retired_picker_ids = ids_sesion
+    if retired_ids:
+        ids_sesion.update(retired_ids)
+
+    if getattr(session, "_stockagent_invoke_guard_installed", False):
+        return
+
+    orig_handler = session.handle_invoke_method_results
+
+    def _safe_handle_invoke_method_results(
+        control_id: int,
+        call_id: str,
+        result: Any,
+        error: str | None,
+    ) -> Any:
+        index = getattr(session, "index", None)
+        en_indice = isinstance(index, dict) or (index is not None and hasattr(index, "__contains__"))
+        if control_id in ids_sesion and (not en_indice or control_id not in index):
+            logger.info(
+                "Ignorando respuesta tardía de FilePicker retirado (control_id=%s, call_id=%s).",
+                control_id,
+                call_id,
+            )
+            method_calls = getattr(session, "_Session__method_calls", None)
+            method_results = getattr(session, "_Session__method_call_results", None)
+            if isinstance(method_calls, dict) and isinstance(method_results, dict):
+                evt = method_calls.pop(call_id, None)
+                if evt is not None:
+                    method_results[evt] = (None, None)
+                    evt.set()
+            return None
+        return orig_handler(control_id, call_id, result, error)
+
+    session.handle_invoke_method_results = _safe_handle_invoke_method_results
+    session._stockagent_invoke_guard_installed = True
 
 _MAGIC_BYTES_EXT: dict[str, tuple[bytes, ...]] = {
     "pdf": (b"%PDF-",),
@@ -83,6 +135,61 @@ def _es_error_picker_recuperable(error: Exception) -> bool:
     return any(tok in msg for tok in _ERRORES_PICKER_RECUPERABLES)
 
 
+def _guardar_item_seleccionado(
+    item: Any,
+    carpeta_destino: Path,
+    ext_limpias: list[str],
+    max_subida_bytes: int,
+    notify_fn: Callable[[str], None],
+) -> tuple[str, Path | str]:
+    """Valida extensión, tamaño y firma binaria de un archivo seleccionado y lo persiste."""
+    nombre_orig = Path(str(item.name or "")).name
+    suffix_orig = Path(nombre_orig).suffix
+    ext_item = suffix_orig.lstrip(".").lower()
+    stem_limpio = sanitizar_componente_archivo(Path(nombre_orig).stem, fallback="archivo")
+    suffix_limpio = (
+        f".{sanitizar_componente_archivo(suffix_orig.lstrip('.'), fallback=ext_item)}"
+        if ext_item
+        else ""
+    )
+    nombre_limpio = f"{stem_limpio}{suffix_limpio}"
+    if ext_limpias and ext_item not in ext_limpias:
+        return ("rechazado", nombre_orig or nombre_limpio)
+
+    tiene_bytes = item.bytes is not None and len(item.bytes) > 0
+    origen_path = Path(item.path) if item.path else None
+    if tiene_bytes:
+        peso_bytes = len(item.bytes)
+        cabecera = bytes(item.bytes[:16])
+    elif origen_path and origen_path.exists():
+        peso_bytes = origen_path.stat().st_size
+        with open(origen_path, "rb") as fh_head:
+            cabecera = fh_head.read(16)
+    else:
+        return ("sin_contenido", nombre_orig or nombre_limpio)
+
+    if peso_bytes > max_subida_bytes:
+        notify_fn(
+            f"El archivo '{nombre_limpio}' ({peso_bytes // (1024 * 1024)} MB) supera el límite máximo de 25 MB."
+        )
+        return ("excede_tamano", nombre_limpio)
+
+    if ext_item in _MAGIC_BYTES_EXT and not _validar_magic_bytes(ext_item, cabecera):
+        return ("rechazado", nombre_orig or nombre_limpio)
+
+    if tiene_bytes:
+        destino = _reservar_destino_exclusivo(carpeta_destino, stem_limpio, suffix_limpio)
+        destino.write_bytes(item.bytes)
+        return ("ok", destino)
+
+    destino_directo = resolver_ruta_confinada(carpeta_destino, nombre_limpio)
+    if origen_path and origen_path.resolve() == destino_directo.resolve():
+        return ("ok", destino_directo)
+    destino = _reservar_destino_exclusivo(carpeta_destino, stem_limpio, suffix_limpio)
+    shutil.copy2(origen_path, destino)  # type: ignore[arg-type]
+    return ("ok", destino)
+
+
 class FileTransferService:
     """Gestiona el servicio FilePicker de Flet 1.0 y las operaciones de carga y descarga."""
 
@@ -97,6 +204,8 @@ class FileTransferService:
         self._on_files_saved = on_files_saved
         self._pick_en_curso: bool = False
         self._pick_seq: int = 0
+        self._retired_picker_ids: set[int] = set()
+        self._ultimo_picker_recreado: bool = False
 
     def resetear_estado_picker(self) -> None:
         """Limpia estado pendiente y recrea el FilePicker tras reconexión (F5 / microcorte)."""
@@ -122,6 +231,10 @@ class FileTransferService:
 
     def _remover_picker_anterior(self, page: Any, reg: Any, fp_actual: Any) -> None:
         """Desvincula un FilePicker previo sin corromper el lock interno de ServiceRegistry."""
+        ctrl_id = getattr(fp_actual, "_i", None)
+        if isinstance(ctrl_id, int):
+            self._retired_picker_ids.add(ctrl_id)
+            _instalar_guardia_resultados_invoke_sesion(page, self._retired_picker_ids)
         if hasattr(page, "overlay") and page.overlay is not None:
             try:
                 page.overlay = [c for c in page.overlay if c is not fp_actual]
@@ -176,6 +289,10 @@ class FileTransferService:
                 logger.info("FilePicker desincronizado de la sesión Flet; recreando instancia limpia.")
                 necesita_recrear = True
 
+        self._ultimo_picker_recreado = necesita_recrear
+        if isinstance(page, ft.Page):
+            _instalar_guardia_resultados_invoke_sesion(page, self._retired_picker_ids)
+
         if necesita_recrear:
             if fp_actual is not None:
                 self._remover_picker_anterior(page, reg, fp_actual)
@@ -225,7 +342,12 @@ class FileTransferService:
             logger.warning("Error al descargar archivo en navegador: %s", error)
             self._notificar(f"No se pudo descargar el archivo en el navegador:\n{error}")
 
-    async def _invocar_pick_files_con_recuperacion(self, titulo: str) -> list[Any]:
+    async def _invocar_pick_files_con_recuperacion(
+        self,
+        titulo: str,
+        *,
+        allow_multiple: bool = True,
+    ) -> list[Any]:
         """Invoca FilePicker.pick_files con timeout acotado y autorrecuperación ante estado atascado."""
         recrear_por_atasco = self._pick_en_curso
         self._pick_seq += 1
@@ -237,6 +359,8 @@ class FileTransferService:
                     "Selector de archivos previo quedó pendiente; recreando FilePicker antes de reabrir."
                 )
             self.asegurar_file_picker(forzar_recrear=recrear_por_atasco)
+            if self._ultimo_picker_recreado and isinstance(getattr(self._host, "page", None), ft.Page):
+                await asyncio.sleep(0.05)
 
             for intento in range(2):
                 try:
@@ -246,7 +370,7 @@ class FileTransferService:
                                 dialog_title=titulo,
                                 file_type=ft.FilePickerFileType.ANY,
                                 allowed_extensions=None,
-                                allow_multiple=True,
+                                allow_multiple=allow_multiple,
                                 with_data=True,
                                 cancel_upload_on_window_blur=False,
                             ),
@@ -268,6 +392,10 @@ class FileTransferService:
                             error,
                         )
                         self.asegurar_file_picker(forzar_recrear=True)
+                        if self._ultimo_picker_recreado and isinstance(
+                            getattr(self._host, "page", None), ft.Page
+                        ):
+                            await asyncio.sleep(0.05)
                         continue
                     raise
             return []
@@ -282,6 +410,7 @@ class FileTransferService:
         titulo: str = "Seleccionar archivo(s) desde esta PC",
         al_terminar: Callable[[list[Path]], None] | None = None,
         notificar_cambio_estado: bool = True,
+        allow_multiple: bool = True,
     ) -> list[Path]:
         """Abre el selector del sistema/navegador y guarda archivos válidos en destino."""
         try:
@@ -290,7 +419,9 @@ class FileTransferService:
                 e = ext.lstrip(".").lower()
                 if e not in ext_limpias:
                     ext_limpias.append(e)
-            seleccionados = await self._invocar_pick_files_con_recuperacion(titulo)
+            seleccionados = await self._invocar_pick_files_con_recuperacion(
+                titulo, allow_multiple=allow_multiple
+            )
         except Exception as error:
             logger.warning("Error al abrir selector de archivos: %s", error)
             self.asegurar_file_picker(forzar_recrear=True)
@@ -303,64 +434,30 @@ class FileTransferService:
         carpeta_destino.mkdir(parents=True, exist_ok=True)
         guardados: list[Path] = []
         rechazados: list[str] = []
+        sin_contenido: list[str] = []
         max_subida_bytes = 25 * 1024 * 1024  # 25 MB
         try:
             for item in seleccionados:
-                nombre_orig = Path(str(item.name or "")).name
-                suffix_orig = Path(nombre_orig).suffix
-                ext_item = suffix_orig.lstrip(".").lower()
-                stem_limpio = sanitizar_componente_archivo(Path(nombre_orig).stem, fallback="archivo")
-                suffix_limpio = (
-                    f".{sanitizar_componente_archivo(suffix_orig.lstrip('.'), fallback=ext_item)}"
-                    if ext_item
-                    else ""
+                estado, valor = _guardar_item_seleccionado(
+                    item, carpeta_destino, ext_limpias, max_subida_bytes, self._notificar
                 )
-                nombre_limpio = f"{stem_limpio}{suffix_limpio}"
-                if ext_limpias and ext_item not in ext_limpias:
-                    rechazados.append(nombre_orig or nombre_limpio)
-                    continue
-
-                tiene_bytes = item.bytes is not None and len(item.bytes) > 0
-                origen_path = Path(item.path) if item.path else None
-                if tiene_bytes:
-                    peso_bytes = len(item.bytes)
-                    cabecera = bytes(item.bytes[:16])
-                elif origen_path and origen_path.exists():
-                    peso_bytes = origen_path.stat().st_size
-                    with open(origen_path, "rb") as fh_head:
-                        cabecera = fh_head.read(16)
-                else:
-                    peso_bytes = 0
-                    cabecera = b""
-
-                if peso_bytes > max_subida_bytes:
-                    self._notificar(
-                        f"El archivo '{nombre_limpio}' ({peso_bytes // (1024 * 1024)} MB) supera el límite máximo de 25 MB."
-                    )
-                    continue
-
-                if ext_item in _MAGIC_BYTES_EXT and not _validar_magic_bytes(ext_item, cabecera):
-                    rechazados.append(nombre_orig or nombre_limpio)
-                    continue
-
-                if tiene_bytes:
-                    destino = _reservar_destino_exclusivo(carpeta_destino, stem_limpio, suffix_limpio)
-                    destino.write_bytes(item.bytes)
-                    guardados.append(destino)
-                elif origen_path and origen_path.exists():
-                    destino_directo = resolver_ruta_confinada(carpeta_destino, nombre_limpio)
-                    if origen_path.resolve() == destino_directo.resolve():
-                        guardados.append(destino_directo)
-                    else:
-                        destino = _reservar_destino_exclusivo(carpeta_destino, stem_limpio, suffix_limpio)
-                        shutil.copy2(origen_path, destino)
-                        guardados.append(destino)
-                elif item.bytes is not None:
-                    destino = _reservar_destino_exclusivo(carpeta_destino, stem_limpio, suffix_limpio)
-                    destino.write_bytes(item.bytes)
-                    guardados.append(destino)
+                if estado == "ok" and isinstance(valor, Path):
+                    guardados.append(valor)
+                elif estado == "rechazado":
+                    rechazados.append(str(valor))
+                elif estado == "sin_contenido":
+                    sin_contenido.append(str(valor))
         except Exception as error:
+            logger.warning("Error al guardar el archivo subido: %s", error, exc_info=True)
             self._notificar(f"Error al guardar el archivo subido:\n{error}")
+            return []
+
+        if sin_contenido and not guardados:
+            logger.warning("Archivo(s) seleccionados sin datos ni ruta accesible: %s", sin_contenido)
+            self._notificar(
+                f"No se pudieron leer los datos del archivo seleccionado ({', '.join(sin_contenido)}). "
+                "Intenta adjuntarlo nuevamente."
+            )
             return []
 
         if rechazados and not guardados:
